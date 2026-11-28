@@ -2,6 +2,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
+	import { Banknote, Clock, Target, TreePalm } from '@lucide/svelte';
 	import {
 		daysOffBudget,
 		homeAmount,
@@ -44,54 +45,72 @@
 	});
 
 	const earned = $derived(homeAmount({ data, amounts: summary.amounts }));
-	const earnedText = $derived(
+	/** Each currency's earnings when they cannot be added up. */
+	const mixedEarned = $derived(
 		earned
-			? formatMoney(earned.amount, earned.currency)
+			? ''
 			: Object.entries(summary.amounts)
 					.map(([currency, amount]) => formatMoney(amount, currency))
 					.join(' + ')
 	);
 	const projection = $derived(current ? monthProjection({ data, summary, today }) : undefined);
 
+	/** Whole units, as a figure shares a phone's width with another; the take-home table has the cents. */
+	function wholeMoney(amount: number, currency: string): string {
+		return new Intl.NumberFormat('en', {
+			style: 'currency',
+			currency,
+			maximumFractionDigits: 0
+		}).format(amount);
+	}
+
+	const days = (count: number) => `${count} working ${count === 1 ? 'day' : 'days'}`;
+
 	/**
-	 * What a freelancer paces a month by, each a figure and what it is measured against: today's
-	 * hours, the hours a day that finish the month, the days off taken beside those left, and pay.
+	 * What a freelancer paces a month by, each a figure under its own icon with a line that says
+	 * what it counts, so it reads at a glance: today's hours, the hours a day that finish the
+	 * month, the days off taken beside those left, and pay.
 	 */
 	const figures = $derived(
 		[
 			current &&
 				day && {
-					label: 'Today',
+					icon: Clock,
 					value: `${formatHours(day.logged)} h`,
-					note: day.expected > 0 ? `of ${formatHours(day.expected)} h` : 'a day off'
+					caption:
+						day.kind === 'work'
+							? `logged today, of ${formatHours(day.expected)} h`
+							: `logged today, a ${day.kind}`
 				},
 			current &&
 				(summary.remaining === 0
-					? { label: 'To finish', value: 'Done', note: 'month target reached' }
+					? { icon: Target, value: 'Done', caption: "the month's hours are logged" }
 					: summary.workingDaysLeft > 0
 						? {
-								label: 'To finish',
+								icon: Target,
 								value: `${formatHours(neededPerDay)} h a day`,
-								note: `over ${summary.workingDaysLeft} ${summary.workingDaysLeft === 1 ? 'day' : 'days'}`
+								caption: `needed over the ${days(summary.workingDaysLeft)} left`
 							}
 						: {
-								label: 'To finish',
+								icon: Target,
 								value: `${formatHours(summary.remaining)} h`,
-								note: 'no working days left'
+								caption: 'short, with no working days left'
 							}),
 			budget && {
-				label: 'Days off',
-				value: `${formatHours(daysOff)} taken`,
-				note: `${formatHours(budget.left)} left this year`
+				icon: TreePalm,
+				value: `${formatHours(daysOff)} ${daysOff === 1 ? 'day' : 'days'} off`,
+				caption: `taken, ${formatHours(budget.left)} left this year`
 			},
-			earnedText && {
-				label: 'Earned',
-				value: earnedText,
-				note:
-					projection && projection.average > projection.earned
-						? `${formatMoney(projection.average, projection.currency)} projected`
-						: ''
-			}
+			earned
+				? {
+						icon: Banknote,
+						value: wholeMoney(earned.amount, earned.currency),
+						caption:
+							projection && projection.average > projection.earned
+								? `earned, heading for ${wholeMoney(projection.average, projection.currency)}`
+								: 'earned'
+					}
+				: mixedEarned && { icon: Banknote, value: mixedEarned, caption: 'earned' }
 		].filter((figure) => !!figure)
 	);
 </script>
@@ -103,7 +122,7 @@
 -->
 <Card.Root class="@container/card gap-0 py-0">
 	<div
-		class="grid gap-x-8 gap-y-3 px-4 py-3 @3xl/card:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl/card:items-center"
+		class="grid gap-x-8 gap-y-3 px-4 py-3 @5xl/card:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @5xl/card:items-center"
 	>
 		<div class="flex flex-col gap-2">
 			<div class="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -132,17 +151,19 @@
 				{/if}
 			</div>
 		</div>
-		<dl
-			class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm tabular-nums @md/card:grid-cols-(--columns)"
+		<ul
+			class="grid grid-cols-2 gap-x-4 gap-y-3 tabular-nums @2xl/card:grid-cols-(--columns)"
 			style="--columns: repeat({figures.length}, minmax(0, 1fr))"
 		>
-			{#each figures as figure (figure.label)}
-				<div class="min-w-0">
-					<dt class="text-xs text-muted-foreground">{figure.label}</dt>
-					<dd class="font-medium">{figure.value}</dd>
-					{#if figure.note}<dd class="text-xs text-muted-foreground">{figure.note}</dd>{/if}
-				</div>
+			{#each figures as { icon: Icon, value, caption } (caption)}
+				<li class="min-w-0">
+					<p class="flex items-center gap-1.5 font-display text-lg leading-6 font-medium">
+						<Icon size={16} class="shrink-0 text-primary" aria-hidden="true" />
+						{value}
+					</p>
+					<p class="text-xs text-muted-foreground">{caption}</p>
+				</li>
 			{/each}
-		</dl>
+		</ul>
 	</div>
 </Card.Root>
