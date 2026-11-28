@@ -1582,7 +1582,7 @@ function coveredShortfall({
 /**
  * A month's pace with the hours short that the days off allowance covers taken as days off: the
  * pace is behind only by what the allowance does not cover, and the hours a day that finish the
- * month leave out the days off already taken.
+ * month leave out the days off already taken. Hours over count as days off earned, below zero.
  */
 export function monthPace({
 	data,
@@ -1596,8 +1596,14 @@ export function monthPace({
 	const remaining = Math.max(0, summary.remaining - coveredShortfall({ data, summary, today }));
 	const neededPerDay =
 		summary.workingDaysLeft > 0 ? round2(remaining / summary.workingDaysLeft) : round2(remaining);
-	if (summary.pace >= 0 || data.hoursPerDay <= 0)
-		return { pace: summary.pace, daysOff: 0, neededPerDay };
+	if (data.hoursPerDay <= 0) return { pace: summary.pace, daysOff: 0, neededPerDay };
+	// Hours over are days off earned, counted as days off below none.
+	if (summary.pace >= 0)
+		return {
+			pace: summary.pace,
+			daysOff: -Math.round((summary.pace / data.hoursPerDay) * 10) / 10 || 0,
+			neededPerDay
+		};
 	const covered = Math.min(-summary.pace, allowanceLeft({ data, month: summary.month, today }));
 	return {
 		pace: round2(summary.pace + covered),

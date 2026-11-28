@@ -1139,6 +1139,13 @@ describe('month pace', () => {
 		// 120 hours left take 8 a day over the 15 working days from the 12th.
 		expect(pace(10)).toEqual({ pace: 0, daysOff: 6.5, neededPerDay: 8 });
 		expect(pace(2)).toEqual({ pace: -36, daysOff: 2, neededPerDay: 9.87 });
+
+		// 12 hours against the 8 expected by the 1st are 4 over, which earn half a day off.
+		const summary = summarizeMonth({ data, month: '2026-10', today: '2026-10-01' });
+		expect(monthPace({ data, summary, today: '2026-10-01' })).toMatchObject({
+			pace: 4,
+			daysOff: -0.5
+		});
 	});
 });
 

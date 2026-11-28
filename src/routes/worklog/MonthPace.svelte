@@ -26,7 +26,19 @@
 
 	/** Hours short that days off cover are days off taken, so the pace is behind only past them. */
 	const { pace, daysOff, neededPerDay } = $derived(monthPace({ data, summary, today }));
-	const budget = $derived(daysOffBudget({ data, year: Number(summary.month.slice(0, 4)), today }));
+	/**
+	 * The days off left as the month stood: today for this month, and a past month's last day, so
+	 * looking back shows what was left then rather than what is left now.
+	 */
+	const monthEnd = $derived(summary.days.at(-1)?.date ?? today);
+	const past = $derived(monthEnd < today);
+	const budget = $derived(
+		daysOffBudget({
+			data,
+			year: Number(summary.month.slice(0, 4)),
+			today: past ? monthEnd : today
+		})
+	);
 	const day = $derived(summary.days.find((other) => other.date === today));
 
 	/** The bar runs to the month's expected hours, or past them once more is logged. */
@@ -40,6 +52,8 @@
 			return { text: `${hours} ${current ? 'ahead' : 'over'}`, tone: 'text-status-paid' };
 		if (pace < 0)
 			return { text: `${hours} ${current ? 'behind' : 'under'}`, tone: 'text-destructive' };
+		// Short of its hours, but by no more than the days off allow: neither behind nor on target.
+		if (daysOff > 0) return { text: 'Within days off', tone: 'text-muted-foreground' };
 		return { text: current ? 'On pace' : 'On target', tone: 'text-status-paid' };
 	});
 
@@ -96,8 +110,8 @@
 							}),
 			budget && {
 				icon: TreePalm,
-				value: `${formatHours(daysOff)} ${daysOff === 1 ? 'day' : 'days'} off`,
-				caption: `${formatHours(budget.left)} left this year`
+				value: `${formatHours(daysOff)} ${Math.abs(daysOff) === 1 ? 'day' : 'days'} off`,
+				caption: `${formatHours(budget.left)} left ${past ? 'at month end' : 'this year'}`
 			},
 			earned
 				? {
