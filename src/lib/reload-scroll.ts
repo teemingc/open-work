@@ -1,8 +1,10 @@
 const KEY = 'reload:scroll';
 /** How long after the installed app was left that opening it again counts as coming back to it. */
 const RESUME_MS = 30 * 60 * 1000;
-/** How long the page is given to reach its full height, or to settle on the way back. */
+/** How long the page is given to reach its full height. */
 const SETTLE_MS = 3000;
+/** When a page just shown again is looked at once more, in case the browser moves it late. */
+const RESUME_CHECKS = [100, 400];
 
 interface Saved {
 	href: string;
@@ -63,29 +65,32 @@ export function keepReloadScroll(): { restore(): void; stop(): void } {
 	let settled = () => {};
 
 	/**
-	 * Puts the scroll back, and again each time the page grows or something other than you moves
-	 * it, until you take over. Charts and the rest of a long list are drawn after the page, and
-	 * Safari does not hold the scroll in place as the page grows.
+	 * Puts the scroll back, then again at each of `again`: as the page grows, when it has just
+	 * loaded, or a few moments later, when it has just been shown. Never because the page scrolled,
+	 * which would fight a finger, and not at all once you touch, wheel or type. Charts and the
+	 * rest of a long list are drawn after the page, and Safari does not hold the scroll in place
+	 * as the page grows.
 	 */
-	function hold({ x, y }: { x: number; y: number }) {
+	function hold({ x, y }: { x: number; y: number }, again: 'growth' | number[]) {
 		settled();
 		const put = () => {
 			if (scrollX !== x || scrollY !== y) scrollTo(x, y);
 		};
 		put();
-		const observer = new ResizeObserver(put);
-		observer.observe(document.body);
-		const taken = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
-		const timer = setTimeout(() => settled(), SETTLE_MS);
+		const observer = again === 'growth' ? new ResizeObserver(put) : undefined;
+		observer?.observe(document.body);
+		const timers = (again === 'growth' ? [] : again).map((ms) => setTimeout(put, ms));
+		const end = setTimeout(() => settled(), SETTLE_MS);
+		// Caught on their way down to the page, so nothing on it can keep one from being heard.
+		const taken = ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown'] as const;
+		const options = { capture: true, passive: true };
 		settled = () => {
-			observer.disconnect();
-			clearTimeout(timer);
-			removeEventListener('scroll', put);
-			for (const type of taken) removeEventListener(type, settled);
+			observer?.disconnect();
+			for (const timer of [...timers, end]) clearTimeout(timer);
+			for (const type of taken) removeEventListener(type, settled, options);
 			settled = () => {};
 		};
-		addEventListener('scroll', put, { passive: true });
-		for (const type of taken) addEventListener(type, settled, { passive: true });
+		for (const type of taken) addEventListener(type, settled, options);
 	}
 
 	/** Where the page was when it was hidden, while it stays loaded. */
@@ -99,7 +104,7 @@ export function keepReloadScroll(): { restore(): void; stop(): void } {
 			hidden = { x: scrollX, y: scrollY };
 			save();
 		} else if (hidden) {
-			hold(hidden);
+			hold(hidden, RESUME_CHECKS);
 		}
 	}
 	addEventListener('pagehide', save);
@@ -108,7 +113,7 @@ export function keepReloadScroll(): { restore(): void; stop(): void } {
 	return {
 		restore() {
 			if (!saved) return;
-			hold(saved);
+			hold(saved, 'growth');
 			saved = undefined;
 		},
 		stop() {
