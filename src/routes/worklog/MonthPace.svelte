@@ -7,7 +7,6 @@
 		daysOffBudget,
 		homeAmount,
 		monthPace,
-		monthProjection,
 		type MonthSummary,
 		type WorkLogData
 	} from '#lib/worklog.js';
@@ -53,7 +52,6 @@
 					.map(([currency, amount]) => formatMoney(amount, currency))
 					.join(' + ')
 	);
-	const projection = $derived(current ? monthProjection({ data, summary, today }) : undefined);
 
 	/** Whole units, as a figure shares a phone's width with another; the take-home table has the cents. */
 	function wholeMoney(amount: number, currency: string): string {
@@ -78,9 +76,7 @@
 					icon: Clock,
 					value: `${formatHours(day.logged)} h`,
 					caption:
-						day.kind === 'work'
-							? `logged today, of ${formatHours(day.expected)} h`
-							: `logged today, a ${day.kind}`
+						day.kind === 'work' ? `logged today, of ${formatHours(day.expected)} h` : 'logged today'
 				},
 			current &&
 				(summary.remaining === 0
@@ -89,7 +85,7 @@
 						? {
 								icon: Target,
 								value: `${formatHours(neededPerDay)} h a day`,
-								caption: `needed over the ${days(summary.workingDaysLeft)} left`
+								caption: `${days(summary.workingDaysLeft)} left`
 							}
 						: {
 								icon: Target,
@@ -99,16 +95,13 @@
 			budget && {
 				icon: TreePalm,
 				value: `${formatHours(daysOff)} ${daysOff === 1 ? 'day' : 'days'} off`,
-				caption: `taken, ${formatHours(budget.left)} left this year`
+				caption: `${formatHours(budget.left)} left this year`
 			},
 			earned
 				? {
 						icon: Banknote,
 						value: wholeMoney(earned.amount, earned.currency),
-						caption:
-							projection && projection.average > projection.earned
-								? `earned, heading for ${wholeMoney(projection.average, projection.currency)}`
-								: 'earned'
+						caption: 'earned'
 					}
 				: mixedEarned && { icon: Banknote, value: mixedEarned, caption: 'earned' }
 		].filter((figure) => !!figure)
