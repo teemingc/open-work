@@ -13,13 +13,16 @@
 		chart,
 		summary,
 		clients,
-		today
+		today,
+		note
 	}: {
 		/** Which of the month's two charts: its pace, or its hours each day. */
 		chart: 'pace' | 'daily';
 		summary: MonthSummary;
 		clients: Client[];
 		today: string;
+		/** Under the pace chart's title: what the rest of the month asks of each day. */
+		note?: string;
 	} = $props();
 
 	/** How tall the chart's legend is, so the plot leaves it room. */
@@ -80,6 +83,7 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Pace</Card.Title>
+			{#if note}<Card.Description>{note}</Card.Description>{/if}
 		</Card.Header>
 		<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
 			<LazyChart class="h-64">

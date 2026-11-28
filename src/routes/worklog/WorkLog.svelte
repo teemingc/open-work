@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -12,16 +13,26 @@
 		activeClients,
 		monthDates,
 		monthOf,
+		monthPace,
 		monthProjection,
 		summarizeMonth,
 		taskNames,
 		unloggedItems
 	} from '#lib/worklog.js';
-	import { CircleAlert, CircleCheck, GitPullRequest, TriangleAlert } from '@lucide/svelte';
+	import {
+		ChevronRight,
+		CircleAlert,
+		CircleCheck,
+		GitPullRequest,
+		TriangleAlert
+	} from '@lucide/svelte';
 	import type { Settings } from '#lib/settings.js';
 	import { keepReloadScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import { formatHours } from '#lib/format.js';
 	import { today as currentDay } from './today.js';
 	import DayList from './DayList.svelte';
 	import MonthCharts from './MonthCharts.svelte';
@@ -103,25 +114,43 @@
 	}
 
 	/**
-	 * Days drawn as the page opens. Each entry has its own drag handle, checkbox and menu, so a full
-	 * month of them held up the click on Work log for a moment; these fill the screen under the form,
-	 * and the rest of the month follows on the next frame.
+	 * Days drawn on the page: the newest two, so the month's charts are a short scroll away. The
+	 * rest of the month opens in a sheet.
 	 */
-	let drawnDays = $state(3);
+	const RECENT_DAYS = 2;
+	/** How many days of the month have something logged. */
+	const loggedDays = $derived(
+		new Set(
+			store.data.entries.filter((entry) => monthOf(entry.date) === month).map((entry) => entry.date)
+		).size
+	);
+
+	/** A bottom drawer on phones and a side panel from `md`, as a detail view opens. */
+	const wide = new MediaQuery('min-width: 48rem');
+
+	/**
+	 * The sheet opens as an entry in the history, without leaving the page, so going back closes
+	 * it, as a swipe back on a phone would expect.
+	 */
+	function showAllDays(event: MouseEvent) {
+		event.preventDefault();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved path plus a query string
+		void goto(`${resolve('/worklog')}?month=${month}`, { shallow: true, state: { allDays: true } });
+	}
 
 	onMount(() => {
 		const scroll = keepReloadScroll();
-		// The scroll kept over a reload goes back once the whole month is drawn.
-		const frame = requestAnimationFrame(async () => {
-			drawnDays = Infinity;
-			await tick();
-			scroll.restore();
-		});
-		return () => {
-			cancelAnimationFrame(frame);
-			scroll.stop();
-		};
+		scroll.restore();
+		return scroll.stop;
 	});
+
+	const { neededPerDay } = $derived(monthPace({ data: store.data, summary, today }));
+	/** What the rest of the month asks of each working day, beside the pace chart's title. */
+	const paceNote = $derived(
+		!current || summary.remaining === 0 || summary.workingDaysLeft === 0
+			? undefined
+			: `${formatHours(neededPerDay)} h a day, ${summary.workingDaysLeft} working ${summary.workingDaysLeft === 1 ? 'day' : 'days'} left`
+	);
 </script>
 
 <div class="flex flex-col gap-4 md:gap-6">
@@ -214,7 +243,7 @@
 			{summary}
 			{today}
 			organization={settings.organization}
-			limit={drawnDays}
+			limit={RECENT_DAYS}
 			bind:justAdded
 		>
 			{#snippet status()}
@@ -238,6 +267,18 @@
 					</Button>
 				{/if}
 			{/snippet}
+			{#snippet footer()}
+				{#if loggedDays > RECENT_DAYS}
+					<a
+						href="{resolve('/worklog')}?month={month}"
+						onclick={showAllDays}
+						class="flex min-h-10 flex-1 items-center justify-between gap-2 text-sm font-medium hover:underline"
+					>
+						All {loggedDays} days logged
+						<ChevronRight size={16} class="text-muted-foreground" aria-hidden="true" />
+					</a>
+				{/if}
+			{/snippet}
 		</DayList>
 	</div>
 
@@ -249,9 +290,28 @@
 		<div
 			class={['grid grid-cols-1 gap-4 md:gap-6', hasTakeHome && '@4xl/main:grid-cols-[3fr_2fr]']}
 		>
-			<MonthCharts chart="pace" {summary} clients={store.data.clients} {today} />
+			<MonthCharts chart="pace" {summary} clients={store.data.clients} {today} note={paceNote} />
 			<TakeHome data={store.data} {summary} {today} />
 		</div>
 		<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} />
 	{/if}
 </div>
+
+<!--
+	Every day of the month, where the page shows only the newest. Closing it goes back in the
+	history, which is what opened it.
+-->
+<Sheet.Root bind:open={() => !!page.state.allDays, (open) => !open && history.back()}>
+	<Sheet.Content
+		side={wide.current ? 'right' : 'bottom'}
+		class="gap-0 data-[side=bottom]:max-h-[85svh] data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+	>
+		<Sheet.Header>
+			<Sheet.Title>{monthName}</Sheet.Title>
+			<Sheet.Description class="sr-only">Every day logged this month</Sheet.Description>
+		</Sheet.Header>
+		<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+			<DayList {store} {summary} {today} organization={settings.organization} />
+		</div>
+	</Sheet.Content>
+</Sheet.Root>

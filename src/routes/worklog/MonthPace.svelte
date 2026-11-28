@@ -2,7 +2,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
-	import { Clock, Target, TreePalm } from '@lucide/svelte';
+	import { TreePalm } from '@lucide/svelte';
 	import {
 		daysOffBudget,
 		homeAmount,
@@ -25,7 +25,7 @@
 	} = $props();
 
 	/** Hours short that days off cover are days off taken, and hours over are days off earned. */
-	const { daysOff, neededPerDay } = $derived(monthPace({ data, summary, today }));
+	const { daysOff } = $derived(monthPace({ data, summary, today }));
 	/**
 	 * The days off left as the month stood: today for this month, and a past month's last day, so
 	 * looking back shows what was left then rather than what is left now.
@@ -39,7 +39,6 @@
 			today: past ? monthEnd : today
 		})
 	);
-	const day = $derived(summary.days.find((other) => other.date === today));
 
 	/** The bar runs to the month's expected hours, or past them once more is logged. */
 	const scale = $derived(Math.max(summary.expected, summary.logged, 1));
@@ -71,8 +70,6 @@
 	/** A month under way has more to come; one that is over has earned what it earned. */
 	const earnedCaption = $derived(current ? 'earned so far' : 'earned');
 
-	const days = (count: number) => `${count} working ${count === 1 ? 'day' : 'days'}`;
-
 	/**
 	 * What a freelancer paces a month by, each a figure under its own icon with a line that says
 	 * what it counts, so it reads at a glance: today's hours, the hours a day that finish the
@@ -80,26 +77,6 @@
 	 */
 	const figures = $derived(
 		[
-			current &&
-				day && {
-					icon: Clock,
-					value: `${formatHours(day.logged)} h`,
-					caption: 'logged today'
-				},
-			current &&
-				(summary.remaining === 0
-					? { icon: Target, value: 'Done', caption: "the month's hours are logged" }
-					: summary.workingDaysLeft > 0
-						? {
-								icon: Target,
-								value: `${formatHours(neededPerDay)} h a day`,
-								caption: `${days(summary.workingDaysLeft)} left`
-							}
-						: {
-								icon: Target,
-								value: `${formatHours(summary.remaining)} h`,
-								caption: 'short, with no working days left'
-							}),
 			budget && {
 				icon: TreePalm,
 				value: `${formatHours(daysOff)} ${Math.abs(daysOff) === 1 ? 'day' : 'days'} off`,

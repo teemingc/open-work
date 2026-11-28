@@ -39,7 +39,8 @@
 		limit = Infinity,
 		justAdded = $bindable(),
 		status,
-		actions
+		actions,
+		footer
 	}: {
 		store: WorkLogStore;
 		summary: MonthSummary;
@@ -53,6 +54,8 @@
 		status?: Snippet;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
+		/** Under the days, like a way to the rest of the month when only the newest are drawn. */
+		footer?: Snippet;
 	} = $props();
 
 	let editing = $state<string | undefined>();
@@ -472,6 +475,9 @@
 				{/each}
 			</ol>
 		</DragDropProvider>
+	{/if}
+	{#if footer}
+		<Card.Footer class="border-t px-4 py-2 [.border-t]:pt-2">{@render footer()}</Card.Footer>
 	{/if}
 </Card.Root>
 

@@ -18,7 +18,10 @@ declare global {
 		}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** The work log's sheet of every day in the month is open. */
+			allDays?: boolean;
+		}
 	}
 }
 
