@@ -4,16 +4,9 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import type { DriveSync } from '#lib/drive-sync.svelte.js';
-	import { CloudAlert, CloudCheck, CloudOff, RefreshCw } from '@lucide/svelte';
+	import { CloudAlert, CloudCheck, CloudOff } from '@lucide/svelte';
 
-	let {
-		sync,
-		action = false
-	}: {
-		sync: DriveSync;
-		/** Offer to sync now beside the status. The button then says so itself while a sync runs. */
-		action?: boolean;
-	} = $props();
+	let { sync }: { sync: DriveSync } = $props();
 
 	const time = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
 
@@ -24,11 +17,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-	<!-- Still read out while the button shows it, as a disabled button is not announced. -->
-	<p
-		role="status"
-		class={['flex items-center gap-1.5 text-sm text-muted-foreground', action && busy && 'sr-only']}
-	>
+	<p role="status" class="flex items-center gap-1.5 text-sm text-muted-foreground">
 		{#if busy}
 			<Spinner class="size-4" /> {busy}
 		{:else if sync.state === 'synced'}
@@ -45,12 +34,6 @@
 	{#if expired}
 		<Button variant="outline" size="sm" onclick={() => signInWithGoogle(page.url.pathname)}>
 			Sign in
-		</Button>
-	{:else if action && busy}
-		<Button variant="outline" size="sm" disabled aria-hidden="true"><Spinner /> {busy}</Button>
-	{:else if action && sync.account}
-		<Button variant="outline" size="sm" onclick={() => sync.syncNow()}>
-			<RefreshCw /> Sync now
 		</Button>
 	{/if}
 </div>

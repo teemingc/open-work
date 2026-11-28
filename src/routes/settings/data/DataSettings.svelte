@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import DriveSyncStatus from '#lib/components/DriveSyncStatus.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -18,7 +17,16 @@
 		type WorkLogStore
 	} from '#lib/worklog-store.svelte.js';
 	import type { WorkLogData } from '#lib/worklog.js';
-	import { Check, CircleAlert, Cloud, Download, LogOut, Upload } from '@lucide/svelte';
+	import {
+		Check,
+		CircleAlert,
+		Cloud,
+		CloudAlert,
+		CloudCheck,
+		Download,
+		RefreshCw,
+		Upload
+	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { signInWithGoogle, signOutOfGoogle } from '#lib/auth-client.js';
 	import SignOut from './SignOut.svelte';
@@ -163,6 +171,11 @@
 		}
 		clearDialogOpen = false;
 	});
+
+	const syncTime = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
+	const syncBusy = $derived(
+		sync.state === 'checking' ? 'Checking Google Drive' : sync.state === 'syncing' ? 'Syncing' : ''
+	);
 </script>
 
 <SettingsSection
@@ -173,31 +186,88 @@
 		<p class="text-sm text-muted-foreground">
 			Google sign-in is not set up on this server, so the work log stays in this browser.
 		</p>
-	{:else}
-		{#if sync.account}
-			<p class="text-sm">
-				Signed in as <span class="font-medium">{sync.account.email}</span>
-			</p>
-		{/if}
-		<!-- Signed out, the sign-in button already says the log is not in Drive. -->
-		{#if sync.state !== 'signed-out'}<DriveSyncStatus {sync} action />{/if}
-		<!-- Full-width buttons on a phone, as shadcn's forms have them, side by side once they fit. -->
-		<div class="grid gap-2 @md/settings:flex @md/settings:flex-wrap">
-			{#if sync.account}
+	{:else if sync.account}
+		<!--
+			The account as one record, like the Open Collective account: who is signed in, whether the
+			log is saved there, and one button to leave. Syncing happens by itself after each change,
+			so syncing by hand is an icon beside it rather than a second button.
+		-->
+		<div
+			class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2"
+		>
+			<!-- Wide enough that on a phone the buttons go under the address rather than squeeze it. -->
+			<div class="flex min-w-56 flex-1 items-center gap-2.5">
+				{#if syncBusy}
+					<Spinner class="size-4.5 shrink-0" />
+				{:else if sync.state === 'error'}
+					<CloudAlert size={18} class="shrink-0 text-destructive" aria-hidden="true" />
+				{:else}
+					<CloudCheck size={18} class="shrink-0 text-status-paid" aria-hidden="true" />
+				{/if}
+				<div class="min-w-0">
+					<p class="text-sm font-medium break-words">{sync.account.email}</p>
+					<p
+						role="status"
+						class={[
+							'text-xs break-words',
+							sync.state === 'error' ? 'text-destructive' : 'text-muted-foreground'
+						]}
+					>
+						{#if syncBusy}
+							{syncBusy}
+						{:else if sync.state === 'error'}
+							{sync.error}
+						{:else}
+							Saved{#if sync.lastSynced}&nbsp;at {syncTime.format(sync.lastSynced)}{/if}
+						{/if}
+					</p>
+				</div>
+			</div>
+			<div class="ml-auto flex items-center gap-1">
+				{#if sync.state === 'error' && sync.expired}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => signInWithGoogle(resolve('/settings/data'))}
+					>
+						Sign in again
+					</Button>
+				{:else}
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						disabled={!!syncBusy}
+						onclick={() => sync.syncNow()}
+					>
+						<RefreshCw /><span class="sr-only">Sync now</span>
+					</Button>
+				{/if}
 				<Button
-					variant="ghost"
+					variant="outline"
+					size="sm"
 					onclick={async () => {
 						await signOutOfGoogle();
 						sync.stop();
 					}}
 				>
-					<LogOut /> Sign out of Google
+					Disconnect
 				</Button>
-			{:else if sync.state === 'signed-out' || sync.state === 'error'}
-				<Button variant="outline" onclick={() => signInWithGoogle(resolve('/settings/data'))}>
-					<Cloud /> Sign in with Google
-				</Button>
-			{/if}
+			</div>
+		</div>
+	{:else}
+		{#if sync.state === 'error'}
+			<p class="flex items-start gap-1.5 text-sm text-destructive" role="alert">
+				<CloudAlert size={16} class="mt-0.5 shrink-0" aria-hidden="true" />{sync.error}
+			</p>
+		{/if}
+		<div>
+			<Button
+				variant="outline"
+				class="w-full @md/settings:w-auto"
+				onclick={() => signInWithGoogle(resolve('/settings/data'))}
+			>
+				<Cloud /> Sign in with Google
+			</Button>
 		</div>
 	{/if}
 </SettingsSection>
