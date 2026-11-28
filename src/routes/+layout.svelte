@@ -10,6 +10,23 @@
 
 	let { children } = $props();
 
+	/**
+	 * Lets go of a link or button as a touch screen's page is hidden. An iPhone brings the installed
+	 * app back from another app by scrolling to whatever was last tapped, so the page jumped to a
+	 * link tapped earlier, or under the row of tabs. A field keeps its focus, as it is being typed in.
+	 */
+	function releaseTapped() {
+		const tapped = document.activeElement;
+		if (
+			document.visibilityState === 'hidden' &&
+			tapped instanceof HTMLElement &&
+			tapped.matches('a, button') &&
+			matchMedia('(pointer: coarse)').matches
+		) {
+			tapped.blur();
+		}
+	}
+
 	// A collective's card shows its figures, so it is drawn again when they change. The page waits
 	// on the same stats, so this asks Open Collective for nothing more.
 	const ogVersion = $derived(
@@ -32,6 +49,8 @@
 		return url.href;
 	});
 </script>
+
+<svelte:document onvisibilitychange={releaseTapped} />
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
