@@ -68,7 +68,7 @@
 	}
 
 	/** A month under way has more to come; one that is over has earned what it earned. */
-	const earnedCaption = $derived(current ? 'earned so far' : 'earned');
+	const earnedCaption = $derived(current ? 'earned so far' : 'total earned');
 
 	/**
 	 * What a freelancer paces a month by, each a figure under its own icon with a line that says

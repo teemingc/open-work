@@ -8,7 +8,18 @@
 		net: number;
 	}
 
-	let { currency, soFar, projected }: { currency: string; soFar: Pay; projected: Pay } = $props();
+	let {
+		currency,
+		soFar,
+		projected
+	}: {
+		currency: string;
+		soFar: Pay;
+		/** Where the period could end. Left out once it is over, when what was earned is all there is. */
+		projected?: Pay;
+	} = $props();
+
+	const earnedLabel = $derived(projected ? 'So far' : 'Earned');
 
 	// The table names the currency once, in its corner, so its figures fit a phone.
 	const amount = (value: number) => formatAmount(value, currency);
@@ -22,17 +33,21 @@
 				<th scope="col" class="px-2 py-2 text-left font-normal sm:px-3">
 					<span class="sr-only">Line, in </span>{currency}
 				</th>
-				<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">So far</th>
-				<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">Projected</th>
+				<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">{earnedLabel}</th>
+				{#if projected}
+					<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">Projected</th>
+				{/if}
 			</tr>
 		</thead>
 		<tbody class="tabular-nums">
 			<tr>
 				<th scope="row" class="px-2 py-2 text-left font-normal sm:px-3">Gross</th>
-				<td data-label="So far" class="px-2 py-2 text-right sm:px-3">{amount(soFar.gross)}</td>
-				<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
-					{amount(projected.gross)}
-				</td>
+				<td data-label={earnedLabel} class="px-2 py-2 text-right sm:px-3">{amount(soFar.gross)}</td>
+				{#if projected}
+					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
+						{amount(projected.gross)}
+					</td>
+				{/if}
 			</tr>
 			{#each soFar.lines as line, index (line.deduction.id)}
 				<tr>
@@ -42,18 +57,24 @@
 							<span class="tabular-nums">{line.deduction.rate}%</span>
 						{/if}
 					</th>
-					<td data-label="So far" class="px-2 py-2 text-right text-muted-foreground sm:px-3">
+					<td data-label={earnedLabel} class="px-2 py-2 text-right text-muted-foreground sm:px-3">
 						−{amount(line.amount)}
 					</td>
-					<td data-label="Projected" class="px-2 py-2 text-right text-muted-foreground sm:px-3">
-						−{amount(projected.lines[index].amount)}
-					</td>
+					{#if projected}
+						<td data-label="Projected" class="px-2 py-2 text-right text-muted-foreground sm:px-3">
+							−{amount(projected.lines[index].amount)}
+						</td>
+					{/if}
 				</tr>
 			{/each}
 			<tr class="font-semibold">
 				<th scope="row" class="px-2 py-2 text-left sm:px-3">Take-home</th>
-				<td data-label="So far" class="px-2 py-2 text-right sm:px-3">{amount(soFar.net)}</td>
-				<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">{amount(projected.net)}</td>
+				<td data-label={earnedLabel} class="px-2 py-2 text-right sm:px-3">{amount(soFar.net)}</td>
+				{#if projected}
+					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
+						{amount(projected.net)}
+					</td>
+				{/if}
 			</tr>
 		</tbody>
 	</table>
