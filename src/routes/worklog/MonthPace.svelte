@@ -2,7 +2,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
-	import { Banknote, Clock, Target, TreePalm } from '@lucide/svelte';
+	import { Clock, Target, TreePalm } from '@lucide/svelte';
 	import {
 		daysOffBudget,
 		homeAmount,
@@ -62,6 +62,9 @@
 		}).format(amount);
 	}
 
+	/** A month under way has more to come; one that is over has earned what it earned. */
+	const earnedCaption = $derived(current ? 'earned so far' : 'earned');
+
 	const days = (count: number) => `${count} working ${count === 1 ? 'day' : 'days'}`;
 
 	/**
@@ -98,11 +101,11 @@
 			},
 			earned
 				? {
-						icon: Banknote,
+						icon: undefined,
 						value: wholeMoney(earned.amount, earned.currency),
-						caption: 'earned'
+						caption: earnedCaption
 					}
-				: mixedEarned && { icon: Banknote, value: mixedEarned, caption: 'earned' }
+				: mixedEarned && { icon: undefined, value: mixedEarned, caption: earnedCaption }
 		].filter((figure) => !!figure)
 	);
 </script>
@@ -150,7 +153,8 @@
 			{#each figures as { icon: Icon, value, caption } (caption)}
 				<li class="min-w-0">
 					<p class="flex items-center gap-1.5 font-display text-lg leading-6 font-medium">
-						<Icon size={16} class="shrink-0 text-primary" aria-hidden="true" />
+						<!-- Money needs no icon: its currency already says what it is. -->
+						{#if Icon}<Icon size={16} class="shrink-0 text-primary" aria-hidden="true" />{/if}
 						{value}
 					</p>
 					<p class="text-xs text-muted-foreground">{caption}</p>
