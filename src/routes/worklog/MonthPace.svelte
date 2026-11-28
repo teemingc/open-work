@@ -75,8 +75,7 @@
 				day && {
 					icon: Clock,
 					value: `${formatHours(day.logged)} h`,
-					caption:
-						day.kind === 'work' ? `logged today, of ${formatHours(day.expected)} h` : 'logged today'
+					caption: 'logged today'
 				},
 			current &&
 				(summary.remaining === 0
