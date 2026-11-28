@@ -274,7 +274,7 @@
 						onclick={showAllDays}
 						class="flex min-h-10 flex-1 items-center justify-between gap-2 text-sm font-medium hover:underline"
 					>
-						All {loggedDays} days logged
+						View full work log
 						<ChevronRight size={16} class="text-muted-foreground" aria-hidden="true" />
 					</a>
 				{/if}
