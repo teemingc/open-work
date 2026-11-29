@@ -77,6 +77,12 @@ function moveCollective(store: WorkLogStore): void {
 }
 
 let started: WorkLogStore | undefined;
+let ready = false;
+
+/** The work log, if this tab has already opened it, so a page can draw it without waiting. */
+export function openedWorkLog(): { settings: Settings; store: WorkLogStore } | undefined {
+	return started && ready ? { settings: started.settings, store: started } : undefined;
+}
 
 /**
  * Your settings, and the work log that keeps them, which starts from them the first time it is
@@ -109,5 +115,6 @@ export async function openWorkLogWithSettings(): Promise<{
 	}
 	moveToInvoicing(store);
 	driveSync(store);
+	ready = true;
 	return { settings: store.settings, store };
 }
