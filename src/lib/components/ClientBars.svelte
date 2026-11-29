@@ -18,42 +18,28 @@
 </script>
 
 <!--
-	How the hours split between clients: one bar shared out by each client's hours, so the difference
-	shows as a proportion, over each client's hours, share and pay. Their names and colours are the
-	chart's key too. With one client there is nothing to compare.
+	How the hours split between clients: a row for each, its figures written over its own bar and
+	starting where the bar does. Every bar is measured against all the hours, so their lengths
+	compare, and their colours are the chart's key. With one client there is nothing to compare.
 -->
 {#if totals.length > 1}
-	<div class="flex flex-col gap-3 text-sm tabular-nums">
-		<!-- The key below says everything the bar shows. -->
-		<div class="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-			{#each shares as { client, hours, color } (client.id)}
-				{#if hours > 0}
-					<div class="bg-(--client)" style="flex: {hours}; --client: {color}"></div>
-				{/if}
-			{/each}
-		</div>
-		<!--
-			A block for each client, side by side under the bar, with the same figure on the same line
-			in each: hours beside hours and pay beside pay, so each pair is compared straight across.
-		-->
-		<ul class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-6 gap-y-4">
-			{#each shares as { client, hours, amount, color, percent } (client.id)}
-				<li class="flex min-w-0 flex-col">
-					<span class="flex min-w-0 items-center gap-2 text-muted-foreground">
-						<span
-							class="size-2 shrink-0 rounded-xs bg-(--client)"
-							style="--client: {color}"
-							aria-hidden="true"
-						></span>
-						<ClientName {client} />
-					</span>
-					<span class="mt-1 flex items-baseline gap-2">
-						<span class="font-display text-xl font-medium">{formatHours(hours)} h</span>
-						<span class="text-muted-foreground">{percent}%</span>
-					</span>
+	<ul class="flex flex-col gap-3 text-sm tabular-nums">
+		{#each shares as { client, hours, amount, color, percent } (client.id)}
+			<li class="flex flex-col gap-1.5">
+				<span class="flex flex-wrap items-baseline gap-x-3">
+					<ClientName {client} class="font-medium" />
+					<span>{formatHours(hours)} h</span>
+					<span class="text-muted-foreground">{percent}%</span>
 					<span>{formatMoney(amount, client.currency)}</span>
-				</li>
-			{/each}
-		</ul>
-	</div>
+				</span>
+				<!-- The figures above say everything the bar shows. -->
+				<span class="block h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+					<span
+						class="block h-full rounded-full bg-(--client)"
+						style="width: {all > 0 ? (hours / all) * 100 : 0}%; --client: {color}"
+					></span>
+				</span>
+			</li>
+		{/each}
+	</ul>
 {/if}
