@@ -19,8 +19,8 @@
 
 <!--
 	How the hours split between clients: one bar shared out by each client's hours, so the difference
-	shows as a proportion, over a key with each client's hours, share and pay in columns to compare
-	down. The key names the chart's colours too. With one client there is nothing to compare.
+	shows as a proportion, over each client's hours, share and pay. Their names and colours are the
+	chart's key too. With one client there is nothing to compare.
 -->
 {#if totals.length > 1}
 	<div class="flex flex-col gap-3 text-sm tabular-nums">
@@ -32,21 +32,26 @@
 				{/if}
 			{/each}
 		</div>
-		<!-- No wider than a row reads across, so on a wide card the figures stay by their names. -->
-		<ul class="grid max-w-md grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-4 gap-y-1.5">
+		<!--
+			A block for each client, side by side under the bar, with the same figure on the same line
+			in each: hours beside hours and pay beside pay, so each pair is compared straight across.
+		-->
+		<ul class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-6 gap-y-4">
 			{#each shares as { client, hours, amount, color, percent } (client.id)}
-				<li class="col-span-4 grid grid-cols-subgrid items-baseline">
-					<span class="flex min-w-0 items-center gap-2">
+				<li class="flex min-w-0 flex-col">
+					<span class="flex min-w-0 items-center gap-2 text-muted-foreground">
 						<span
 							class="size-2 shrink-0 rounded-xs bg-(--client)"
 							style="--client: {color}"
 							aria-hidden="true"
 						></span>
-						<ClientName {client} class="font-medium" />
+						<ClientName {client} />
 					</span>
-					<span class="text-right">{formatHours(hours)} h</span>
-					<span class="text-right text-muted-foreground">{percent}%</span>
-					<span class="text-right font-medium">{formatMoney(amount, client.currency)}</span>
+					<span class="mt-1 flex items-baseline gap-2">
+						<span class="font-display text-xl font-medium">{formatHours(hours)} h</span>
+						<span class="text-muted-foreground">{percent}%</span>
+					</span>
+					<span>{formatMoney(amount, client.currency)}</span>
 				</li>
 			{/each}
 		</ul>
