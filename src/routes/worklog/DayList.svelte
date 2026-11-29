@@ -282,7 +282,12 @@
 	>
 		<Card.Title class="grow-9999 whitespace-nowrap">Days logged</Card.Title>
 		{#if status}
-			<div class="min-w-0 grow">
+			<!--
+				On a row of its own until the header has room for the longest status beside the title, so
+				the header is the same height whether it reads "Syncing" or "Saved to Google Drive at
+				9:55 PM", and a sync moves nothing below it.
+			-->
+			<div class="min-w-0 grow @max-xl/card-header:basis-full">
 				{@render status()}
 			</div>
 		{/if}
