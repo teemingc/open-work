@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { collectiveLogo, SUGGESTED_COLLECTIVES } from '#lib/collective-suggestions.js';
+	import { collectiveLogo, SUGGESTED_COLLECTIVES } from './collective-suggestions.js';
 	import CollectiveSearch from '#lib/components/CollectiveSearch.svelte';
 	import { dashboardSearch } from '#lib/dashboard-search.svelte.js';
 	import { ChevronRight } from '@lucide/svelte';

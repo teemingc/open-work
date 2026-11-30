@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { collectiveLogo, SUGGESTED_COLLECTIVES } from '#lib/collective-suggestions.js';
 	import RetryableError from '#lib/components/RetryableError.svelte';
 	import { Mail, Search, Trash2 } from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -78,6 +77,13 @@
 	/** The item moved to with the arrow keys or pointer. */
 	let highlighted = $state('');
 	const showsRecent = $derived(open && !typingEmail && searched.length < 2 && recent.length > 0);
+	/**
+	 * Whether there is a list to show: an address to pick, a search, or collectives visited before.
+	 * With none of those the field opens alone, as the page it is on says what to look for.
+	 */
+	const listed = $derived(
+		open && (typingEmail ? !!address : searched.length >= 2 || recent.length > 0)
+	);
 
 	function forget(match: CollectiveMatch) {
 		forgetCollective(match.slug);
@@ -216,8 +222,8 @@
 				{#snippet child({ props })}
 					<input
 						{...props}
-						aria-expanded={open}
-						aria-controls={open ? listId : undefined}
+						aria-expanded={listed}
+						aria-controls={listed ? listId : undefined}
 						aria-invalid={invalid || undefined}
 						value={onchoose && !open ? shown : term}
 					/>
@@ -226,7 +232,7 @@
 			{#if busy}<Spinner class="shrink-0 text-muted-foreground" />{/if}
 		</label>
 
-		{#if open && !(typingEmail && !address)}
+		{#if listed}
 			<!--
 				Focusable, so clicking an item keeps focus inside the search instead of closing it first.
 				Grows down out of the field like the site's popovers, and closes at once.
@@ -250,19 +256,11 @@
 							<span class="min-w-0 wrap-anywhere">Email {address}</span>
 						</Command.Item>
 					{:else if searched.length < 2}
-						{#if recent.length > 0}
-							<Command.Group heading="Recent">
-								{#each recent as match (match.slug)}
-									{@render item(match, true)}
-								{/each}
-							</Command.Group>
-						{:else}
-							<Command.Group heading="Suggestions">
-								{#each SUGGESTED_COLLECTIVES as { slug, name } (slug)}
-									{@render item({ slug, name, imageUrl: collectiveLogo(slug) })}
-								{/each}
-							</Command.Group>
-						{/if}
+						<Command.Group heading="Recent">
+							{#each recent as match (match.slug)}
+								{@render item(match, true)}
+							{/each}
+						</Command.Group>
 					{:else if results?.loading && !results.current}
 						<Command.Loading>
 							<div class="flex justify-center py-6"><Spinner /></div>
