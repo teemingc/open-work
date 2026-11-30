@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import { collectiveLogo, SUGGESTED_COLLECTIVES } from '#lib/collective-suggestions.js';
 	import RetryableError from '#lib/components/RetryableError.svelte';
 	import { Mail, Search, Trash2 } from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -17,6 +18,7 @@
 		nameShown = true,
 		slug,
 		field = false,
+		suggestions = true,
 		id,
 		onchoose,
 		email,
@@ -35,6 +37,11 @@
 		slug?: string;
 		/** Full width and larger, for a page with no collective yet. */
 		field?: boolean;
+		/**
+		 * Whether a few collectives are suggested when none were visited before. Turn it off on a page
+		 * that lists them itself, where the field then opens alone until something is typed.
+		 */
+		suggestions?: boolean;
 		id?: string;
 		/**
 		 * Picks a collective instead of opening it, showing `slug` while closed. Clearing the field
@@ -77,12 +84,9 @@
 	/** The item moved to with the arrow keys or pointer. */
 	let highlighted = $state('');
 	const showsRecent = $derived(open && !typingEmail && searched.length < 2 && recent.length > 0);
-	/**
-	 * Whether there is a list to show: an address to pick, a search, or collectives visited before.
-	 * With none of those the field opens alone, as the page it is on says what to look for.
-	 */
+	/** Whether there is a list to show: an address to pick, a search, recent visits or suggestions. */
 	const listed = $derived(
-		open && (typingEmail ? !!address : searched.length >= 2 || recent.length > 0)
+		open && (typingEmail ? !!address : searched.length >= 2 || recent.length > 0 || suggestions)
 	);
 
 	function forget(match: CollectiveMatch) {
@@ -256,11 +260,19 @@
 							<span class="min-w-0 wrap-anywhere">Email {address}</span>
 						</Command.Item>
 					{:else if searched.length < 2}
-						<Command.Group heading="Recent">
-							{#each recent as match (match.slug)}
-								{@render item(match, true)}
-							{/each}
-						</Command.Group>
+						{#if recent.length > 0}
+							<Command.Group heading="Recent">
+								{#each recent as match (match.slug)}
+									{@render item(match, true)}
+								{/each}
+							</Command.Group>
+						{:else}
+							<Command.Group heading="Suggestions">
+								{#each SUGGESTED_COLLECTIVES as { slug, name } (slug)}
+									{@render item({ slug, name, imageUrl: collectiveLogo(slug) })}
+								{/each}
+							</Command.Group>
+						{/if}
 					{:else if results?.loading && !results.current}
 						<Command.Loading>
 							<div class="flex justify-center py-6"><Spinner /></div>

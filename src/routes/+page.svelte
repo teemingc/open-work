@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { collectiveLogo, SUGGESTED_COLLECTIVES } from './collective-suggestions.js';
+	import { collectiveLogo, SUGGESTED_COLLECTIVES } from '#lib/collective-suggestions.js';
 	import CollectiveSearch from '#lib/components/CollectiveSearch.svelte';
 	import { dashboardSearch } from '#lib/dashboard-search.svelte.js';
 	import { ChevronRight } from '@lucide/svelte';
@@ -30,7 +30,7 @@
 		<h1>Look up a collective</h1>
 		<p class="text-muted-foreground">See its balance, runway and who funds it.</p>
 	</div>
-	<CollectiveSearch name="Look up a collective" nameShown={false} field />
+	<CollectiveSearch name="Look up a collective" nameShown={false} field suggestions={false} />
 	<nav aria-labelledby="suggested-heading" class="overflow-hidden rounded-xl border bg-card">
 		<h2 id="suggested-heading" class="sr-only">Suggested collectives</h2>
 		<ul class="divide-y">
