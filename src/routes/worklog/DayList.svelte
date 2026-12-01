@@ -4,6 +4,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Drawer from '#lib/components/ui/drawer/index.js';
+	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import EntryRow from '#lib/components/EntryRow.svelte';
 	import { formatHours, formatMoney, parseIsoDate } from '#lib/format.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
@@ -28,6 +30,7 @@
 	} from '@dnd-kit/svelte';
 	import { Accessibility, AutoScroller, Feedback } from '@dnd-kit/dom';
 	import type { ComponentProps } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { ClassValue } from 'svelte/elements';
 	import MoveEntriesForm from './MoveEntriesForm.svelte';
 	import EntryDrag from './EntryDrag.svelte';
@@ -73,7 +76,21 @@
 		bare?: boolean;
 	} = $props();
 
+	/**
+	 * The entry in the edit form, which opens over the page: a side panel from `md` and a bottom
+	 * drawer on a phone, as a detail view opens. The list under it stays as it was, so nothing in the
+	 * page moves or scrolls to make room for the form.
+	 */
 	let editing = $state<string | undefined>();
+	/** Apart from `editing`, so the form keeps its entry while the panel slides shut. */
+	let editOpen = $state(false);
+	const editingEntry = $derived(store.data.entries.find((entry) => entry.id === editing));
+	const wide = new MediaQuery('min-width: 48rem');
+
+	function edit(id: string) {
+		editing = id;
+		editOpen = true;
+	}
 	/** The entry waiting for you to confirm its deletion. */
 	let removing = $state<string | undefined>();
 	/** Entries ticked for moving together. */
@@ -146,13 +163,10 @@
 
 	/** Counts the days that fit, again whenever the list, a day in it or the room for them changes. */
 	function countFitting(list: HTMLOListElement) {
-		// Read so the count is taken again as days come and go and as an entry opens for editing.
-		void [days, editing];
+		// Read so the count is taken again as days come and go.
+		void days;
 		const rows = [...list.querySelectorAll<HTMLElement>(':scope > [data-day]')];
 		function count() {
-			// An entry open for editing makes its day longer: the days shown stay as they were until it
-			// closes, and the list scrolls to the form's end if it has to.
-			if (editing) return;
 			const top = list.getBoundingClientRect().top;
 			const ends = rows.map((row) => row.getBoundingClientRect().bottom - top);
 			// The footer shows only while days are left out, so its height is room the days could have.
@@ -173,8 +187,7 @@
 	/** Left out on a page of one column past `limit`, and beside the form past the days that fit. */
 	const leftOut = (index: number) => [
 		index >= limit && '@max-4xl/main:hidden',
-		// Taken out while an entry is edited, so the list scrolls no further than the days it shows.
-		index >= fits && (editing ? '@4xl/main:hidden' : '@4xl/main:invisible')
+		index >= fits && '@4xl/main:invisible'
 	];
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
@@ -402,14 +415,7 @@
 				Given less height than its days need, as beside the form, it shows the days that fit whole
 				and hides the rest without taking them out, so they can be measured when the room changes.
 			-->
-			<!--
-				While an entry is edited the list scrolls, so a form longer than the room left under its
-				day still reaches its Save, and the card keeps its height.
-			-->
-			<ol
-				{@attach countFitting}
-				class={['min-h-0 flex-1', editing ? 'overflow-y-auto' : 'overflow-hidden']}
-			>
+			<ol {@attach countFitting} class="min-h-0 flex-1 overflow-hidden">
 				{#if gaps['']}
 					{@render gap('', gaps[''])}
 				{/if}
@@ -470,88 +476,63 @@
 								<ul class="divide-y divide-border/60">
 									{#each day.entries as entry (entry.id)}
 										{const client = $derived(store.client(entry.clientId))}
-										{#if editing === entry.id}
-											<li
-												class="bg-muted/30 p-4"
-												{@attach (form) => form.scrollIntoView({ block: 'nearest' })}
-											>
-												<EntryForm
-													clients={clientChoices({
-														clients: store.data.clients,
-														clientId: entry.clientId
-													})}
-													{organization}
+										<EntryDrag id={entry.id}>
+											{#snippet children(drag)}
+												<EntryRow
+													{@attach drag.attach}
 													{entry}
-													entries={store.data.entries}
-													tasks={taskNames(store.data)}
-													onhidetask={(text) => store.hideTask(text)}
-													date={entry.date}
-													onsave={(changes) => {
-														store.updateEntry({ ...changes, id: entry.id });
-														editing = undefined;
+													{organization}
+													client={{
+														name: client?.name ?? 'Unknown client',
+														color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
+														logo: client?.logo
 													}}
-													oncancel={() => (editing = undefined)}
-												/>
-											</li>
-										{:else}
-											<EntryDrag id={entry.id}>
-												{#snippet children(drag)}
-													<EntryRow
-														{@attach drag.attach}
-														{entry}
-														{organization}
-														client={{
-															name: client?.name ?? 'Unknown client',
-															color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
-															logo: client?.logo
-														}}
-														rate={entry.rate !== undefined && client
-															? formatMoney(entry.rate, client.currency)
-															: undefined}
-														pastMidnight={startsPastMidnight({ day: day.worked, entry })}
-														class={[
-															entry.id === justAdded && 'just-added',
-															drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
-															drag.isDragging &&
-																(draggedIds.length > 1
-																	? // Cards stacked behind the one in hand, for the others going with it.
-																		'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
-																	: 'shadow-lg'),
-															!drag.isDragging &&
-																draggedIds.includes(entry.id) &&
-																'opacity-40 transition-opacity'
-														]}
-														onanimationend={() => (justAdded = undefined)}
-														selected={selected.includes(entry.id)}
-														onselectedchange={(checked) => select([entry.id], checked)}
-														onedit={() => (editing = entry.id)}
-														onmove={() => (moving = [entry.id])}
-														onremove={() => (removing = entry.id)}
-													>
-														{#snippet handle()}
-															<Button
-																variant="ghost"
-																size="icon"
-																{@attach drag.attachHandle}
-																data-vaul-no-drag
-																class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+													rate={entry.rate !== undefined && client
+														? formatMoney(entry.rate, client.currency)
+														: undefined}
+													pastMidnight={startsPastMidnight({ day: day.worked, entry })}
+													class={[
+														entry.id === justAdded && 'just-added',
+														drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
+														drag.isDragging &&
+															(draggedIds.length > 1
+																? // Cards stacked behind the one in hand, for the others going with it.
+																	'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
+																: 'shadow-lg'),
+														!drag.isDragging &&
+															draggedIds.includes(entry.id) &&
+															'opacity-40 transition-opacity'
+													]}
+													onanimationend={() => (justAdded = undefined)}
+													selected={selected.includes(entry.id)}
+													onselectedchange={(checked) => select([entry.id], checked)}
+													onedit={() => edit(entry.id)}
+													onmove={() => (moving = [entry.id])}
+													onremove={() => (removing = entry.id)}
+												>
+													{#snippet handle()}
+														<Button
+															variant="ghost"
+															size="icon"
+															{@attach drag.attachHandle}
+															data-vaul-no-drag
+															class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+														>
+															<GripVertical aria-hidden="true" />
+															<span class="sr-only">Drag to another day</span>
+														</Button>
+														{#if drag.isDragging && draggedIds.length > 1}
+															<span
+																class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
+																aria-hidden="true"
 															>
-																<GripVertical aria-hidden="true" />
-																<span class="sr-only">Drag to another day</span>
-															</Button>
-															{#if drag.isDragging && draggedIds.length > 1}
-																<span
-																	class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
-																	aria-hidden="true"
-																>
-																	{draggedIds.length}
-																</span>
-															{/if}
-														{/snippet}
-													</EntryRow>
-												{/snippet}
-											</EntryDrag>
-										{/if}
+																{draggedIds.length}
+															</span>
+														{/if}
+													{/snippet}
+												</EntryRow>
+											{/snippet}
+										</EntryDrag>
 									{/each}
 								</ul>
 							</li>
@@ -576,6 +557,59 @@
 		)
 	)}
 </Card.Root>
+
+{#snippet editForm()}
+	<!-- Not dragged with the drawer: the form's time bar is dragged itself. -->
+	<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-vaul-no-drag>
+		{#if editingEntry}
+			<EntryForm
+				clients={clientChoices({
+					clients: store.data.clients,
+					clientId: editingEntry.clientId
+				})}
+				{organization}
+				entry={editingEntry}
+				entries={store.data.entries}
+				tasks={taskNames(store.data)}
+				onhidetask={(text) => store.hideTask(text)}
+				date={editingEntry.date}
+				onsave={(changes) => {
+					if (editing) store.updateEntry({ ...changes, id: editing });
+					editOpen = false;
+				}}
+				oncancel={() => (editOpen = false)}
+			/>
+		{/if}
+	</div>
+{/snippet}
+
+{#if wide.current}
+	<Sheet.Root bind:open={editOpen}>
+		<Sheet.Content side="right" class="w-full gap-0 sm:max-w-md">
+			<Sheet.Header>
+				<Sheet.Title>Edit entry</Sheet.Title>
+				<Sheet.Description>
+					{editingEntry ? formatDay(editingEntry.date) : ''}
+				</Sheet.Description>
+			</Sheet.Header>
+			{@render editForm()}
+		</Sheet.Content>
+	</Sheet.Root>
+{:else}
+	<!-- Inside the full log's drawer it is a drawer nested in that one. -->
+	{const DrawerRoot = $derived(bare ? Drawer.NestedRoot : Drawer.Root)}
+	<DrawerRoot bind:open={editOpen}>
+		<Drawer.Content class="data-[vaul-drawer-direction=bottom]:max-h-[97%]">
+			<Drawer.Header>
+				<Drawer.Title>Edit entry</Drawer.Title>
+				<Drawer.Description>
+					{editingEntry ? formatDay(editingEntry.date) : ''}
+				</Drawer.Description>
+			</Drawer.Header>
+			{@render editForm()}
+		</Drawer.Content>
+	</DrawerRoot>
+{/if}
 
 <Dialog.Root bind:open={() => moving !== undefined, (open) => !open && (moving = undefined)}>
 	<Dialog.Content>
