@@ -118,31 +118,31 @@
 	});
 
 	/**
-	 * The month's public holidays, a replacement day among them, as lines down the pace chart, so
-	 * how far off the next one is and the gaps between them are distances to see. Each line carries
-	 * only its date, on the side with more of the month to write in, and a holiday a few days after
-	 * another has its date a line lower so the two do not run together. The names are listed under
-	 * the chart, where one as long as "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead
-	 * of running off the plot.
+	 * The month's public holidays, a replacement day among them, as hatched bands on the pace chart,
+	 * so a holiday reads apart from a weekend and how far off the next one is is a distance to see.
+	 * A band runs from the day before, where the expected line goes flat, like the bands of days off.
+	 * The dates and names are listed under the chart, in the bands' order, where a name as long as
+	 * "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead of running off the plot.
 	 */
-	const holidays = $derived.by(() => {
-		let previous: { day: number; row: number } | undefined;
-		return summary.days
-			.filter((day) => day.kind === 'holiday')
-			.map((holiday) => {
-				const day = Number(holiday.date.slice(8));
-				const row = previous && day - previous.day < 5 ? 1 - previous.row : 0;
-				previous = { day, row };
-				return {
-					date: holiday.date,
-					at: parseIsoDate(holiday.date),
-					name: holiday.name ?? 'Holiday',
-					passed: holiday.date < today,
-					row,
-					placement: day > summary.days.length / 2 ? ('top-left' as const) : ('top-right' as const)
-				};
-			});
-	});
+	const holidays = $derived(
+		summary.days.flatMap((holiday, index, days) =>
+			holiday.kind === 'holiday'
+				? {
+						date: holiday.date,
+						from: parseIsoDate(days[Math.max(0, index - 1)].date),
+						at: parseIsoDate(holiday.date),
+						name: holiday.name ?? 'Holiday',
+						passed: holiday.date < today
+					}
+				: []
+		)
+	);
+
+	/**
+	 * The date of the holiday whose row under the chart is pointed at or focused, so its band stands
+	 * out in the chart with its date over it, the way a legend's entry picks out its series.
+	 */
+	let pointedHoliday = $state<string>();
 
 	/** Only clients with time this month get a series. */
 	const shownClients = $derived(
@@ -191,7 +191,6 @@
 			<LazyChart class="h-64">
 				{#snippet children({
 					LineChart,
-					AnnotationLine,
 					AnnotationPoint,
 					AnnotationRange,
 					Area,
@@ -267,22 +266,26 @@
 									{/snippet}
 								</Threshold>
 								{#each holidays as holiday (holiday.date)}
-									<AnnotationLine
-										x={holiday.at}
-										label={dayMonth.format(holiday.at)}
-										labelPlacement={holiday.placement}
-										labelXOffset={6}
-										labelYOffset={2 + holiday.row * 14}
+									{@const pointed = pointedHoliday === holiday.date}
+									<AnnotationRange
+										x={[holiday.from, holiday.at]}
+										pattern={{
+											size: 5,
+											lines: {
+												rotate: 45,
+												color:
+													pointed || !holiday.passed ? 'var(--primary)' : 'var(--muted-foreground)',
+												opacity: pointed ? 1 : holiday.passed ? 0.35 : 0.5
+											}
+										}}
+										label={pointed ? dayMonth.format(holiday.at) : undefined}
+										labelPlacement="top"
+										labelYOffset={2}
 										props={{
-											// Marked important: the chart container strokes every line in the border's colour.
-											line: {
-												class: holiday.passed ? 'stroke-muted-foreground!' : 'stroke-primary!',
-												strokeWidth: 1.5
-											},
+											// Outlined in the card's colour, so the hatching does not run through the date.
 											label: {
-												class: holiday.passed
-													? 'fill-muted-foreground text-xs font-medium'
-													: 'fill-foreground text-xs font-medium'
+												class:
+													'fill-foreground stroke-card! stroke-[5px]! text-xs font-medium [paint-order:stroke]'
 											}
 										}}
 									/>
@@ -318,17 +321,35 @@
 					</Chart.Container>
 				{/snippet}
 			</LazyChart>
-			<!-- What the dated lines in the chart are. A name takes as many lines as it needs here. -->
+			<!--
+				What the hatched bands in the chart are. A name takes as many lines as it needs here, and
+				pointing at a row, focusing it or tapping it picks out its band.
+			-->
 			{#if holidays.length > 0}
 				<ul aria-label="Public holidays" class="mt-4 flex flex-col gap-1 px-2 text-sm sm:px-0">
 					{#each holidays as holiday (holiday.date)}
-						<li class="flex gap-3">
-							<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
-								{dayMonth.format(holiday.at)}
-							</span>
-							<span class={holiday.passed ? 'text-muted-foreground' : 'font-medium'}>
-								{holiday.name}
-							</span>
+						<li>
+							<button
+								type="button"
+								class="flex w-full gap-3 rounded-sm text-left pointer-coarse:min-h-10 pointer-coarse:items-center"
+								onpointerenter={() => (pointedHoliday = holiday.date)}
+								onpointerleave={() => (pointedHoliday = undefined)}
+								onfocus={() => (pointedHoliday = holiday.date)}
+								onblur={() => (pointedHoliday = undefined)}
+							>
+								<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
+									{dayMonth.format(holiday.at)}
+								</span>
+								<span
+									class={pointedHoliday === holiday.date
+										? 'text-foreground'
+										: holiday.passed
+											? 'text-muted-foreground'
+											: 'font-medium'}
+								>
+									{holiday.name}
+								</span>
+							</button>
 						</li>
 					{/each}
 				</ul>
