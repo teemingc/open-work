@@ -1,10 +1,11 @@
 # Card footer link
 
-A card's one onward action, such as View full work log or Add deductions like income tax. Written 2026-12-01.
+The way on to the rest of what a card shows, such as View full work log. Written 2026-12-01.
 
 ## Use
 
-- A card whose content leads somewhere, to the rest of a list or to the page where what it shows is set up, ends in a [`CardFooterLink`](../../src/lib/components/CardFooterLink.svelte). It is the card's last row, under a rule.
+- A card that shows part of something, like the first days of a month's log, ends in a [`CardFooterLink`](../../src/lib/components/CardFooterLink.svelte) to the rest. It is the card's last row, under a rule.
+- An optional step is not this pattern. A suggestion the card is complete without, like "Add deductions like income tax" under the take-home table, is a quiet link at the end of the card's content: `text-sm text-muted-foreground underline hover:text-foreground`. A full-width row would give it the weight of the card's main way on.
 - One to a card. A card with two places to go names them in its content, as links in a sentence.
 - The label says where it goes or what it does there, starting with a verb: "View full work log", not "More".
 - A link inside a sentence or a note is not this pattern. It stays in the sentence, underlined at all times, as colour alone does not mark a link in serif navy text.

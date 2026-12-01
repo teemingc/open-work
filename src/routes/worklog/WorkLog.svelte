@@ -119,8 +119,12 @@
 	/** A bottom drawer on phones and a side panel from `md`, as a detail view opens. */
 	const wide = new MediaQuery('min-width: 48rem');
 
-	/** Where the phone's drawer rests, as parts of the window's height: partway up, then all of it. */
-	const DRAWER_SNAPS = [0.6, 1];
+	/**
+	 * Where the phone's drawer rests, as parts of the window's height: most of it, with a strip of the
+	 * page left above to show what it opened over, then all of it. At 0.6 it showed three days of
+	 * November on a split-view phone, too few to read a month by.
+	 */
+	const DRAWER_SNAPS = [0.85, 1];
 	let drawerSnap = $state<number | string | null>(DRAWER_SNAPS[0]);
 
 	/**

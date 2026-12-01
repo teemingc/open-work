@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
-	import CardFooterLink from '#lib/components/CardFooterLink.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatMoney } from '#lib/format.js';
 	import {
@@ -41,11 +40,14 @@
 				soFar={{ gross: projection.earned, ...soFar }}
 				projected={over ? undefined : { gross: projection.average, ...projected }}
 			/>
+			{#if deductions.length === 0}
+				<a
+					href={resolve('/settings/hours')}
+					class="mt-3 inline-block text-sm text-muted-foreground underline hover:text-foreground"
+				>
+					Add deductions like income tax
+				</a>
+			{/if}
 		</Card.Content>
-		{#if deductions.length === 0}
-			<CardFooterLink href={resolve('/settings/hours')}>
-				Add deductions like income tax
-			</CardFooterLink>
-		{/if}
 	</Card.Root>
 {/if}
