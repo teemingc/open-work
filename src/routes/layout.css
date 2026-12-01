@@ -95,6 +95,25 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * The shadcn-svelte components style their enter and exit with `data-open:` and `data-closed:`,
+ * while bits-ui and vaul-svelte mark the state as `data-state="open"`. Without these, Tailwind
+ * reads the variants as a bare `[data-open]` attribute that nothing sets, and a sheet, dialog,
+ * popover, select or menu appears and goes with no animation.
+ */
+@custom-variant data-open {
+	&:where([data-state='open']),
+	&:where([data-open]:not([data-open='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-closed {
+	&:where([data-state='closed']),
+	&:where([data-closed]:not([data-closed='false'])) {
+		@slot;
+	}
+}
+
+/*
  * Colours follow Open Collective, so the app sits comfortably next to the site it submits to.
  *   paper   slate-50 page behind white sheets
  *   ink     slate-900 text
@@ -445,6 +464,16 @@ input[type='date'] {
 		--tw-exit-translate-y: 0 !important;
 		--tw-enter-rotate: 0 !important;
 		--tw-exit-rotate: 0 !important;
+	}
+	/*
+	 * vaul-svelte slides its drawer over half a second and has no reduced-motion handling of its
+	 * own, so its slide and its overlay's fade are cut to nothing here. Dragging still moves the
+	 * drawer, since that follows the finger.
+	 */
+	[data-vaul-drawer],
+	[data-vaul-overlay] {
+		transition-duration: 1ms !important;
+		animation-duration: 1ms !important;
 	}
 }
 
