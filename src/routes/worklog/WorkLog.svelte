@@ -37,7 +37,6 @@
 	import { today as currentDay } from './today.js';
 	import DayList from './DayList.svelte';
 	import MonthCharts from './MonthCharts.svelte';
-	import MonthHolidays from './MonthHolidays.svelte';
 	import MonthPace from './MonthPace.svelte';
 	import TakeHome from './TakeHome.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
@@ -240,9 +239,9 @@
 			</Card.Root>
 		{/if}
 		<!--
-			The days logged, then the month's public holidays in a short list of their own. Beside the
-			form they take its height and no more, so the column ends level with the form: the card shows
-			the days that fit, with the rest a link away, and the charts stay a short scroll away.
+			The days logged. Beside the form they take its height and no more, so the column ends level
+			with the form: the card shows the days that fit, with the rest a link away, and the charts
+			stay a short scroll away.
 		-->
 		<div class={['min-w-0', clients.length > 0 && '@4xl/main:relative @4xl/main:self-stretch']}>
 			<div
@@ -291,7 +290,6 @@
 						</a>
 					{/snippet}
 				</DayList>
-				<MonthHolidays {summary} {today} />
 			</div>
 		</div>
 	</div>

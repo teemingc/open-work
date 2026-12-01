@@ -94,6 +94,8 @@
 						: 'row-span-3 grid grid-rows-subgrid gap-y-1 px-4 py-3',
 					leads(index) &&
 						'@xl/main:flex @xl/main:flex-wrap @xl/main:items-baseline @xl/main:gap-x-3 @3xl/main:grid @3xl/main:gap-x-0',
+					// Three in two columns left a fourth cell empty, showing the divider colour as a grey block.
+					stats.length === 3 && compact && index === 0 && 'col-span-2 @xl/main:col-span-1',
 					stats.length === 5 &&
 						(index === 0
 							? '@xl/main:col-span-2 @3xl/main:col-span-3'

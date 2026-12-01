@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import YearEmpty from './YearEmpty.svelte';
+	import YearCalendar from './YearCalendar.svelte';
 	import YearHours from './YearHours.svelte';
 	import YearMonths from './YearMonths.svelte';
 	import YearTakeHome from './YearTakeHome.svelte';
@@ -184,6 +185,7 @@
 			<YearHours {summary} clients={store.data.clients} />
 			<YearTakeHome data={store.data} {summary} />
 		</div>
+		<YearCalendar {summary} hoursPerDay={store.data.hoursPerDay} {today} />
 		<YearMonths data={store.data} {summary} {today} />
 	{:else}
 		<YearEmpty data={store.data} {year} {today} />

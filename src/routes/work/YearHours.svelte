@@ -7,6 +7,8 @@
 	import { formatHours, parseIsoDate } from '#lib/format.js';
 	import type { Client, YearSummary } from '#lib/worklog.js';
 	import { scaleBand } from 'd3-scale';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	let { summary, clients }: { summary: YearSummary; clients: Client[] } = $props();
 
@@ -34,6 +36,8 @@
 	const months = $derived(
 		summary.months.map((month) => ({
 			month: month.month,
+			// Written over the month's bar. A month with nothing logged has no figure.
+			total: month.logged > 0 ? month.logged : null,
 			...Object.fromEntries(
 				shownClients.map(({ client }) => [
 					client.id,
@@ -42,6 +46,11 @@
 			)
 		}))
 	);
+	/** A click on a month's column opens that month's work log. */
+	function openMonth(month: string) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved path plus a query string
+		void goto(`${resolve('/worklog')}?month=${month}`);
+	}
 	const monthDate = (month: string) => parseIsoDate(`${month}-01`);
 </script>
 
@@ -58,7 +67,7 @@
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
 		<LazyChart class="h-64">
-			{#snippet children({ BarChart, Chart, Legend, legendMotion })}
+			{#snippet children({ BarChart, Labels, Chart, Legend, legendMotion })}
 				<Chart.Container {config} class="aspect-auto h-64 w-full">
 					<BarChart
 						padding={chartPadding({
@@ -69,6 +78,7 @@
 						x="month"
 						xScale={scaleBand().padding(0.25)}
 						seriesLayout="stack"
+						tooltipContext={{ onclick: (_, { data }) => data && openMonth(data.month) }}
 						series={shownClients.map(({ client, color }) => ({
 							key: client.id,
 							label: client.name,
@@ -88,6 +98,15 @@
 							}
 						}}
 					>
+						<!-- Each month's hours over its bar: twelve bars leave the room, and no axis needs reading. -->
+						{#snippet aboveMarks()}
+							<Labels
+								y="total"
+								value="total"
+								format={(hours: number | null) => (hours === null ? '' : formatHours(hours))}
+								class="fill-muted-foreground text-xs tabular-nums"
+							/>
+						{/snippet}
 						{#snippet tooltip()}
 							<Chart.Tooltip
 								labelFormatter={(month: string) => longMonth.format(monthDate(month))}

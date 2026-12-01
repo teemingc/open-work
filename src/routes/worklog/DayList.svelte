@@ -102,8 +102,8 @@
 	/**
 	 * Days with something logged, newest first so today's work is at the top, and each day's work
 	 * newest first too, so the whole list runs back in time. Entries without times stay at the end.
-	 * A public holiday with nothing logged is not one of them: the month's holidays have a list of
-	 * their own under this one.
+	 * A public holiday with nothing logged is not one of them: the month's holidays are lines on its
+	 * pace chart.
 	 */
 	const days = $derived(
 		summary.days
@@ -146,6 +146,9 @@
 		void [days, editing];
 		const rows = [...list.querySelectorAll<HTMLElement>(':scope > [data-day]')];
 		function count() {
+			// An entry open for editing makes its day longer: the days shown stay as they were until it
+			// closes, and the list scrolls to the form's end if it has to.
+			if (editing) return;
 			const top = list.getBoundingClientRect().top;
 			const ends = rows.map((row) => row.getBoundingClientRect().bottom - top);
 			// The footer shows only while days are left out, so its height is room the days could have.
@@ -166,7 +169,8 @@
 	/** Left out on a page of one column past `limit`, and beside the form past the days that fit. */
 	const leftOut = (index: number) => [
 		index >= limit && '@max-4xl/main:hidden',
-		index >= fits && '@4xl/main:invisible'
+		// Taken out while an entry is edited, so the list scrolls no further than the days it shows.
+		index >= fits && (editing ? '@4xl/main:hidden' : '@4xl/main:invisible')
 	];
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
@@ -325,7 +329,8 @@
 	class={[
 		'@container/entries min-h-0 gap-0 py-0',
 		// Not clipped when bare, so the selection's row can stick to the top of what scrolls it.
-		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden'
+		// Beside the form the card takes the column's whole height, so a short list ends level with it.
+		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden @4xl/main:flex-1'
 	]}
 >
 	<!--
@@ -393,7 +398,14 @@
 				Given less height than its days need, as beside the form, it shows the days that fit whole
 				and hides the rest without taking them out, so they can be measured when the room changes.
 			-->
-			<ol {@attach countFitting} class="min-h-0 flex-1 overflow-hidden">
+			<!--
+				While an entry is edited the list scrolls, so a form longer than the room left under its
+				day still reaches its Save, and the card keeps its height.
+			-->
+			<ol
+				{@attach countFitting}
+				class={['min-h-0 flex-1', editing ? 'overflow-y-auto' : 'overflow-hidden']}
+			>
 				{#if gaps['']}
 					{@render gap('', gaps[''])}
 				{/if}
@@ -455,7 +467,10 @@
 									{#each day.entries as entry (entry.id)}
 										{const client = $derived(store.client(entry.clientId))}
 										{#if editing === entry.id}
-											<li class="bg-muted/30 p-4">
+											<li
+												class="bg-muted/30 p-4"
+												{@attach (form) => form.scrollIntoView({ block: 'nearest' })}
+											>
 												<EntryForm
 													clients={clientChoices({
 														clients: store.data.clients,
