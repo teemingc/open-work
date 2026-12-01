@@ -25,11 +25,13 @@
 		PointerSensor,
 		type DragDropEventHandlers
 	} from '@dnd-kit/svelte';
-	import { Accessibility, Feedback } from '@dnd-kit/dom';
+	import { Accessibility, AutoScroller, Feedback } from '@dnd-kit/dom';
 	import type { ComponentProps } from 'svelte';
+	import type { ClassValue } from 'svelte/elements';
 	import MoveEntriesForm from './MoveEntriesForm.svelte';
 	import EntryDrag from './EntryDrag.svelte';
 	import DayDrop from './DayDrop.svelte';
+	import { ContainedAutoScroller } from './contained-auto-scroller.js';
 
 	let {
 		store,
@@ -37,6 +39,7 @@
 		organization,
 		today,
 		limit = Infinity,
+		bare = false,
 		justAdded = $bindable(),
 		status,
 		actions,
@@ -46,7 +49,10 @@
 		summary: MonthSummary;
 		today: string;
 		organization?: string;
-		/** How many of the newest days to draw. */
+		/**
+		 * How many of the newest days to show where the list has the page's width to itself. Beside the
+		 * form it shows as many whole days as fit the height it is given.
+		 */
 		limit?: number;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
@@ -54,8 +60,13 @@
 		status?: Snippet;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
-		/** Under the days, like a way to the rest of the month when only the newest are drawn. */
+		/** Under the days while some are left out, like a way to the rest of the month. */
 		footer?: Snippet;
+		/**
+		 * Without the card around it or its title, for a drawer or panel that already frames and
+		 * names the list. The header then shows only while entries are ticked, for moving them.
+		 */
+		bare?: boolean;
 	} = $props();
 
 	let editing = $state<string | undefined>();
@@ -89,8 +100,10 @@
 	const byDate = $derived(Map.groupBy(store.data.entries, (entry) => entry.date));
 
 	/**
-	 * Days with something to show, newest first so today's work is at the top, and each day's work
+	 * Days with something logged, newest first so today's work is at the top, and each day's work
 	 * newest first too, so the whole list runs back in time. Entries without times stay at the end.
+	 * A public holiday with nothing logged is not one of them: the month's holidays have a list of
+	 * their own under this one.
 	 */
 	const days = $derived(
 		summary.days
@@ -105,7 +118,7 @@
 					]
 				};
 			})
-			.filter((day) => day.entries.length > 0 || day.kind === 'holiday')
+			.filter((day) => day.entries.length > 0)
 			.reverse()
 	);
 	/**
@@ -120,6 +133,41 @@
 			(day) => days.findLast((shownDay) => shownDay.date > day.date)?.date ?? ''
 		);
 	});
+
+	/**
+	 * How many of the newest days fit whole in the height the list is given, where it is given one:
+	 * beside the form, the card ends level with it. Every day fits a list left to its own height.
+	 */
+	let fits = $state(Infinity);
+
+	/** Counts the days that fit, again whenever the list, a day in it or the room for them changes. */
+	function countFitting(list: HTMLOListElement) {
+		// Read so the count is taken again as days come and go and as an entry opens for editing.
+		void [days, editing];
+		const rows = [...list.querySelectorAll<HTMLElement>(':scope > [data-day]')];
+		function count() {
+			const top = list.getBoundingClientRect().top;
+			const ends = rows.map((row) => row.getBoundingClientRect().bottom - top);
+			// The footer shows only while days are left out, so its height is room the days could have.
+			const footer = list.parentElement?.querySelector<HTMLElement>('[data-slot="card-footer"]');
+			const whole = (room: number) => ends.filter((end) => end <= room + 0.5).length;
+			fits =
+				whole(list.clientHeight + (footer?.offsetHeight ?? 0)) === rows.length
+					? Infinity
+					: // Never none: a day too long for the room is cut short rather than left out.
+						Math.max(1, whole(list.clientHeight));
+		}
+		const observer = new ResizeObserver(count);
+		observer.observe(list);
+		for (const row of rows) observer.observe(row);
+		return () => observer.disconnect();
+	}
+
+	/** Left out on a page of one column past `limit`, and beside the form past the days that fit. */
+	const leftOut = (index: number) => [
+		index >= limit && '@max-4xl/main:hidden',
+		index >= fits && '@4xl/main:invisible'
+	];
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
 	/** Ticked entries in this month; others stay ticked for when you come back to theirs. */
@@ -165,7 +213,10 @@
 	const draggedIds = $derived(dragging ? dragGroup(dragging) : []);
 
 	const plugins: ComponentProps<typeof DragDropProvider>['plugins'] = (defaults) => [
-		...defaults.filter((plugin) => plugin !== Accessibility && plugin !== Feedback),
+		...defaults
+			.filter((plugin) => plugin !== Accessibility && plugin !== Feedback)
+			// In a drawer or panel, holding an entry at an edge scrolls the list and not the page behind.
+			.map((plugin) => (bare && plugin === AutoScroller ? ContainedAutoScroller : plugin)),
 		// The list sorts the entry into its new day as it lands, so it never flies back to where it was.
 		Feedback.configure({ dropAnimation: null }),
 		Accessibility.configure({
@@ -221,12 +272,12 @@
 	</span>
 {/snippet}
 
-{#snippet gap(above: string, empty: DaySummary[])}
+{#snippet gap(above: string, empty: DaySummary[], hidden: ClassValue = '')}
 	{const band = $derived(`gap:${above}`)}
 	{const open = $derived(over === band || empty.some((day) => day.date === over))}
 	<DayDrop date={band} disabled={false} priority={3} pointer>
 		{#snippet children(bandZone)}
-			<li class="relative">
+			<li class={['relative', hidden]}>
 				<!--
 					A band over the line between two days, reaching into the rows on either side. Dragging
 					onto it opens the days with nothing logged that go there, and it grows with them.
@@ -270,45 +321,58 @@
 	</DayDrop>
 {/snippet}
 
-<Card.Root class="@container/entries gap-0 overflow-hidden py-0">
+<Card.Root
+	class={[
+		'@container/entries min-h-0 gap-0 py-0',
+		// Not clipped when bare, so the selection's row can stick to the top of what scrolls it.
+		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden'
+	]}
+>
 	<!--
 		The title, then where the log is saved and the actions at the end of its row. The title takes
 		the spare room, so a status that does not fit beside it starts a row of its own under the
 		title's left edge rather than hanging at the right. The selection's actions take the place of the
 		others, at the same height, so the list never moves.
 	-->
-	<Card.Header
-		class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-3 [.border-b]:pb-3"
-	>
-		<Card.Title class="grow-9999 whitespace-nowrap">Days logged</Card.Title>
-		{#if status}
-			<div class="min-w-0 grow">
-				{@render status()}
-			</div>
-		{/if}
-		{#if selectedHere.length > 0}
-			<!-- Centred in the row, where Card.Action would sit at its top. -->
-			<Card.Action class="flex items-center gap-2 self-center">
-				<!-- On a narrow card the count moves into the button, so neither wraps. -->
-				<span
-					class="hidden text-sm whitespace-nowrap text-muted-foreground tabular-nums @xs/card-header:inline"
-				>
-					{selectedHere.length} selected
-				</span>
-				<Button variant="outline" size="sm" onclick={() => (moving = [...selectedHere])}>
-					<CalendarArrowUp />Move<span class="tabular-nums @xs/card-header:hidden">
-						{selectedHere.length}<span class="sr-only"> selected</span>
+	{#if !bare || selectedHere.length > 0}
+		<Card.Header
+			class={[
+				'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-3 [.border-b]:pb-3',
+				bare && 'sticky top-0 z-10 justify-end bg-popover'
+			]}
+		>
+			{#if !bare}
+				<Card.Title class="grow-9999 whitespace-nowrap">Days logged</Card.Title>
+			{/if}
+			{#if status}
+				<div class="min-w-0 grow">
+					{@render status()}
+				</div>
+			{/if}
+			{#if selectedHere.length > 0}
+				<!-- Centred in the row, where Card.Action would sit at its top. -->
+				<Card.Action class="flex items-center gap-2 self-center">
+					<!-- On a narrow card the count moves into the button, so neither wraps. -->
+					<span
+						class="hidden text-sm whitespace-nowrap text-muted-foreground tabular-nums @xs/card-header:inline"
+					>
+						{selectedHere.length} selected
 					</span>
-				</Button>
-				<Button variant="ghost" size="icon-sm" onclick={clearSelection}>
-					<X />
-					<span class="sr-only">Clear selection</span>
-				</Button>
-			</Card.Action>
-		{:else if actions}
-			<div class="shrink-0 self-center empty:hidden">{@render actions()}</div>
-		{/if}
-	</Card.Header>
+					<Button variant="outline" size="sm" onclick={() => (moving = [...selectedHere])}>
+						<CalendarArrowUp />Move<span class="tabular-nums @xs/card-header:hidden">
+							{selectedHere.length}<span class="sr-only"> selected</span>
+						</span>
+					</Button>
+					<Button variant="ghost" size="icon-sm" onclick={clearSelection}>
+						<X />
+						<span class="sr-only">Clear selection</span>
+					</Button>
+				</Card.Action>
+			{:else if actions}
+				<div class="shrink-0 self-center empty:hidden">{@render actions()}</div>
+			{/if}
+		</Card.Header>
+	{/if}
 	{#if days.length === 0}
 		<p class="p-6 text-center text-sm text-muted-foreground">Nothing logged this month yet.</p>
 	{:else}
@@ -325,17 +389,28 @@
 				over = undefined;
 			}}
 		>
-			<ol>
+			<!--
+				Given less height than its days need, as beside the form, it shows the days that fit whole
+				and hides the rest without taking them out, so they can be measured when the room changes.
+			-->
+			<ol {@attach countFitting} class="min-h-0 flex-1 overflow-hidden">
 				{#if gaps['']}
 					{@render gap('', gaps[''])}
 				{/if}
-				{#each days.slice(0, limit) as day (day.date)}
-					<DayDrop date={day.date} disabled={!draggingEntry || day.date === draggingEntry.date}>
+				{#each days as day, index (day.date)}
+					<DayDrop
+						date={day.date}
+						disabled={!draggingEntry || day.date === draggingEntry.date || index >= fits}
+					>
 						{#snippet children(dropZone)}
 							<li
 								{@attach dropZone.attach}
+								data-day={day.date}
 								class={[
 									'relative border-b transition-colors last:border-b-0',
+									// The last day showing has the footer's rule under it, not its own as well.
+									index === limit - 1 && '@max-4xl/main:border-b-0',
+									leftOut(index),
 									dropZone.isDropTarget &&
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
 								]}
@@ -345,22 +420,17 @@
 									20rem, that is the column under the entries' menus.
 								-->
 								<div
-									class={[
-										'relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-4 text-sm @max-[20rem]/entries:pr-4',
-										day.entries.length > 0 && 'pl-16'
-									]}
+									class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
 								>
-									{#if day.entries.length > 0}
-										{const ids = $derived(day.entries.map((entry) => entry.id))}
-										{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
-										<Checkbox
-											class="absolute top-1/2 left-10 -translate-y-1/2"
-											checked={count === ids.length}
-											indeterminate={count > 0 && count < ids.length}
-											onCheckedChange={(checked) => select(ids, checked)}
-											aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
-										/>
-									{/if}
+									{const ids = $derived(day.entries.map((entry) => entry.id))}
+									{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
+									<Checkbox
+										class="absolute top-1/2 left-10 -translate-y-1/2"
+										checked={count === ids.length}
+										indeterminate={count > 0 && count < ids.length}
+										onCheckedChange={(checked) => select(ids, checked)}
+										aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
+									/>
 									<div class="flex min-w-0 items-baseline gap-2">
 										<h3 class="min-w-0">
 											{@render dayName(day.date)}
@@ -381,103 +451,110 @@
 									</span>
 								</div>
 
-								{#if day.entries.length > 0}
-									<ul class="divide-y divide-border/60">
-										{#each day.entries as entry (entry.id)}
-											{const client = $derived(store.client(entry.clientId))}
-											{#if editing === entry.id}
-												<li class="bg-muted/30 p-4">
-													<EntryForm
-														clients={clientChoices({
-															clients: store.data.clients,
-															clientId: entry.clientId
-														})}
-														{organization}
+								<ul class="divide-y divide-border/60">
+									{#each day.entries as entry (entry.id)}
+										{const client = $derived(store.client(entry.clientId))}
+										{#if editing === entry.id}
+											<li class="bg-muted/30 p-4">
+												<EntryForm
+													clients={clientChoices({
+														clients: store.data.clients,
+														clientId: entry.clientId
+													})}
+													{organization}
+													{entry}
+													entries={store.data.entries}
+													tasks={taskNames(store.data)}
+													onhidetask={(text) => store.hideTask(text)}
+													date={entry.date}
+													onsave={(changes) => {
+														store.updateEntry({ ...changes, id: entry.id });
+														editing = undefined;
+													}}
+													oncancel={() => (editing = undefined)}
+												/>
+											</li>
+										{:else}
+											<EntryDrag id={entry.id}>
+												{#snippet children(drag)}
+													<EntryRow
+														{@attach drag.attach}
 														{entry}
-														entries={store.data.entries}
-														tasks={taskNames(store.data)}
-														onhidetask={(text) => store.hideTask(text)}
-														date={entry.date}
-														onsave={(changes) => {
-															store.updateEntry({ ...changes, id: entry.id });
-															editing = undefined;
+														{organization}
+														client={{
+															name: client?.name ?? 'Unknown client',
+															color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
+															logo: client?.logo
 														}}
-														oncancel={() => (editing = undefined)}
-													/>
-												</li>
-											{:else}
-												<EntryDrag id={entry.id}>
-													{#snippet children(drag)}
-														<EntryRow
-															{@attach drag.attach}
-															{entry}
-															{organization}
-															client={{
-																name: client?.name ?? 'Unknown client',
-																color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
-																logo: client?.logo
-															}}
-															rate={entry.rate !== undefined && client
-																? formatMoney(entry.rate, client.currency)
-																: undefined}
-															pastMidnight={startsPastMidnight({ day: day.worked, entry })}
-															class={[
-																entry.id === justAdded && 'just-added',
-																drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
-																drag.isDragging &&
-																	(draggedIds.length > 1
-																		? // Cards stacked behind the one in hand, for the others going with it.
-																			'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
-																		: 'shadow-lg'),
-																!drag.isDragging &&
-																	draggedIds.includes(entry.id) &&
-																	'opacity-40 transition-opacity'
-															]}
-															onanimationend={() => (justAdded = undefined)}
-															selected={selected.includes(entry.id)}
-															onselectedchange={(checked) => select([entry.id], checked)}
-															onedit={() => (editing = entry.id)}
-															onmove={() => (moving = [entry.id])}
-															onremove={() => (removing = entry.id)}
-														>
-															{#snippet handle()}
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	{@attach drag.attachHandle}
-																	class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+														rate={entry.rate !== undefined && client
+															? formatMoney(entry.rate, client.currency)
+															: undefined}
+														pastMidnight={startsPastMidnight({ day: day.worked, entry })}
+														class={[
+															entry.id === justAdded && 'just-added',
+															drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
+															drag.isDragging &&
+																(draggedIds.length > 1
+																	? // Cards stacked behind the one in hand, for the others going with it.
+																		'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
+																	: 'shadow-lg'),
+															!drag.isDragging &&
+																draggedIds.includes(entry.id) &&
+																'opacity-40 transition-opacity'
+														]}
+														onanimationend={() => (justAdded = undefined)}
+														selected={selected.includes(entry.id)}
+														onselectedchange={(checked) => select([entry.id], checked)}
+														onedit={() => (editing = entry.id)}
+														onmove={() => (moving = [entry.id])}
+														onremove={() => (removing = entry.id)}
+													>
+														{#snippet handle()}
+															<Button
+																variant="ghost"
+																size="icon"
+																{@attach drag.attachHandle}
+																data-vaul-no-drag
+																class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+															>
+																<GripVertical aria-hidden="true" />
+																<span class="sr-only">Drag to another day</span>
+															</Button>
+															{#if drag.isDragging && draggedIds.length > 1}
+																<span
+																	class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
+																	aria-hidden="true"
 																>
-																	<GripVertical aria-hidden="true" />
-																	<span class="sr-only">Drag to another day</span>
-																</Button>
-																{#if drag.isDragging && draggedIds.length > 1}
-																	<span
-																		class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
-																		aria-hidden="true"
-																	>
-																		{draggedIds.length}
-																	</span>
-																{/if}
-															{/snippet}
-														</EntryRow>
-													{/snippet}
-												</EntryDrag>
-											{/if}
-										{/each}
-									</ul>
-								{/if}
+																	{draggedIds.length}
+																</span>
+															{/if}
+														{/snippet}
+													</EntryRow>
+												{/snippet}
+											</EntryDrag>
+										{/if}
+									{/each}
+								</ul>
 							</li>
 						{/snippet}
 					</DayDrop>
 					{#if gaps[day.date]}
-						{@render gap(day.date, gaps[day.date]!)}
+						{@render gap(day.date, gaps[day.date]!, leftOut(index))}
 					{/if}
 				{/each}
 			</ol>
 		</DragDropProvider>
 	{/if}
 	{#if footer}
-		<Card.Footer class="border-t px-4 py-2 [.border-t]:pt-2">{@render footer()}</Card.Footer>
+		<Card.Footer
+			class={[
+				'border-t px-4 py-2 [.border-t]:pt-2',
+				days.length <= limit && '@max-4xl/main:hidden',
+				fits >= days.length && '@4xl/main:hidden'
+			]}
+		>
+			{@render footer()}
+		</Card.Footer>
 	{/if}
 </Card.Root>
 

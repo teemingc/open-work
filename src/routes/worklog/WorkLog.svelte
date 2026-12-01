@@ -31,11 +31,13 @@
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import * as Drawer from '#lib/components/ui/drawer/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { formatHours } from '#lib/format.js';
 	import { today as currentDay } from './today.js';
 	import DayList from './DayList.svelte';
 	import MonthCharts from './MonthCharts.svelte';
+	import MonthHolidays from './MonthHolidays.svelte';
 	import MonthPace from './MonthPace.svelte';
 	import TakeHome from './TakeHome.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
@@ -114,19 +116,18 @@
 	}
 
 	/**
-	 * Days drawn on the page: the newest two, so the month's charts are a short scroll away. The
-	 * rest of the month opens in a sheet.
+	 * Days shown where the page is one column: the newest two, so the month's charts are a short
+	 * scroll away. Beside the form, the list shows the days that fit its height. The rest of the
+	 * month opens in a sheet.
 	 */
 	const RECENT_DAYS = 2;
-	/** How many days of the month have something logged. */
-	const loggedDays = $derived(
-		new Set(
-			store.data.entries.filter((entry) => monthOf(entry.date) === month).map((entry) => entry.date)
-		).size
-	);
 
 	/** A bottom drawer on phones and a side panel from `md`, as a detail view opens. */
 	const wide = new MediaQuery('min-width: 48rem');
+
+	/** Where the phone's drawer rests, as parts of the window's height: partway up, then all of it. */
+	const DRAWER_SNAPS = [0.6, 1];
+	let drawerSnap = $state<number | string | null>(DRAWER_SNAPS[0]);
 
 	/**
 	 * The sheet opens as an entry in the history, without leaving the page, so going back closes
@@ -238,48 +239,61 @@
 				</Card.Content>
 			</Card.Root>
 		{/if}
-		<DayList
-			{store}
-			{summary}
-			{today}
-			organization={settings.organization}
-			limit={RECENT_DAYS}
-			bind:justAdded
-		>
-			{#snippet status()}
-				<DriveSyncStatus {sync} />
-			{/snippet}
-			{#snippet actions()}
-				<!--
-					Without a username there is nothing to add from; it is set in Settings, under Connections.
-					Left off phones, where it would be a bare icon.
-				-->
-				{#if settings.githubUsername}
-					<Button
-						variant="outline"
-						size="sm"
-						class="max-sm:hidden"
-						onclick={importFromGitHub}
-						disabled={fetching || !githubClient}
-					>
-						{#if fetching}<Spinner />{:else}<GitPullRequest />{/if}
-						Add from GitHub
-					</Button>
-				{/if}
-			{/snippet}
-			{#snippet footer()}
-				{#if loggedDays > RECENT_DAYS}
-					<a
-						href="{resolve('/worklog')}?month={month}"
-						onclick={showAllDays}
-						class="flex min-h-10 flex-1 items-center justify-between gap-2 text-sm font-medium hover:underline"
-					>
-						View full work log
-						<ChevronRight size={16} class="text-muted-foreground" aria-hidden="true" />
-					</a>
-				{/if}
-			{/snippet}
-		</DayList>
+		<!--
+			The days logged, then the month's public holidays in a short list of their own. Beside the
+			form they take its height and no more, so the column ends level with the form: the card shows
+			the days that fit, with the rest a link away, and the charts stay a short scroll away.
+		-->
+		<div class={['min-w-0', clients.length > 0 && '@4xl/main:relative @4xl/main:self-stretch']}>
+			<div
+				class={[
+					'flex flex-col gap-4 md:gap-6',
+					clients.length > 0 && '@4xl/main:absolute @4xl/main:inset-0'
+				]}
+			>
+				<DayList
+					{store}
+					{summary}
+					{today}
+					organization={settings.organization}
+					limit={RECENT_DAYS}
+					bind:justAdded
+				>
+					{#snippet status()}
+						<DriveSyncStatus {sync} />
+					{/snippet}
+					{#snippet actions()}
+						<!--
+							Without a username there is nothing to add from; it is set in Settings, under Connections.
+							Left off phones, where it would be a bare icon.
+						-->
+						{#if settings.githubUsername}
+							<Button
+								variant="outline"
+								size="sm"
+								class="max-sm:hidden"
+								onclick={importFromGitHub}
+								disabled={fetching || !githubClient}
+							>
+								{#if fetching}<Spinner />{:else}<GitPullRequest />{/if}
+								Add from GitHub
+							</Button>
+						{/if}
+					{/snippet}
+					{#snippet footer()}
+						<a
+							href="{resolve('/worklog')}?month={month}"
+							onclick={showAllDays}
+							class="flex min-h-10 flex-1 items-center justify-between gap-2 text-sm font-medium hover:underline"
+						>
+							View full work log
+							<ChevronRight size={16} class="text-muted-foreground" aria-hidden="true" />
+						</a>
+					{/snippet}
+				</DayList>
+				<MonthHolidays {summary} {today} />
+			</div>
+		</div>
 	</div>
 
 	<!--
@@ -297,21 +311,41 @@
 	{/if}
 </div>
 
+{#snippet allDays()}
+	<!-- The list runs edge to edge under the month's name: the drawer or panel is its frame. -->
+	<div class="min-h-0 flex-1 overflow-y-auto">
+		<DayList {store} {summary} {today} organization={settings.organization} bare />
+	</div>
+{/snippet}
+
 <!--
-	Every day of the month, where the page shows only the newest. Closing it goes back in the
-	history, which is what opened it.
+	Every day of the month, where the page shows only the newest: a side panel from `md`, and on a
+	phone a drawer that opens partway up, leaving the page's figures in view, and is dragged up to
+	the full height or down to close. Closing either goes back in the history, which is what opened it.
 -->
-<Sheet.Root bind:open={() => !!page.state.allDays, (open) => !open && history.back()}>
-	<Sheet.Content
-		side={wide.current ? 'right' : 'bottom'}
-		class="gap-0 data-[side=bottom]:max-h-[85svh] data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+{#if wide.current}
+	<Sheet.Root bind:open={() => !!page.state.allDays, (open) => !open && history.back()}>
+		<Sheet.Content side="right" class="w-full gap-0 sm:max-w-xl">
+			<Sheet.Header>
+				<Sheet.Title>{monthName}</Sheet.Title>
+				<Sheet.Description class="sr-only">Every day logged this month</Sheet.Description>
+			</Sheet.Header>
+			{@render allDays()}
+		</Sheet.Content>
+	</Sheet.Root>
+{:else}
+	<Drawer.Root
+		bind:open={() => !!page.state.allDays, (open) => !open && history.back()}
+		snapPoints={DRAWER_SNAPS}
+		bind:activeSnapPoint={drawerSnap}
+		onOpenChange={(open) => open && (drawerSnap = DRAWER_SNAPS[0])}
 	>
-		<Sheet.Header>
-			<Sheet.Title>{monthName}</Sheet.Title>
-			<Sheet.Description class="sr-only">Every day logged this month</Sheet.Description>
-		</Sheet.Header>
-		<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-			<DayList {store} {summary} {today} organization={settings.organization} />
-		</div>
-	</Sheet.Content>
-</Sheet.Root>
+		<Drawer.Content class="h-full data-[vaul-drawer-direction=bottom]:max-h-[97%]">
+			<Drawer.Header>
+				<Drawer.Title>{monthName}</Drawer.Title>
+				<Drawer.Description class="sr-only">Every day logged this month</Drawer.Description>
+			</Drawer.Header>
+			{@render allDays()}
+		</Drawer.Content>
+	</Drawer.Root>
+{/if}
