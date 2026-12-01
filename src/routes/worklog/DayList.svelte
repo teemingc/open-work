@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { cn } from '#lib/utils.js';
 	import type { Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -60,8 +61,11 @@
 		status?: Snippet;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
-		/** Under the days while some are left out, like a way to the rest of the month. */
-		footer?: Snippet;
+		/**
+		 * Under the days while some are left out, like a way to the rest of the month. A card footer
+		 * link, given the classes that say when it shows.
+		 */
+		footer?: Snippet<[string]>;
 		/**
 		 * Without the card around it or its title, for a drawer or panel that already frames and
 		 * names the list. The header then shows only while entries are ticked, for moving them.
@@ -560,17 +564,17 @@
 			</ol>
 		</DragDropProvider>
 	{/if}
-	{#if footer}
-		<Card.Footer
-			class={[
-				'border-t px-4 py-2 [.border-t]:pt-2',
-				days.length <= limit && '@max-4xl/main:hidden',
-				fits >= days.length && '@4xl/main:hidden'
-			]}
-		>
-			{@render footer()}
-		</Card.Footer>
-	{/if}
+	<!--
+		Shown only while days are left out. The card pads no bottom for the row to reach past, and its
+		rows are inset less than a card's content.
+	-->
+	{@render footer?.(
+		cn(
+			'mb-0 [--footer-inset:--spacing(4)]',
+			days.length <= limit && '@max-4xl/main:hidden',
+			fits >= days.length && '@4xl/main:hidden'
+		)
+	)}
 </Card.Root>
 
 <Dialog.Root bind:open={() => moving !== undefined, (open) => !open && (moving = undefined)}>

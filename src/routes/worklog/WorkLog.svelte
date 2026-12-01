@@ -7,6 +7,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { fetchActivity, GitHubError } from '#lib/github.js';
+	import CardFooterLink from '#lib/components/CardFooterLink.svelte';
 	import DriveSyncStatus from '#lib/components/DriveSyncStatus.svelte';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
 	import {
@@ -19,13 +20,7 @@
 		taskNames,
 		unloggedItems
 	} from '#lib/worklog.js';
-	import {
-		ChevronRight,
-		CircleAlert,
-		CircleCheck,
-		GitPullRequest,
-		TriangleAlert
-	} from '@lucide/svelte';
+	import { CircleAlert, CircleCheck, GitPullRequest, TriangleAlert } from '@lucide/svelte';
 	import type { Settings } from '#lib/settings.js';
 	import { keepReloadScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
@@ -279,15 +274,14 @@
 							</Button>
 						{/if}
 					{/snippet}
-					{#snippet footer()}
-						<a
+					{#snippet footer(when)}
+						<CardFooterLink
 							href="{resolve('/worklog')}?month={month}"
 							onclick={showAllDays}
-							class="flex min-h-10 flex-1 items-center justify-between gap-2 text-sm font-medium hover:underline"
+							class={when}
 						>
 							View full work log
-							<ChevronRight size={16} class="text-muted-foreground" aria-hidden="true" />
-						</a>
+						</CardFooterLink>
 					{/snippet}
 				</DayList>
 			</div>

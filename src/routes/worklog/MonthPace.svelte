@@ -91,20 +91,36 @@
 				: mixedEarned && { icon: undefined, value: mixedEarned, caption: earnedCaption }
 		].filter((figure) => !!figure)
 	);
+
+	/**
+	 * One short figure, which fits beside the bar on a phone rather than taking a row to itself. Not
+	 * on a card under 20rem, a narrow split view or a large text size, where it left the bar 170px
+	 * and broke "148 of 168 h" before its unit.
+	 */
+	const alone = $derived(figures.length === 1 && !!earned);
 </script>
 
 <!--
 	The month at a glance, short enough to stay above the form on a folded phone: the hours logged
 	along a bar with a mark where today expects them, then the few figures to pace the month by.
-	Beside each other where the card is wide enough.
+	From a tablet's width the figures sit at the card's end, each only as wide as it reads and ruled
+	off from the next, and the bar takes all the width left. Split by share, a card 2000px wide left
+	the pay in the middle of it with a third of the card empty after, and with the figures under the
+	bar, a card 880px wide gave a row to one figure and left the rest of it empty. One figure in one
+	currency is short enough to sit beside the bar on a phone as well, from a card of 20rem.
 -->
 <Card.Root class="@container/card gap-0 py-0">
 	<div
-		class="grid gap-x-8 gap-y-3 px-4 py-3 @5xl/card:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @5xl/card:items-center"
+		class={[
+			'grid gap-y-3 px-4 py-3',
+			alone
+				? 'gap-x-4 @[20rem]/card:grid-cols-[minmax(0,1fr)_auto] @[20rem]/card:items-center @xl/card:gap-x-8'
+				: 'gap-x-8 @xl/card:grid-cols-[minmax(0,1fr)_auto] @xl/card:items-center'
+		]}
 	>
 		<div class="flex flex-col gap-2">
 			<div class="flex flex-wrap items-baseline justify-between gap-x-3">
-				<p class="text-sm text-muted-foreground">
+				<p class="text-sm whitespace-nowrap text-muted-foreground">
 					<span class="font-display text-2xl font-medium text-foreground tabular-nums">
 						{formatHours(summary.logged)}
 					</span>
@@ -132,11 +148,20 @@
 			</div>
 		</div>
 		<ul
-			class="grid grid-cols-2 gap-x-4 gap-y-3 tabular-nums @2xl/card:grid-cols-(--columns)"
-			style="--columns: repeat({figures.length}, minmax(0, 1fr))"
+			class={[
+				'tabular-nums',
+				alone ? 'flex' : 'grid grid-cols-2 gap-x-4 gap-y-3 @xl/card:flex @xl/card:gap-x-8'
+			]}
 		>
 			{#each figures as { icon: Icon, value, caption } (caption)}
-				<li class="min-w-0">
+				<li
+					class={[
+						'min-w-0',
+						alone
+							? '@[20rem]/card:border-l @[20rem]/card:pl-4 @[20rem]/card:whitespace-nowrap @xl/card:pl-8'
+							: '@xl/card:border-l @xl/card:pl-8 @xl/card:whitespace-nowrap'
+					]}
+				>
 					<p class="flex items-center gap-1.5 font-display text-lg leading-6 font-medium">
 						<!-- Money needs no icon: its currency already says what it is. -->
 						{#if Icon}<Icon size={16} class="shrink-0 text-primary" aria-hidden="true" />{/if}

@@ -119,9 +119,11 @@
 
 	/**
 	 * The month's public holidays, a replacement day among them, as lines down the pace chart, so
-	 * how far off the next one is and the gaps between them are distances to see. Each is named at
-	 * its top, on the side with more of the month to write in, and a holiday a few days after another
-	 * is named a line lower so the two names do not run together.
+	 * how far off the next one is and the gaps between them are distances to see. Each line carries
+	 * only its date, on the side with more of the month to write in, and a holiday a few days after
+	 * another has its date a line lower so the two do not run together. The names are listed under
+	 * the chart, where one as long as "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead
+	 * of running off the plot.
 	 */
 	const holidays = $derived.by(() => {
 		let previous: { day: number; row: number } | undefined;
@@ -267,7 +269,7 @@
 								{#each holidays as holiday (holiday.date)}
 									<AnnotationLine
 										x={holiday.at}
-										label={holiday.name}
+										label={dayMonth.format(holiday.at)}
 										labelPlacement={holiday.placement}
 										labelXOffset={6}
 										labelYOffset={2 + holiday.row * 14}
@@ -316,14 +318,20 @@
 					</Chart.Container>
 				{/snippet}
 			</LazyChart>
-			<!-- The chart's lines for the holidays, for a reader who cannot see them. -->
+			<!-- What the dated lines in the chart are. A name takes as many lines as it needs here. -->
 			{#if holidays.length > 0}
-				<p class="sr-only">
-					Public holidays:
-					{holidays
-						.map((holiday) => `${holiday.name} on ${weekdayDayMonth.format(holiday.at)}`)
-						.join(', ')}
-				</p>
+				<ul aria-label="Public holidays" class="mt-4 flex flex-col gap-1 px-2 text-sm sm:px-0">
+					{#each holidays as holiday (holiday.date)}
+						<li class="flex gap-3">
+							<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
+								{dayMonth.format(holiday.at)}
+							</span>
+							<span class={holiday.passed ? 'text-muted-foreground' : 'font-medium'}>
+								{holiday.name}
+							</span>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</Card.Content>
 	</Card.Root>
