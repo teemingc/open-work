@@ -5,6 +5,7 @@
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { fetchActivity, GitHubError } from '#lib/github.js';
 	import CardFooterLink from '#lib/components/CardFooterLink.svelte';
@@ -20,7 +21,13 @@
 		taskNames,
 		unloggedItems
 	} from '#lib/worklog.js';
-	import { CircleAlert, CircleCheck, GitPullRequest, TriangleAlert } from '@lucide/svelte';
+	import {
+		CircleAlert,
+		CircleCheck,
+		GitPullRequest,
+		TriangleAlert,
+		UserRoundPlus
+	} from '@lucide/svelte';
 	import type { Settings } from '#lib/settings.js';
 	import { keepReloadScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
@@ -61,6 +68,8 @@
 	/** New entries default to today in this month, else its first day. */
 	const defaultDate = $derived(current ? today : `${month}-01`);
 	const clients = $derived(activeClients(store.data.clients));
+	/** Whether the month has entries, which it can with no client left to log for. */
+	const hasEntries = $derived(store.data.entries.some((entry) => monthOf(entry.date) === month));
 	const githubClient = $derived(clients.find((client) => client.openCollective) ?? clients[0]);
 
 	/** The entry just saved from the form, which the list tints until the tint fades. */
@@ -195,8 +204,30 @@
 		</p>
 	{/if}
 
-	{#if clients.length > 0}
-		<MonthPace {summary} data={store.data} {today} {current} />
+	<!--
+		With no client there is nothing to log for, so the page is the one step that starts it, at the
+		page's width like the year's empty page. The paragraph that said so sat over a Days logged card
+		20rem wide, in the corner of a page 1460px wide. Days logged for clients since archived follow.
+	-->
+	{#if clients.length === 0}
+		<Card.Root>
+			<Empty.Root class="p-6 md:p-10">
+				<Empty.Header>
+					<Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
+						<UserRoundPlus class="size-6" aria-hidden="true" />
+					</Empty.Media>
+					<h2 class="font-display text-2xl font-medium text-(--heading)">
+						Add a client to start logging
+					</h2>
+					<Empty.Description>
+						Who you work for and what an hour costs them, so your hours count towards earnings.
+					</Empty.Description>
+				</Empty.Header>
+				<Empty.Content>
+					<Button href={resolve('/settings/clients')}>Add a client</Button>
+				</Empty.Content>
+			</Empty.Root>
+		</Card.Root>
 	{/if}
 
 	<!--
@@ -204,21 +235,26 @@
 		below it. Where there is room the form takes a column of its own beside the days and stays in
 		view while they scroll. The month's pace sits above both, short enough to stay in view with the
 		form on a folded phone.
+
+		A page with room for a third column sets the month in it, beside the form and the days: its
+		pace card, then its pace chart and take-home. Under them at 1800px, the chart and the table were
+		cut off by the window's end while a third of the window stood empty at each side.
 	-->
 	<div
-		class="grid grid-cols-1 items-start gap-4 md:gap-6 @4xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @5xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]"
+		class={[
+			'grid grid-cols-1 items-start gap-4 md:gap-6',
+			clients.length > 0 &&
+				'@4xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @5xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @7xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,24rem)] @7xl/main:grid-rows-[auto_1fr]'
+		]}
 	>
-		{#if clients.length === 0}
-			<p class="text-sm text-muted-foreground @4xl/main:col-span-2">
-				Add a client in
-				<a href={resolve('/settings/clients')} class="font-medium text-foreground underline">
-					Clients settings
-				</a>
-				to start logging.
-			</p>
-		{:else}
+		{#if clients.length > 0}
+			<div class="min-w-0 @4xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3">
+				<MonthPace {summary} data={store.data} {today} {current} />
+			</div>
+		{/if}
+		{#if clients.length > 0}
 			<Card.Root
-				class="@4xl/main:sticky @4xl/main:top-20 @4xl/main:max-h-[calc(100svh-6rem)] @4xl/main:overflow-y-auto"
+				class="@4xl/main:sticky @4xl/main:top-20 @4xl/main:max-h-[calc(100svh-6rem)] @4xl/main:overflow-y-auto @7xl/main:col-start-1 @7xl/main:row-span-2 @7xl/main:row-start-1"
 			>
 				<Card.Header>
 					<Card.Title>Log time</Card.Title>
@@ -242,67 +278,81 @@
 			with the form: the card shows the days that fit, with the rest a link away, and the charts
 			stay a short scroll away.
 		-->
-		<div class={['min-w-0', clients.length > 0 && '@4xl/main:relative @4xl/main:self-stretch']}>
-			<div
+		{#if clients.length > 0 || hasEntries}<div
 				class={[
-					'flex flex-col gap-4 md:gap-6',
-					clients.length > 0 && '@4xl/main:absolute @4xl/main:inset-0'
+					'min-w-0',
+					clients.length > 0 &&
+						'@4xl/main:relative @4xl/main:self-stretch @7xl/main:col-start-2 @7xl/main:row-span-2 @7xl/main:row-start-1'
 				]}
 			>
-				<DayList
-					{store}
-					{summary}
-					{today}
-					organization={settings.organization}
-					limit={RECENT_DAYS}
-					bind:justAdded
+				<div
+					class={[
+						'flex flex-col gap-4 md:gap-6',
+						clients.length > 0 && '@4xl/main:absolute @4xl/main:inset-0'
+					]}
 				>
-					{#snippet status()}
-						<DriveSyncStatus {sync} />
-					{/snippet}
-					{#snippet actions()}
-						<!--
+					<DayList
+						{store}
+						{summary}
+						{today}
+						organization={settings.organization}
+						limit={RECENT_DAYS}
+						bind:justAdded
+					>
+						{#snippet status()}
+							<DriveSyncStatus {sync} />
+						{/snippet}
+						{#snippet actions()}
+							<!--
 							Without a username there is nothing to add from; it is set in Settings, under Connections.
 							Left off phones, where it would be a bare icon.
 						-->
-						{#if settings.githubUsername}
-							<Button
-								variant="outline"
-								size="sm"
-								class="max-sm:hidden"
-								onclick={importFromGitHub}
-								disabled={fetching || !githubClient}
+							{#if settings.githubUsername}
+								<Button
+									variant="outline"
+									size="sm"
+									class="max-sm:hidden"
+									onclick={importFromGitHub}
+									disabled={fetching || !githubClient}
+								>
+									{#if fetching}<Spinner />{:else}<GitPullRequest />{/if}
+									Add from GitHub
+								</Button>
+							{/if}
+						{/snippet}
+						{#snippet footer(when)}
+							<CardFooterLink
+								href="{resolve('/worklog')}?month={month}"
+								onclick={showAllDays}
+								class={when}
 							>
-								{#if fetching}<Spinner />{:else}<GitPullRequest />{/if}
-								Add from GitHub
-							</Button>
-						{/if}
-					{/snippet}
-					{#snippet footer(when)}
-						<CardFooterLink
-							href="{resolve('/worklog')}?month={month}"
-							onclick={showAllDays}
-							class={when}
-						>
-							View full work log
-						</CardFooterLink>
-					{/snippet}
-				</DayList>
+								View full work log
+							</CardFooterLink>
+						{/snippet}
+					</DayList>
+				</div>
+			</div>{/if}
+		<!--
+			Pace and take-home share a row, so their cards end level, or stack in the month's column.
+		-->
+		{#if summary.logged > 0}
+			<div
+				class={[
+					'grid min-w-0 grid-cols-1 gap-4 md:gap-6',
+					hasTakeHome && '@4xl/main:grid-cols-[3fr_2fr]',
+					// Beside the form and the days; with no client there is no form, and the row stays a row.
+					clients.length > 0 &&
+						'@4xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:grid-cols-1'
+				]}
+			>
+				<MonthCharts chart="pace" {summary} clients={store.data.clients} {today} note={paceNote} />
+				<TakeHome data={store.data} {summary} {today} />
 			</div>
-		</div>
+		{/if}
 	</div>
 
-	<!--
-		Pace and take-home share a row, so their cards end level. The hours each day take the full
-		width, which their thirty bars need, with each client's share under the chart.
-	-->
+	<!-- The hours each day take the full width, which their thirty bars need, with each client's share beside the chart. -->
 	{#if summary.logged > 0}
-		<div
-			class={['grid grid-cols-1 gap-4 md:gap-6', hasTakeHome && '@4xl/main:grid-cols-[3fr_2fr]']}
-		>
-			<MonthCharts chart="pace" {summary} clients={store.data.clients} {today} note={paceNote} />
-			<TakeHome data={store.data} {summary} {today} />
-		</div>
 		<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} />
 	{/if}
 </div>

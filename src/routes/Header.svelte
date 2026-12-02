@@ -172,7 +172,10 @@
 	corners as a card of its own. On a screen as short as a phone on its side, nothing stays.
 -->
 <header
-	class={['z-40 mx-auto w-full max-w-6xl px-4 pt-2 lg:px-6', !arrived && `sticky top-0 ${FADE}`]}
+	class={[
+		'z-40 mx-auto w-full max-w-6xl px-4 pt-2 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw]',
+		!arrived && `sticky top-0 ${FADE}`
+	]}
 	{@attach watchStuck}
 >
 	<div
@@ -227,13 +230,13 @@
 		the header's bottom border, so that page is not pushed down while it is still showing.
 	-->
 	{#if showWorkRow && !arrived && inWork}
-		{@render workRow('absolute inset-x-0 top-full -mt-px px-4 lg:px-6')}
+		{@render workRow('absolute inset-x-0 top-full -mt-px px-4 lg:px-6 min-[88rem]:px-[6.5vw]')}
 	{/if}
 </header>
 
 {#if showWorkRow && arrived}
 	{@render workRow(
-		'sticky top-2 z-40 mx-auto w-full max-w-6xl px-4 lg:px-6 [@media(max-height:30rem)]:static'
+		'sticky top-2 z-40 mx-auto w-full max-w-6xl px-4 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw] [@media(max-height:30rem)]:static'
 	)}
 {/if}
 

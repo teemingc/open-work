@@ -77,7 +77,7 @@ Read [DESIGN.md](DESIGN.md) before UI work. It links the design rules, tokens an
 Lay out pages the way shadcn-svelte's blocks do (`dashboard-01`, `sidebar-07`, `login-01`), and check the block before inventing a layout.
 
 - test at the iPhone Duo's Safari viewports, from https://webkit.org/blog/18486/webkit-features-for-safari-27-1/: 382 × 580 (closed), 385 × 571 (split view), 594 × 368 (closed, sideways), 669 × 867 (open), 951 × 585 (open, sideways). Also check a desktop width, and a larger text size
-- the page gutter is `px-4`, widening to `px-6` from `lg`; sections are spaced `gap-4`, widening to `gap-6` from `md`
+- the page gutter is `px-4`, widening to `px-6` from `lg` and to 6.5% of the window from 1408px, where the page widens from 1152px to at most 1440px of content; sections are spaced `gap-4`, widening to `gap-6` from `md`
 - inside `main`, prefer container queries (`@container/main`, `@container/card`) to window breakpoints, so a layout follows the space it is given and the text size
 - card grids go from one column to two at `@xl` and four at `@5xl`. A card's headline figure grows with the card (`@[250px]/card:text-3xl`)
 - tabs that do not fit become a select below `@4xl`, and a toggle group in a card header becomes a select below about 767px of card. Rows of tabs never scroll sideways

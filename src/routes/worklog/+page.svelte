@@ -39,17 +39,22 @@
 					<Skeleton class="h-9 w-36" />
 					<Skeleton class="h-9.5 w-48 sm:w-58 pointer-coarse:h-10.5" />
 				</div>
-				<!-- The month's pace: its bar over its figures, or beside them where the card is wide. -->
-				<Skeleton class="h-33.5 w-full rounded-xl @5xl/main:h-20.5" />
-				<!-- The form, then the days; side by side where the page is wide enough. -->
+				<!--
+					The month's pace, then the form and the days side by side where the page is wide enough,
+					and the month in a third column where it has one.
+				-->
 				<div
-					class="grid grid-cols-1 items-start gap-4 md:gap-6 @4xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @5xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]"
+					class="grid grid-cols-1 items-start gap-4 md:gap-6 @4xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @5xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @7xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,24rem)]"
 				>
+					<!-- Its bar over its figures, or beside them where the card is wide. -->
+					<Skeleton
+						class="h-33.5 w-full rounded-xl @4xl/main:col-span-2 @5xl/main:h-20.5 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:h-33.5"
+					/>
 					<!-- The form is shorter where its fields share rows, and never taller than the window beside the days. -->
 					<Skeleton
-						class="h-134 w-full rounded-xl @lg/main:h-122 @lg/main:max-sm:h-116 @4xl/main:h-135 @4xl/main:max-h-[calc(100svh-6rem)]"
+						class="h-134 w-full rounded-xl @lg/main:h-122 @lg/main:max-sm:h-116 @4xl/main:h-135 @4xl/main:max-h-[calc(100svh-6rem)] @7xl/main:col-start-1 @7xl/main:row-start-1"
 					/>
-					<Skeleton class="h-96 w-full rounded-xl" />
+					<Skeleton class="h-96 w-full rounded-xl @7xl/main:col-start-2 @7xl/main:row-start-1" />
 				</div>
 			</div>
 		{/snippet}

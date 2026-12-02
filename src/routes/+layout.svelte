@@ -77,12 +77,16 @@
 <!--
 	A page slow to arrive dims the one it replaces, so a click is seen to have been heard. Pages lay
 	out by the width of `main` rather than the window's, so they follow the space and the text size.
+	A window with room for another column gets a wider page, up to 1440px, and the header and footer
+	with it: at 1152px, a window of 1800px stood a third empty at each side with the work log's pace
+	chart and take-home cut off under it. Its gutters widen with the window, as 24px read as cramped
+	beside a page that wide. Every page takes the width, so the header never moves between them.
 -->
 <main
 	id="main"
 	tabindex="-1"
 	data-navigating={navigating.to ? '' : undefined}
-	class="@container/main mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-16 transition-opacity duration-200 data-navigating:opacity-40 data-navigating:delay-700 data-navigating:duration-500 md:pt-6 lg:px-6"
+	class="@container/main mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-16 transition-opacity duration-200 data-navigating:opacity-40 data-navigating:delay-700 data-navigating:duration-500 md:pt-6 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw]"
 >
 	{@render children()}
 </main>
@@ -91,7 +95,9 @@
 	A double rule closes every page like a ledger sheet, within the gutters so it never runs to the
 	screen's edges. No name or mark: the header already shows them.
 -->
-<footer class="mx-auto w-full max-w-6xl px-4 lg:px-6">
+<footer
+	class="mx-auto w-full max-w-6xl px-4 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw]"
+>
 	<div class="flex flex-wrap justify-center gap-x-4 border-t-[3px] border-double border-rule py-3">
 		<a
 			href={resolve('/privacy')}
