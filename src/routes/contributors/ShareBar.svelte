@@ -111,10 +111,9 @@
 				</button>
 			{/snippet}
 		</Popover.Trigger>
-		<!-- Eases out harder than the popover's own curve, which starts too slowly for an entrance. -->
 		<Popover.Content
 			class={[
-				'w-64 p-3 text-sm whitespace-normal ease-[cubic-bezier(0.23,1,0.32,1)]',
+				'w-64 p-3 text-sm whitespace-normal',
 				instant && 'data-[state=open]:animate-none!',
 				// Gone at once when another bar's take their place, rather than fading under them.
 				active && active !== id && 'data-[state=closed]:animate-none!'

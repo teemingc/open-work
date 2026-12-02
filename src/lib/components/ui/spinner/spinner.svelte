@@ -9,7 +9,7 @@
 <span role="status" class="contents">
 	<LoaderCircle
 		aria-hidden="true"
-		class={cn('size-4 animate-spin motion-reduce:animate-none', className)}
+		class={cn('size-4 animate-spin motion-reduce:animate-pulse', className)}
 	/>
 	<span class="sr-only">Loading</span>
 </span>

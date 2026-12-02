@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+
 	let {
 		value,
 		label,
@@ -10,6 +12,9 @@
 		label?: string;
 		class?: string;
 	} = $props();
+
+	/** A goal already met when the ring is first drawn is not marked again on every visit. */
+	const metBefore = untrack(() => value >= 1);
 </script>
 
 <!--
@@ -18,7 +23,7 @@
 	the overlap reads as the ring going on. Only the label in the middle is read out.
 -->
 <div
-	class={['progress-ring', value >= 1 && 'done', className]}
+	class={['progress-ring', value >= 1 && 'done', value >= 1 && !metBefore && 'met', className]}
 	style:--value="{Math.max(0, value) * 360}deg"
 >
 	<div class="band" aria-hidden="true">
@@ -132,7 +137,7 @@
 		}
 
 		/* A pop as the sweep comes round to the goal, so meeting it feels like something. */
-		.progress-ring.done {
+		.progress-ring.met {
 			animation: goal 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 700ms;
 		}
 	}
