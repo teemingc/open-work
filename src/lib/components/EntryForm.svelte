@@ -6,10 +6,9 @@
 	type Draft = {
 		date: string;
 		clientId: string;
-		start: string;
-		end: string;
-		startChanged: boolean;
-		endChanged: boolean;
+		/** The times, kept only once they differ from the ones the form started with. */
+		start?: string;
+		end?: string;
 		hours?: number;
 		items: Ref[];
 		itemText: string;
@@ -19,9 +18,14 @@
 	function readDraft(): Draft | undefined {
 		try {
 			const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
-			return draft && typeof draft.date === 'string' && Array.isArray(draft.items)
-				? draft
-				: undefined;
+			if (!draft || typeof draft.date !== 'string' || !Array.isArray(draft.items)) return undefined;
+			// Earlier versions always kept the times, and counted them as changed once the fields were
+			// only tabbed through, which left a block of no length.
+			if ('startChanged' in draft && draft.start === draft.end) {
+				delete draft.start;
+				delete draft.end;
+			}
+			return draft;
 		} catch {
 			return undefined;
 		}
@@ -99,7 +103,7 @@
 	// the day, even after the app was closed.
 	const initial = untrack(() => {
 		const draft = entry ? undefined : readDraft();
-		const start = entry ? (entry.start ?? '') : (draft?.start ?? nextStart(date));
+		const fresh = nextStart(date);
 		return {
 			date: entry?.date ?? (draft && draft.date !== date ? draft.date : undefined),
 			clientId:
@@ -108,10 +112,9 @@
 				clientId ||
 				clients[0]?.id ||
 				'',
-			start,
-			end: entry ? (entry.end ?? '') : (draft?.end ?? start),
-			startChanged: !!draft?.startChanged,
-			endChanged: !!entry || !!draft?.endChanged,
+			fresh,
+			start: entry ? (entry.start ?? '') : (draft?.start ?? fresh),
+			end: entry ? (entry.end ?? '') : (draft?.end ?? fresh),
 			hours: entry?.hours ?? draft?.hours,
 			rate: entry?.rate,
 			items: entry?.items ?? draft?.items ?? [],
@@ -132,9 +135,10 @@
 	let rowClient = $state(initial.clientId);
 	let rowStart = $state(initial.start);
 	let rowEnd = $state(initial.end);
-	// Whether each time was changed by hand, so a draft is kept once either is.
-	let startChanged = $state(initial.startChanged);
-	let endChanged = $state(initial.endChanged);
+	// The time a new entry starts and ends at until one is changed, so a draft is kept once either
+	// differs from it, and not when a time field was only tabbed through or was set back.
+	let freshTime = $state(initial.fresh);
+	const timesDirty = $derived(rowStart !== freshTime || rowEnd !== freshTime);
 	let rowHours = $state<number | undefined>(initial.hours);
 	const items: WorkRef[] = $state([...initial.items]);
 	let itemText = $state(initial.itemText);
@@ -169,16 +173,12 @@
 			const draft: Draft = {
 				date: rowDate,
 				clientId: rowClient,
-				start: rowStart,
-				end: rowEnd,
-				startChanged,
-				endChanged,
+				...(timesDirty ? { start: rowStart, end: rowEnd } : {}),
 				hours: rowHours,
 				items: $state.snapshot(items),
 				itemText
 			};
-			const begun =
-				startChanged || endChanged || !!rowHours || items.length > 0 || itemText.trim() !== '';
+			const begun = timesDirty || !!rowHours || items.length > 0 || itemText.trim() !== '';
 			try {
 				if (begun) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 				else localStorage.removeItem(DRAFT_KEY);
@@ -213,10 +213,9 @@
 		});
 		if (!entry) {
 			// The next block usually follows on the same day, for the same client.
-			rowStart = nextStart(rowDate);
-			rowEnd = rowStart;
-			startChanged = false;
-			endChanged = false;
+			freshTime = nextStart(rowDate);
+			rowStart = freshTime;
+			rowEnd = freshTime;
 			rowHours = undefined;
 			items.length = 0;
 		}
@@ -258,26 +257,8 @@
 				</Select.Content>
 			</Select.Root>
 		</div>
-		<TimeInput
-			label="Start"
-			bind:value={
-				() => rowStart,
-				(value) => {
-					rowStart = value;
-					startChanged = true;
-				}
-			}
-		/>
-		<TimeInput
-			label="End"
-			bind:value={
-				() => rowEnd,
-				(value) => {
-					rowEnd = value;
-					endChanged = true;
-				}
-			}
-		/>
+		<TimeInput label="Start" bind:value={rowStart} />
+		<TimeInput label="End" bind:value={rowEnd} />
 
 		{#if !timed}
 			<div class="space-y-1.5">
@@ -302,8 +283,6 @@
 				onchange={(times) => {
 					rowStart = times.start;
 					rowEnd = times.end;
-					startChanged = true;
-					endChanged = true;
 				}}
 			/>
 		</div>
