@@ -196,12 +196,12 @@
 		const held =
 			part === 'move' ? drag.from - grabbed.from : part === 'start' ? drag.from : drag.to;
 		const back = Math.sign(held - wanted) * 15;
-		let next = dragSpan({ span: grabbed, part, minutes: wanted, now });
+		let next = dragSpan({ span: grabbed, part, minutes: wanted });
 		// It stops short of where it would be let go on the other side of midnight: the nearest place
 		// it can be, as a quick drag skips over the ones between.
 		for (let minutes = wanted; !stays(next); minutes += back) {
 			if (back === 0 || (minutes - held) * back >= 0) return;
-			next = dragSpan({ span: grabbed, part, minutes, now });
+			next = dragSpan({ span: grabbed, part, minutes });
 		}
 		if (next.from === drag.from && next.to === drag.to) {
 			if (!drag.pulled) drag = { ...drag, pulled: true };

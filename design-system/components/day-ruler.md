@@ -30,7 +30,7 @@ A strip of one day with the block of time being entered drawn to scale on it, be
 - A handle is held over 16px about its end, or 44px for a finger. A block too short to hold by its middle gets one of 12px, or 28px for a finger, with its ends held outside it. Each part is 40px tall, or 44px for a finger.
 - The block and its length are drawn at their new place at once, typed or dragged: no slide, as it trailed behind the keys and left the overlap's hatching out of step.
 - While held, the block and its hatching stand 15% taller (`scale-y`, 150ms), so taking hold is seen before anything moves. This is the ruler's only motion, and it is off under reduced motion.
-- Steps are 15 minutes. The block's end, dragged to within half a step of the line for now, stops at it, as work is mostly logged up to the minute; the steps either side are still reached. A tap changes nothing: the pointer must travel 4px first.
+- Steps are 15 minutes, and the line for now is not one of them: it marks the time and holds nothing. A tap changes nothing: the pointer must travel 4px first.
 - A block's start stays on its side of midnight, and it stops short of where the day's order would read it as the next morning's.
 - Sideways drags belong to the block; up and down still scrolls the page.
 

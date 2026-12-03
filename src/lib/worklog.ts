@@ -652,21 +652,17 @@ const DRAG_STEP = 15;
 /**
  * A block after one end of it is dragged to a place on the ruler, or all of it is moved by some
  * minutes. Its start stays on its side of midnight, so a drag never turns the day's work into the
- * next morning's, and it stays shorter than a day, as its times can say nothing longer. Its end stops at the time now when dragged close to
- * it, between the steps.
+ * next morning's, and it stays shorter than a day, as its times can say nothing longer.
  */
 export function dragSpan({
 	span,
 	part,
-	minutes,
-	now
+	minutes
 }: {
 	span: { from: number; to: number };
 	part: 'start' | 'end' | 'move';
 	/** Where the dragged end goes, or how far the whole block moves. */
 	minutes: number;
-	/** The time now on the ruler, which a block's end dragged to within half a step of it takes. */
-	now?: number;
 }): { from: number; to: number } {
 	const day = 24 * 60;
 	const snap = (value: number) => Math.round(value / DRAG_STEP) * DRAG_STEP;
@@ -677,15 +673,6 @@ export function dragSpan({
 	if (part === 'end') {
 		const earliest = span.from + DRAG_STEP;
 		const latest = Math.min(span.from + day - DRAG_STEP, DAY_RULER_MINUTES);
-		// Work is mostly logged up to the minute it is logged in, which is seldom on a step.
-		if (
-			now !== undefined &&
-			Math.abs(minutes - now) <= DRAG_STEP / 2 &&
-			now >= earliest &&
-			now <= latest
-		) {
-			return { from: span.from, to: now };
-		}
 		return { from: span.from, to: clamp(snap(minutes), earliest, latest) };
 	}
 	if (part === 'start') {
