@@ -409,10 +409,27 @@
 			says, so it does not move between rows as its words change. Where the row has no room for
 			that beside the title it goes under it, at the row's width: squeezed beside the title in a
 			row of 222px, it broke into three lines of a word each.
+
+			The status takes the room the title leaves, not the title, and sits at the end of it, so it
+			is on one line where the row has room for one: held to 10.5rem in a row of 513px, it took
+			two lines beside 190px of empty row.
 		*/
+		header h1 {
+			flex-grow: 0;
+		}
 		.kept {
+			display: flex;
 			flex: 1 1 10.5rem;
 			text-wrap: balance;
+		}
+		/*
+			Under the title it starts where the title does, so only beside it does it go to the end:
+			from 19.75rem of row, which is the title's 8.5rem, the gap and the note's 10.5rem.
+		*/
+		@container main (min-width: 19.75rem) {
+			.kept {
+				justify-content: flex-end;
+			}
 		}
 		.month-control {
 			position: fixed;
@@ -426,6 +443,15 @@
 			box-shadow:
 				0 10px 24px -8px rgb(12 39 100 / 0.32),
 				0 2px 6px -2px rgb(12 39 100 / 0.16);
+		}
+		/*
+			The page ends a floating control's height below its footer, so the footer's links scroll
+			clear of the control: at the end of the page it lay over Privacy and GitHub.
+		*/
+		:global {
+			#main:has(.month-control) + footer {
+				padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+			}
 		}
 	}
 </style>
