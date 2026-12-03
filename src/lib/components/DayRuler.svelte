@@ -1,5 +1,27 @@
+<script lang="ts" module>
+	/** Read to be told of each new minute, and of coming back to the tab, where a timer may be late. */
+	const eachMinute = createSubscriber((update) => {
+		let timer: ReturnType<typeof setTimeout>;
+		function untilNextMinute() {
+			timer = setTimeout(
+				() => {
+					update();
+					untilNextMinute();
+				},
+				60_000 - (Date.now() % 60_000)
+			);
+		}
+		untilNextMinute();
+		const off = on(document, 'visibilitychange', update);
+		return () => {
+			clearTimeout(timer);
+			off();
+		};
+	});
+</script>
+
 <script lang="ts">
-	import { formatTime, formatTimeRange } from '#lib/format.js';
+	import { formatTime, formatTimeRange, toIsoDate } from '#lib/format.js';
 	import {
 		DAY_RULER_MINUTES,
 		daySpans,
@@ -9,16 +31,20 @@
 		type WorkLogEntry
 	} from '#lib/worklog.js';
 	import { Moon, TriangleAlert } from '@lucide/svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { on } from 'svelte/events';
+	import { createSubscriber, MediaQuery } from 'svelte/reactivity';
 
 	type Block = Pick<WorkLogEntry, 'start' | 'end' | 'hours' | 'afterMidnight'>;
 
 	let {
+		date,
 		logged,
 		beside = [],
 		block,
 		onchange
 	}: {
+		/** The day the ruler shows, as YYYY-MM-DD, to mark the time on it when it is today. */
+		date?: string;
 		/** The day's other entries. */
 		logged: Block[];
 		/** Work logged on the days either side that falls on this one, placed on its ruler. */
@@ -37,6 +63,21 @@
 	const spans = $derived(daySpans(block ? [...logged, block] : logged));
 	const mine = $derived(spans.find((span) => span.entry === block));
 	const others = $derived([...spans.filter((span) => span !== mine), ...beside]);
+
+	/**
+	 * The time now in minutes along the ruler, when it shows today, or showed yesterday and the small
+	 * hours it runs on into are not over. The server does not know the reader's clock.
+	 */
+	const now = $derived.by(() => {
+		if (typeof document === 'undefined' || !date) return undefined;
+		eachMinute();
+		const time = new Date();
+		const minutes = time.getHours() * 60 + time.getMinutes();
+		if (toIsoDate(time) === date) return minutes;
+		const yesterday = new Date(time.getFullYear(), time.getMonth(), time.getDate() - 1);
+		if (toIsoDate(yesterday) === date && DAY + minutes < DAY_RULER_MINUTES) return DAY + minutes;
+		return undefined;
+	});
 
 	type Part = 'start' | 'end' | 'move';
 	/**
@@ -74,6 +115,27 @@
 	let width = $state(0);
 	// The length's own width, to keep all of it on the ruler however many figures it has.
 	let lengthWidth = $state(0);
+
+	/** The hours named under the ruler. */
+	const LABELS = [6, 12, 18, 24];
+	// The widths of the row of names, of each hour's, and of now's, to keep them out of each other.
+	let labelsWidth = $state(0);
+	const labelWidths = $state(LABELS.map(() => 0));
+	let nowWidth = $state(0);
+	/** Where now's name starts, kept on the ruler, and which hours' names it would run into. */
+	const nowLabel = $derived.by(() => {
+		if (now === undefined) return undefined;
+		const left = Math.max(
+			0,
+			Math.min((now / DAY_RULER_MINUTES) * labelsWidth - nowWidth / 2, labelsWidth - nowWidth)
+		);
+		const middle = left + nowWidth / 2;
+		const over = LABELS.map(
+			(hour, index) =>
+				Math.abs((hour / HOURS) * labelsWidth - middle) < (labelWidths[index] + nowWidth) / 2 + 4
+		);
+		return { left, over };
+	});
 	const coarse = new MediaQuery('(pointer: coarse)');
 	/** How far a block's handles stand outside its time: a 2px mark, and 3px of the block about it. */
 	const HANDLE = 5;
@@ -134,12 +196,12 @@
 		const held =
 			part === 'move' ? drag.from - grabbed.from : part === 'start' ? drag.from : drag.to;
 		const back = Math.sign(held - wanted) * 15;
-		let next = dragSpan({ span: grabbed, part, minutes: wanted });
+		let next = dragSpan({ span: grabbed, part, minutes: wanted, now });
 		// It stops short of where it would be let go on the other side of midnight: the nearest place
 		// it can be, as a quick drag skips over the ones between.
 		for (let minutes = wanted; !stays(next); minutes += back) {
 			if (back === 0 || (minutes - held) * back >= 0) return;
-			next = dragSpan({ span: grabbed, part, minutes });
+			next = dragSpan({ span: grabbed, part, minutes, now });
 		}
 		if (next.from === drag.from && next.to === drag.to) {
 			if (!drag.pulled) drag = { ...drag, pulled: true };
@@ -198,9 +260,9 @@
 	<div aria-hidden="true">
 		<div class="relative">
 			<div class="relative h-8 overflow-hidden rounded-sm border border-input bg-card">
-				<!-- Noon to midnight is tinted, so a block typed in the wrong half of the day is seen there. -->
+				<!-- Noon to midnight is tinted, lightly, so a block typed in the wrong half of the day is seen there. -->
 				<div
-					class="absolute inset-y-0 bg-primary/10"
+					class="absolute inset-y-0 bg-primary/5"
 					style:left="{(DAY / 2 / DAY_RULER_MINUTES) * 100}%"
 					style:width="{(DAY / 2 / DAY_RULER_MINUTES) * 100}%"
 				></div>
@@ -209,7 +271,7 @@
 				tinted, and ruled across so it is not taken for this one.
 			-->
 				<div
-					class="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(45deg,var(--input)_0_1.5px,transparent_1.5px_6px)]"
+					class="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(45deg,var(--input)_0_1.5px,transparent_1.5px_6px)] opacity-60"
 					style:width="{100 - (DAY / DAY_RULER_MINUTES) * 100}%"
 				></div>
 				{#each TICKS as hour (hour)}
@@ -237,6 +299,21 @@ The block and its frame, over the strip and not cut off by it: a short block at 
 the day keeps its frame about it, a little past the strip.
 -->
 			<div class="pointer-events-none absolute inset-px">
+				<!--
+					The time now, on today's ruler, as calendars mark it: a line through the strip, under
+					the block, ending in a dot on the edge the hours are named along, where it is named
+					too. A line alone was taken for a rule of the ruler, and a dot alone for nothing.
+				-->
+				{#if now !== undefined}
+					<div
+						class="absolute -inset-y-px w-0.5 -translate-x-1/2 bg-ring"
+						style:left="{(now / DAY_RULER_MINUTES) * 100}%"
+					>
+						<div
+							class="absolute -bottom-[3px] left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-ring"
+						></div>
+					</div>
+				{/if}
 				{#if shown}
 					<!--
 					One form at every length: the time is the navy between two light marks, and each mark
@@ -298,15 +375,32 @@ the day keeps its frame about it, a little past the strip.
 				{/if}
 			</div>
 		</div>
-		<div class="relative h-4 text-xs leading-4 text-muted-foreground tabular-nums">
-			{#each [6, 12, 18, 24] as hour (hour)}
+		<div
+			class="relative h-4 text-xs leading-4 text-muted-foreground tabular-nums"
+			bind:clientWidth={labelsWidth}
+		>
+			{#each LABELS as hour, index (hour)}
 				<span
-					class="absolute -translate-x-1/2 whitespace-nowrap"
+					class={[
+						'absolute -translate-x-1/2 whitespace-nowrap',
+						nowLabel?.over[index] && 'invisible'
+					]}
+					bind:offsetWidth={labelWidths[index]}
 					style:left="{(hour / HOURS) * 100}%"
 				>
 					{formatTime(clock(hour * 60)).replace(':00', '')}
 				</span>
 			{/each}
+			<!-- Now is named among the hours, under its line, in place of any hour it would run into. -->
+			{#if nowLabel}
+				<span
+					class="absolute font-medium whitespace-nowrap text-ring"
+					bind:offsetWidth={nowWidth}
+					style:left="clamp(0px, {(now! / DAY_RULER_MINUTES) * 100}% - {nowWidth / 2}px, 100% - {nowWidth}px)"
+				>
+					Now
+				</span>
+			{/if}
 		</div>
 	</div>
 	<!-- Always a line, so the form does not move as the times are typed. -->

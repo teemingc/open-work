@@ -232,8 +232,8 @@
 
 	<!--
 		Logging comes first, so the form is in reach as the page opens, with what you log showing up just
-		below it. Where there is room the form takes a column of its own beside the days and stays in
-		view while they scroll. The month's pace sits above both, short enough to stay in view with the
+		below it. Where there is room the form takes a column of its own beside the days, and scrolls
+		with the page: held in view, it rode over the charts under it. The month's pace sits above both, short enough to stay in view with the
 		form on a folded phone.
 
 		A page with room for a third column sets the month in it, beside the form and the days: its
@@ -253,9 +253,7 @@
 			</div>
 		{/if}
 		{#if clients.length > 0}
-			<Card.Root
-				class="@4xl/main:sticky @4xl/main:top-20 @4xl/main:max-h-[calc(100svh-6rem)] @4xl/main:overflow-y-auto @7xl/main:col-start-1 @7xl/main:row-span-2 @7xl/main:row-start-1"
-			>
+			<Card.Root class="@7xl/main:col-start-1 @7xl/main:row-span-2 @7xl/main:row-start-1">
 				<Card.Header>
 					<Card.Title>Log time</Card.Title>
 				</Card.Header>

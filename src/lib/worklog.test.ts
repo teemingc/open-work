@@ -344,6 +344,20 @@ describe('notes', () => {
 		expect(dragSpan({ span, part: 'end', minutes: 0 })).toEqual({ from: 870, to: 885 });
 		expect(dragSpan({ span, part: 'start', minutes: 2000 })).toEqual({ from: 885, to: 900 });
 		expect(dragSpan({ span, part: 'move', minutes: -5000 })).toEqual({ from: 0, to: 30 });
+	});
+
+	it('stops a dragged end at the time now when it is within half a step of it', () => {
+		const span = { from: 870, to: 900 };
+		expect(dragSpan({ span, part: 'end', minutes: 944, now: 938 })).toEqual({ from: 870, to: 938 });
+		// The steps either side of now are still reached, and only an end is held to it.
+		expect(dragSpan({ span, part: 'end', minutes: 929, now: 938 })).toEqual({ from: 870, to: 930 });
+		expect(dragSpan({ span, part: 'end', minutes: 947, now: 938 })).toEqual({ from: 870, to: 945 });
+		expect(dragSpan({ span, part: 'start', minutes: 800, now: 801 })).toEqual({
+			from: 795,
+			to: 900
+		});
+		// Now is no end for a block that starts after it, or less than a step before it.
+		expect(dragSpan({ span, part: 'end', minutes: 880, now: 878 })).toEqual({ from: 870, to: 885 });
 		expect(dragSpan({ span, part: 'move', minutes: 5000 })).toEqual({ from: 1425, to: 1455 });
 		expect(dragSpan({ span, part: 'end', minutes: 5000 })).toEqual({ from: 870, to: 1800 });
 		// Past midnight it stays there, and one cut off by the ruler's end can be pulled back in.

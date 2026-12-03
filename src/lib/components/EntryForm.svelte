@@ -277,6 +277,7 @@
 
 		<div class="col-span-2 @2xl:col-span-4">
 			<DayRuler
+				date={rowDate}
 				{logged}
 				{beside}
 				{block}
