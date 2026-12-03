@@ -163,14 +163,25 @@
 
 <div class="flex flex-col gap-4 md:gap-6">
 	<!--
-		The month control sits at the right edge of the title's row. Where the row is too narrow or the
-		text too large for both, it wraps under the title and fills the row: the title takes all the
-		spare room while they share a row, and the control takes it once it has a row to itself.
+		The month control sits at the right edge of the title's row, and where the log is kept on a row
+		of its own under the title: it is true of the whole log, the form and every month, not of the
+		days listed. Where the row is too narrow or the text too large for title and control, the
+		control wraps under the title and fills the row.
+
+		On a phone held upright the control floats at the foot of the window instead, so the month can
+		be changed from anywhere down the page: wrapped under the title at 359px, it parted the title
+		from the status. The status then takes the control's place at the end of the title's row, on
+		two lines where one does not fit, because under the title it left the right half of both rows
+		empty. Where even that does not fit, it goes under the title. Sideways, at 368px of height, the control stays in the title's row, where a floating bar
+		would take a ninth of the window.
 	-->
 	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
 		<h1 class="grow-9999">Work log</h1>
-		<div class="flex grow">
+		<div class="month-control flex grow">
 			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
+		</div>
+		<div class="kept basis-full">
+			<DriveSyncStatus {sync} />
 		</div>
 	</header>
 
@@ -297,9 +308,6 @@
 						limit={RECENT_DAYS}
 						bind:justAdded
 					>
-						{#snippet status()}
-							<DriveSyncStatus {sync} />
-						{/snippet}
 						{#snippet actions()}
 							<!--
 							Without a username there is nothing to add from; it is set in Settings, under Connections.
@@ -393,3 +401,31 @@
 		</Drawer.Content>
 	</Drawer.Root>
 {/if}
+
+<style>
+	@media (max-width: 39.99rem) and (min-height: 30rem) {
+		/*
+			The status shares the title's row as a note of two lines at most, 10.5rem wide whatever it
+			says, so it does not move between rows as its words change. Where the row has no room for
+			that beside the title it goes under it, at the row's width: squeezed beside the title in a
+			row of 222px, it broke into three lines of a word each.
+		*/
+		.kept {
+			flex: 1 1 10.5rem;
+			text-wrap: balance;
+		}
+		.month-control {
+			position: fixed;
+			inset-inline: 0;
+			bottom: calc(1rem + env(safe-area-inset-bottom));
+			z-index: 30;
+			margin-inline: auto;
+			width: fit-content;
+			border-radius: var(--radius-md);
+			/* Heavier than a raised card's, so the control reads as over the fields it passes. */
+			box-shadow:
+				0 10px 24px -8px rgb(12 39 100 / 0.32),
+				0 2px 6px -2px rgb(12 39 100 / 0.16);
+		}
+	}
+</style>

@@ -29,6 +29,29 @@ function rememberSyncedAccount(email: string) {
 	}
 }
 
+const LINKED_KEY = 'open-work:drive-linked';
+
+/**
+ * Whether this browser's work log was syncing with Drive when it was last open, and nobody signed
+ * out since. Signed out with this set, the sign-in ran out by itself.
+ */
+function wasLinked(): boolean {
+	try {
+		return localStorage.getItem(LINKED_KEY) !== null;
+	} catch {
+		return false;
+	}
+}
+
+function rememberLinked(linked: boolean) {
+	try {
+		if (linked) localStorage.setItem(LINKED_KEY, '1');
+		else localStorage.removeItem(LINKED_KEY);
+	} catch {
+		// Storage blocked: a sign-in that runs out reads as never having signed in.
+	}
+}
+
 /** The Google account signed in here: `null` when none, `undefined` until known. */
 const google = $state<{ account: DriveStatus['account'] | undefined }>({ account: undefined });
 let statusRequest: Promise<DriveStatus> | undefined;
@@ -70,7 +93,11 @@ export class DriveSync {
 		google.account = account;
 	}
 	error = $state<string | undefined>();
-	/** Google no longer accepts the sign-in, so only signing in again gets syncing going. */
+	/**
+	 * The sign-in ran out, so only signing in again gets syncing going: Google refused it during a
+	 * sync, or this browser was syncing when last open and now finds nobody signed in. Not set when
+	 * the log was never synced from here or someone signed out, which is `signed-out` alone.
+	 */
 	expired = $state(false);
 	/** When the last sync finished, in milliseconds. */
 	lastSynced = $state<number | undefined>();
@@ -99,6 +126,7 @@ export class DriveSync {
 		}
 		if (!status.account) {
 			this.state = 'signed-out';
+			this.expired = wasLinked();
 			return;
 		}
 		this.#stopListening ??= this.#store.onChange(() => this.#schedulePush());
@@ -150,6 +178,7 @@ export class DriveSync {
 					}
 				}
 				if (email) rememberSyncedAccount(email);
+				rememberLinked(true);
 			} while (this.#again);
 		}).finally(() => (this.#running = undefined));
 		return this.#running;
@@ -201,6 +230,8 @@ export class DriveSync {
 		this.#stopListening = undefined;
 		this.account = null;
 		this.state = 'signed-out';
+		this.expired = false;
+		rememberLinked(false);
 	}
 }
 

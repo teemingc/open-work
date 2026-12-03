@@ -45,7 +45,6 @@
 		limit = Infinity,
 		bare = false,
 		justAdded = $bindable(),
-		status,
 		actions,
 		footer
 	}: {
@@ -60,8 +59,6 @@
 		limit?: number;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
-		/** Under the title: where the log is saved. */
-		status?: Snippet;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
@@ -351,10 +348,8 @@
 	]}
 >
 	<!--
-		The title, then where the log is saved and the actions at the end of its row. The title takes
-		the spare room, so a status that does not fit beside it starts a row of its own under the
-		title's left edge rather than hanging at the right. The selection's actions take the place of the
-		others, at the same height, so the list never moves.
+		The title, then the actions at the end of its row. The selection's actions take the place of
+		the others, at the same height, so the list never moves.
 	-->
 	{#if !bare || selectedHere.length > 0}
 		<Card.Header
@@ -365,11 +360,6 @@
 		>
 			{#if !bare}
 				<Card.Title class="grow-9999 whitespace-nowrap">Days logged</Card.Title>
-			{/if}
-			{#if status}
-				<div class="min-w-0 grow">
-					{@render status()}
-				</div>
 			{/if}
 			{#if selectedHere.length > 0}
 				<!-- Centred in the row, where Card.Action would sit at its top. -->

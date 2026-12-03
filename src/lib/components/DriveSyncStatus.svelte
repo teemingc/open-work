@@ -13,51 +13,47 @@
 	const busy = $derived(
 		sync.state === 'checking' ? 'Checking Google Drive' : sync.state === 'syncing' ? 'Syncing' : ''
 	);
-	const expired = $derived(sync.state === 'error' && sync.expired);
-
 	/**
-	 * Whether the log is being saved to Drive, so the status goes between a few words and a line
-	 * with a time in it as each change is saved.
+	 * The sign-in ran out, whether a sync found so or the page opened to nobody signed in. Said in
+	 * its own words, so it does not read as a log that was never saved to Drive.
 	 */
-	const saving = $derived(busy !== '' || sync.state === 'synced');
-	/** The longest that line gets, with a time as wide as any. */
-	const longest = `Saved to Google Drive at ${time.format(new Date(2000, 0, 1, 22, 0))}`;
+	const expired = $derived(sync.expired && (sync.state === 'error' || sync.state === 'signed-out'));
 </script>
 
-<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-	<!--
-		While saving to Drive the status keeps the width of its longest line, the one with the time,
-		drawn unseen under whatever it says. "Syncing" is short enough to sit beside a title that the saved line
-		has to wrap under, so without the room kept, each save moved the status a row up and back down
-		and everything under it with it.
-	-->
-	<p role="status" class="grid text-sm text-muted-foreground">
-		<span class="col-start-1 row-start-1 flex items-center gap-1.5">
-			{#if busy}
-				<Spinner class="size-4" /> {busy}
-			{:else if sync.state === 'synced'}
-				<CloudCheck size={16} class="text-status-paid" aria-hidden="true" />
-				Saved to Google Drive{#if sync.lastSynced}&nbsp;at {time.format(sync.lastSynced)}{/if}
-			{:else if sync.state === 'error'}
-				<CloudAlert size={16} class="shrink-0 text-destructive" aria-hidden="true" />
-				<span class="text-destructive">{sync.error}</span>
-			{:else}
-				<CloudOff size={16} aria-hidden="true" /> Only in this browser
-			{/if}
-		</span>
-		{#if saving}
-			<span
-				class="invisible col-start-1 row-start-1 flex h-0 items-center gap-1.5 overflow-hidden whitespace-nowrap"
-				aria-hidden="true"
-			>
-				<CloudCheck size={16} />{longest}
-			</span>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+	<!-- The icon keeps to the first line where the words take two. -->
+	<p role="status" class="flex items-start gap-1.5 text-sm text-muted-foreground">
+		{#if busy}
+			<Spinner class="mt-0.5 size-4 shrink-0" /> {busy}
+		{:else if sync.state === 'synced'}
+			<CloudCheck size={16} class="mt-0.5 shrink-0 text-status-paid" aria-hidden="true" />
+			Saved to Google Drive{#if sync.lastSynced}&nbsp;at {time.format(sync.lastSynced)}{/if}
+		{:else if expired}
+			<CloudAlert size={16} class="mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+			<span class="text-destructive">Google sign-in expired</span>
+		{:else if sync.state === 'error'}
+			<CloudAlert size={16} class="mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+			<span class="text-destructive">{sync.error}</span>
+		{:else}
+			<CloudOff size={16} class="mt-0.5 shrink-0" aria-hidden="true" /> Only in this browser
 		{/if}
 	</p>
 	<!-- Outside the status, so the button is not read out with every change of it. -->
 	{#if expired}
 		<Button variant="outline" size="sm" onclick={() => signInWithGoogle(page.url.pathname)}>
-			Sign in
+			Sign in again
 		</Button>
+	{:else if sync.state === 'signed-out'}
+		<!--
+			The way back to Drive from where the log says it is not there, rather than through Settings.
+			A quiet link, as a suggestion is, with a 40px hit area.
+		-->
+		<button
+			type="button"
+			class="relative rounded-sm text-sm text-muted-foreground underline underline-offset-4 outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+			onclick={() => signInWithGoogle(page.url.pathname)}
+		>
+			Sign in with Google
+		</button>
 	{/if}
 </div>
