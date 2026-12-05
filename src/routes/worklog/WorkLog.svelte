@@ -163,25 +163,28 @@
 
 <div class="flex flex-col gap-4 md:gap-6">
 	<!--
-		The month control sits at the right edge of the title's row, and where the log is kept on a row
-		of its own under the title: it is true of the whole log, the form and every month, not of the
-		days listed. Where the row is too narrow or the text too large for title and control, the
-		control wraps under the title and fills the row.
+		Where the log is kept follows the page title on the title's baseline, as a saved note follows a
+		document's name: it is true of the whole log, the form and every month, not of the days listed.
+		At the end of the title's row it stood a window's width from the title and above its baseline.
+		Where the row has no room for the longest of its usual words beside the title, it sits under
+		the title at every state, starting where the title does, so it does not move between rows as
+		its words change.
 
-		On a phone held upright the control floats at the foot of the window instead, so the month can
-		be changed from anywhere down the page: wrapped under the title at 359px, it parted the title
-		from the status. The status then takes the control's place at the end of the title's row, on
-		two lines where one does not fit, because under the title it left the right half of both rows
-		empty. Where even that does not fit, it goes under the title. Sideways, at 368px of height, the control stays in the title's row, where a floating bar
-		would take a ninth of the window.
+		The month control sits at the end of the title's row, and wraps under it and fills the row
+		where the row is too narrow or the text too large. On a phone held upright it floats at the
+		foot of the window instead, so the month can be changed from anywhere down the page. Sideways,
+		at 368px of height, it stays in the title's row, where a floating bar would take a ninth of the
+		window.
 	-->
 	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
-		<h1 class="grow-9999">Work log</h1>
+		<div class="flex min-w-0 flex-[9999_1_12rem] flex-wrap items-baseline gap-x-4 gap-y-1">
+			<h1>Work log</h1>
+			<div class="kept min-w-0 basis-full @2xl/main:basis-auto">
+				<DriveSyncStatus {sync} />
+			</div>
+		</div>
 		<div class="month-control flex grow">
 			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
-		</div>
-		<div class="kept basis-full">
-			<DriveSyncStatus {sync} />
 		</div>
 	</header>
 
@@ -405,30 +408,12 @@
 <style>
 	@media (max-width: 39.99rem) and (min-height: 30rem) {
 		/*
-			The status shares the title's row as a note of two lines at most, 10.5rem wide whatever it
-			says, so it does not move between rows as its words change. Where the row has no room for
-			that beside the title it goes under it, at the row's width: squeezed beside the title in a
-			row of 222px, it broke into three lines of a word each.
-
-			The status takes the room the title leaves, not the title, and sits at the end of it, so it
-			is on one line where the row has room for one: held to 10.5rem in a row of 513px, it took
-			two lines beside 190px of empty row.
+			With the month control out of the title's row, the status has room beside the title from
+			30rem of row.
 		*/
-		header h1 {
-			flex-grow: 0;
-		}
-		.kept {
-			display: flex;
-			flex: 1 1 10.5rem;
-			text-wrap: balance;
-		}
-		/*
-			Under the title it starts where the title does, so only beside it does it go to the end:
-			from 19.75rem of row, which is the title's 8.5rem, the gap and the note's 10.5rem.
-		*/
-		@container main (min-width: 19.75rem) {
+		@container main (min-width: 30rem) {
 			.kept {
-				justify-content: flex-end;
+				flex-basis: auto;
 			}
 		}
 		.month-control {
@@ -450,7 +435,8 @@
 		*/
 		:global {
 			#main:has(.month-control) + footer {
-				padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+				/* The body already keeps the home indicator's room below it. */
+				padding-bottom: 4rem;
 			}
 		}
 	}

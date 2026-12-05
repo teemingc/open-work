@@ -21,21 +21,36 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-	<!-- The icon keeps to the first line where the words take two. -->
-	<p role="status" class="flex items-start gap-1.5 text-sm text-muted-foreground">
+	<!--
+		The icon keeps to the first line where the words take two. The words, not the icon, give the
+		status its baseline, so it can sit on the baseline of a title beside it.
+	-->
+	<p role="status" class="flex items-baseline gap-1.5 text-sm text-muted-foreground">
 		{#if busy}
-			<Spinner class="mt-0.5 size-4 shrink-0" /> {busy}
+			<Spinner class="mt-0.5 size-4 shrink-0 self-start" /> {busy}
 		{:else if sync.state === 'synced'}
-			<CloudCheck size={16} class="mt-0.5 shrink-0 text-status-paid" aria-hidden="true" />
+			<CloudCheck
+				size={16}
+				class="mt-0.5 shrink-0 self-start text-status-paid"
+				aria-hidden="true"
+			/>
 			Saved to Google Drive{#if sync.lastSynced}&nbsp;at {time.format(sync.lastSynced)}{/if}
 		{:else if expired}
-			<CloudAlert size={16} class="mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+			<CloudAlert
+				size={16}
+				class="mt-0.5 shrink-0 self-start text-destructive"
+				aria-hidden="true"
+			/>
 			<span class="text-destructive">Google sign-in expired</span>
 		{:else if sync.state === 'error'}
-			<CloudAlert size={16} class="mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+			<CloudAlert
+				size={16}
+				class="mt-0.5 shrink-0 self-start text-destructive"
+				aria-hidden="true"
+			/>
 			<span class="text-destructive">{sync.error}</span>
 		{:else}
-			<CloudOff size={16} class="mt-0.5 shrink-0" aria-hidden="true" /> Only in this browser
+			<CloudOff size={16} class="mt-0.5 shrink-0 self-start" aria-hidden="true" /> Only in this browser
 		{/if}
 	</p>
 	<!-- Outside the status, so the button is not read out with every change of it. -->

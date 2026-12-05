@@ -349,7 +349,9 @@ the day keeps its frame about it, a little past the strip.
 			</div>
 			<!--
 			Over the strip and a little taller, so each part is 40px tall, and 44px to a finger.
-			Dragging sideways is theirs; up and down still scrolls the page.
+			A finger on the block drags only the block: with up and down left to the page, a drag
+			that wandered a little up or down scrolled the page under it and let go of the block.
+			Off the block, the strip still scrolls the page.
 		-->
 			<div
 				class="absolute inset-x-px -inset-y-1 touch-pan-y select-none pointer-coarse:-inset-y-1.5"
@@ -360,7 +362,7 @@ the day keeps its frame about it, a little past the strip.
 						<div
 							role="presentation"
 							class={[
-								'absolute inset-y-0',
+								'absolute inset-y-0 touch-none',
 								part === 'move' ? (drag ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-ew-resize'
 							]}
 							style:left="{grips[part].left}px"

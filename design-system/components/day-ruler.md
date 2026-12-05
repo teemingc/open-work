@@ -32,7 +32,7 @@ A strip of one day with the block of time being entered drawn to scale on it, be
 - While held, the block and its hatching stand 15% taller (`scale-y`, 150ms), so taking hold is seen before anything moves. This is the ruler's only motion, and it is off under reduced motion.
 - Steps are 15 minutes, and the line for now is not one of them: it marks the time and holds nothing. A tap changes nothing: the pointer must travel 4px first.
 - A block's start stays on its side of midnight, and it stops short of where the day's order would read it as the next morning's.
-- Sideways drags belong to the block; up and down still scrolls the page.
+- A drag that starts on the block belongs to the block in every direction, so the page does not scroll under it (`touch-none`). Off the block, the strip still scrolls the page.
 
 ## Check
 
