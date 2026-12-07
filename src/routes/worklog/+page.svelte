@@ -50,9 +50,9 @@
 					<Skeleton
 						class="h-33.5 w-full rounded-xl @4xl/main:col-span-2 @5xl/main:h-20.5 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:h-33.5"
 					/>
-					<!-- The form is shorter where its fields share rows, and never taller than the window beside the days. -->
+					<!-- The form with its footer, shorter where its fields share rows, and never taller than the window beside the days. -->
 					<Skeleton
-						class="h-134 w-full rounded-xl @lg/main:h-122 @lg/main:max-sm:h-116 @4xl/main:h-135 @7xl/main:col-start-1 @7xl/main:row-start-1"
+						class="h-143 w-full rounded-xl @lg/main:h-133 @lg/main:max-sm:h-125 @4xl/main:h-146 @7xl/main:col-start-1 @7xl/main:row-start-1"
 					/>
 					<Skeleton class="h-96 w-full rounded-xl @7xl/main:col-start-2 @7xl/main:row-start-1" />
 				</div>

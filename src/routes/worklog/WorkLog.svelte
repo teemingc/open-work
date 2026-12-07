@@ -161,15 +161,19 @@
 	);
 </script>
 
+<!--
+	Where the log is kept is the foot of the page's first card, under the button that adds to it: Log
+	it, or Add a client before there is one. It is one place at every width. After the page title it
+	went beside the title or under it by the room in the row, four ways between a phone and a desktop.
+-->
+{#snippet kept()}
+	<Card.Footer class="border-t">
+		<DriveSyncStatus {sync} />
+	</Card.Footer>
+{/snippet}
+
 <div class="flex flex-col gap-4 md:gap-6">
 	<!--
-		Where the log is kept follows the page title on the title's baseline, as a saved note follows a
-		document's name: it is true of the whole log, the form and every month, not of the days listed.
-		At the end of the title's row it stood a window's width from the title and above its baseline.
-		Where the row has no room for the longest of its usual words beside the title, it sits under
-		the title at every state, starting where the title does, so it does not move between rows as
-		its words change.
-
 		The month control sits at the end of the title's row, and wraps under it and fills the row
 		where the row is too narrow or the text too large. On a phone held upright it floats at the
 		foot of the window instead, so the month can be changed from anywhere down the page. Sideways,
@@ -177,12 +181,7 @@
 		window.
 	-->
 	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
-		<div class="flex min-w-0 flex-[9999_1_12rem] flex-wrap items-baseline gap-x-4 gap-y-1">
-			<h1>Work log</h1>
-			<div class="kept min-w-0 basis-full @2xl/main:basis-auto">
-				<DriveSyncStatus {sync} />
-			</div>
-		</div>
+		<h1 class="min-w-0 flex-[9999_1_12rem]">Work log</h1>
 		<div class="month-control flex grow">
 			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
 		</div>
@@ -241,6 +240,7 @@
 					<Button href={resolve('/settings/clients')}>Add a client</Button>
 				</Empty.Content>
 			</Empty.Root>
+			{@render kept()}
 		</Card.Root>
 	{/if}
 
@@ -283,6 +283,7 @@
 						onsave={(entry) => (justAdded = store.addEntry(entry).id)}
 					/>
 				</Card.Content>
+				{@render kept()}
 			</Card.Root>
 		{/if}
 		<!--
@@ -407,15 +408,6 @@
 
 <style>
 	@media (max-width: 39.99rem) and (min-height: 30rem) {
-		/*
-			With the month control out of the title's row, the status has room beside the title from
-			30rem of row.
-		*/
-		@container main (min-width: 30rem) {
-			.kept {
-				flex-basis: auto;
-			}
-		}
 		.month-control {
 			position: fixed;
 			inset-inline: 0;

@@ -52,81 +52,75 @@
 
 <!--
 	One control for the month: the arrows step a month either way, and the month between them opens a
-	grid to jump further. Back to this month sits before it, only while another month is on screen and
-	only where it fits on the title's row; on phones it is in the grid. Given more than its own width,
-	as on a row to itself under the title, the month stretches and the arrows stay at the ends.
+	grid to jump further, with This month under it. Given more than its own width, as on a row to
+	itself under the title, the month stretches and the arrows stay at the ends.
 -->
-<div class="flex shrink-0 grow items-center gap-2">
-	{#if month !== current}
-		<Button variant="outline" class="max-sm:hidden" href={resolve(path)}>Today</Button>
-	{/if}
-	<nav aria-labelledby="{id}-month" class="flex grow items-center rounded-md border bg-card">
-		<h2 id="{id}-month" class="sr-only">Month</h2>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="rounded-r-none"
-			href="{resolve(path)}?month={addMonths(month, -1)}"
-		>
-			<ChevronLeft /><span class="sr-only">Previous month</span>
-		</Button>
-		<Popover.Root
-			bind:open
-			onOpenChange={(next) => {
-				if (next) year = Number(month.slice(0, 4));
-			}}
-		>
-			<Popover.Trigger>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" class="grow rounded-none border-x px-3 tabular-nums">
-						<span class="sm:hidden">{short}</span>
-						<span class="max-sm:hidden">{label}</span>
-						<ChevronDown class="text-muted-foreground" aria-hidden="true" />
-					</Button>
-				{/snippet}
-			</Popover.Trigger>
-			<Popover.Content class="w-64 p-3" align="center">
-				<div class="mb-2 flex items-center justify-between">
-					<Button variant="ghost" size="icon" class="size-8" onclick={() => year--}>
-						<ChevronLeft /><span class="sr-only">Previous year</span>
-					</Button>
-					<span class="text-sm font-medium tabular-nums" aria-live="polite">{year}</span>
-					<Button variant="ghost" size="icon" class="size-8" onclick={() => year++}>
-						<ChevronRight /><span class="sr-only">Next year</span>
-					</Button>
-				</div>
-				<div class="grid grid-cols-3 gap-1">
-					{#each MONTHS as name, index (name)}
-						{const value = $derived(key(year, index))}
-						<Button
-							variant={value === month ? 'default' : 'ghost'}
-							size="sm"
-							class={value === current && value !== month ? 'font-semibold underline' : ''}
-							aria-current={value === month ? 'date' : undefined}
-							onclick={() => choose(value)}
-						>
-							{name}
-						</Button>
-					{/each}
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					class="mt-2 w-full"
-					disabled={month === current}
-					onclick={() => choose(current)}
-				>
-					This month
+<nav aria-labelledby="{id}-month" class="flex shrink-0 grow items-center rounded-md border bg-card">
+	<h2 id="{id}-month" class="sr-only">Month</h2>
+	<Button
+		variant="ghost"
+		size="icon"
+		class="rounded-r-none"
+		href="{resolve(path)}?month={addMonths(month, -1)}"
+	>
+		<ChevronLeft /><span class="sr-only">Previous month</span>
+	</Button>
+	<Popover.Root
+		bind:open
+		onOpenChange={(next) => {
+			if (next) year = Number(month.slice(0, 4));
+		}}
+	>
+		<Popover.Trigger>
+			{#snippet child({ props })}
+				<Button {...props} variant="ghost" class="grow rounded-none border-x px-3 tabular-nums">
+					<span class="sm:hidden">{short}</span>
+					<span class="max-sm:hidden">{label}</span>
+					<ChevronDown class="text-muted-foreground" aria-hidden="true" />
 				</Button>
-			</Popover.Content>
-		</Popover.Root>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="rounded-l-none"
-			href="{resolve(path)}?month={addMonths(month, 1)}"
-		>
-			<ChevronRight /><span class="sr-only">Next month</span>
-		</Button>
-	</nav>
-</div>
+			{/snippet}
+		</Popover.Trigger>
+		<Popover.Content class="w-64 p-3" align="center">
+			<div class="mb-2 flex items-center justify-between">
+				<Button variant="ghost" size="icon" class="size-8" onclick={() => year--}>
+					<ChevronLeft /><span class="sr-only">Previous year</span>
+				</Button>
+				<span class="text-sm font-medium tabular-nums" aria-live="polite">{year}</span>
+				<Button variant="ghost" size="icon" class="size-8" onclick={() => year++}>
+					<ChevronRight /><span class="sr-only">Next year</span>
+				</Button>
+			</div>
+			<div class="grid grid-cols-3 gap-1">
+				{#each MONTHS as name, index (name)}
+					{const value = $derived(key(year, index))}
+					<Button
+						variant={value === month ? 'default' : 'ghost'}
+						size="sm"
+						class={value === current && value !== month ? 'font-semibold underline' : ''}
+						aria-current={value === month ? 'date' : undefined}
+						onclick={() => choose(value)}
+					>
+						{name}
+					</Button>
+				{/each}
+			</div>
+			<Button
+				variant="outline"
+				size="sm"
+				class="mt-2 w-full"
+				disabled={month === current}
+				onclick={() => choose(current)}
+			>
+				This month
+			</Button>
+		</Popover.Content>
+	</Popover.Root>
+	<Button
+		variant="ghost"
+		size="icon"
+		class="rounded-l-none"
+		href="{resolve(path)}?month={addMonths(month, 1)}"
+	>
+		<ChevronRight /><span class="sr-only">Next month</span>
+	</Button>
+</nav>

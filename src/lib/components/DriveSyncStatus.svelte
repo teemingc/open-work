@@ -22,8 +22,7 @@
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 	<!--
-		The icon keeps to the first line where the words take two. The words, not the icon, give the
-		status its baseline, so it can sit on the baseline of a title beside it.
+		The icon keeps to the first line where the words take two, as an error's do in a narrow card.
 	-->
 	<p role="status" class="flex items-baseline gap-1.5 text-sm text-muted-foreground">
 		{#if busy}
