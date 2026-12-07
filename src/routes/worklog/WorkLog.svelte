@@ -393,6 +393,7 @@
 	<Drawer.Root
 		bind:open={() => !!page.state.allDays, (open) => !open && history.back()}
 		snapPoints={DRAWER_SNAPS}
+		fadeFromIndex={0}
 		bind:activeSnapPoint={drawerSnap}
 		onOpenChange={(open) => open && (drawerSnap = DRAWER_SNAPS[0])}
 	>
