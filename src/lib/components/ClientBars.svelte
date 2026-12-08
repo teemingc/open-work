@@ -79,8 +79,9 @@
 <!--
 	How the hours split between clients, as a sheet of squared ledger paper: a hundred squares, one
 	a percent of the hours, filled a column at a time in each client's colour, so the split is an
-	area to see rather than a figure to read. Each client's share is set large under its end of the
-	sheet, the first from the left edge and the last from the right, with its hours and pay below.
+	area to see rather than a figure to read. Each client's share is set large under the sheet in
+	the sheet's order, with its hours and pay below. Every figure is set from the left of its group,
+	so the share, the name, the hours and the pay of each client share one edge.
 	The colours are the chart's key too. Given the hours expected, the hundred squares are those
 	hours, and the ones not worked stay empty at the end with a figure of their own, so the sheet
 	agrees with a list of months drawn against the same hours. With one client there is nothing to
@@ -110,38 +111,24 @@
 			{/each}
 		</div>
 
+		<!--
+			Up to three groups span the row: the first from its left edge, the last to its right, each
+			as wide as its own figures, which keep one left edge within the group.
+		-->
 		<ul
 			class={[
-				'grid gap-y-4',
-				figures === 2
-					? 'grid-cols-2 gap-x-6'
-					: figures === 3
-						? 'grid-cols-3 gap-x-4'
-						: 'grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-6'
+				'gap-x-6 gap-y-4',
+				figures <= 3
+					? 'flex flex-wrap justify-between'
+					: 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]'
 			]}
 		>
-			{#each shares as { client, hours, amount, color, cells }, index (client.id)}
-				<!--
-					Of two or three, the last stands under its own end of the sheet, set from the right, and
-					the middle of three under the middle.
-				-->
-				{const mirrored = $derived(figures === 2 && index === 1)}
-				<li
-					class={[
-						'flex min-w-0 flex-col',
-						mirrored && 'items-end text-right',
-						figures === 3 && index === 1 && 'items-center text-center'
-					]}
-				>
+			{#each shares as { client, hours, amount, color, cells } (client.id)}
+				<li class="flex min-w-0 flex-col">
 					<span class="font-display text-3xl leading-none font-medium">
 						{cells}<span class="text-lg text-muted-foreground">%</span>
 					</span>
-					<span
-						class={[
-							'mt-1.5 flex min-w-0 items-center gap-2 text-sm',
-							mirrored && 'flex-row-reverse'
-						]}
-					>
+					<span class="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
 						<span
 							class="size-2.5 shrink-0 rounded-[2px] bg-(--client)"
 							style:--client={color}
@@ -158,16 +145,11 @@
 				</li>
 			{/each}
 			{#if short > 0}
-				<li class={['flex min-w-0 flex-col', figures <= 3 && 'items-end text-right']}>
+				<li class="flex min-w-0 flex-col">
 					<span class="font-display text-3xl leading-none font-medium text-muted-foreground">
 						{empty}<span class="text-lg">%</span>
 					</span>
-					<span
-						class={[
-							'mt-1.5 flex min-w-0 items-center gap-2 text-sm',
-							figures <= 3 && 'flex-row-reverse'
-						]}
-					>
+					<span class="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
 						<span class="size-2.5 shrink-0 rounded-[2px] bg-rule/15" aria-hidden="true"></span>
 						<span class="font-medium whitespace-nowrap">Not worked</span>
 					</span>
