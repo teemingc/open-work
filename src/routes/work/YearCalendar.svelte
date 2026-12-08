@@ -2,6 +2,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
+	import { HOUR_SHADES, hourSteps } from '#lib/hour-shades.js';
 	import { dayHabits, type YearSummary } from '#lib/worklog.js';
 	import { scaleThreshold } from 'd3-scale';
 
@@ -119,18 +120,6 @@
 
 	/** The side of a square: the widest that fits the longest row, so every row's squares match. */
 	const cell = $derived(Math.floor(width / Math.max(...rows.map((row) => row.weeks))));
-
-	/**
-	 * An empty square for a working day with nothing logged, then four strengths of the page's
-	 * primary colour: under half a day, under a whole one, a whole one, and a quarter over it.
-	 */
-	const steps = $derived([0.01, hoursPerDay / 2, hoursPerDay, hoursPerDay * 1.25]);
-	const SHADES = [
-		'var(--card)',
-		...[25, 50, 75, 100].map(
-			(share) => `color-mix(in oklab, var(--primary) ${share}%, transparent)`
-		)
-	];
 </script>
 
 <!--
@@ -163,8 +152,8 @@
 									x="date"
 									c="hours"
 									cScale={scaleThreshold<number, string>().unknown('var(--muted)')}
-									cDomain={steps}
-									cRange={SHADES}
+									cDomain={hourSteps(hoursPerDay)}
+									cRange={HOUR_SHADES}
 									padding={{ top: LABELS }}
 								>
 									{#snippet children({ context })}
@@ -207,7 +196,7 @@
 			<li class="flex items-center gap-1.5">
 				Less
 				<span class="flex" aria-hidden="true">
-					{#each SHADES.slice(1) as shade (shade)}
+					{#each HOUR_SHADES.slice(1) as shade (shade)}
 						<span class="size-3 border border-l-0 first:border-l" style:background={shade}></span>
 					{/each}
 				</span>

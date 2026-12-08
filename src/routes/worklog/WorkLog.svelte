@@ -39,6 +39,7 @@
 	import { today as currentDay } from './today.js';
 	import DayList from './DayList.svelte';
 	import MonthCharts from './MonthCharts.svelte';
+	import MonthGrid from './MonthGrid.svelte';
 	import MonthPace from './MonthPace.svelte';
 	import TakeHome from './TakeHome.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
@@ -361,9 +362,18 @@
 		{/if}
 	</div>
 
-	<!-- The hours each day take the full width, which their thirty bars need, with each client's share beside the chart. -->
+	<!--
+		The hours each day take the width their thirty bars need, with each client's share beside the
+		chart. The same days by day of the week are a card of their own, beside the bars only where
+		that leaves their card the 768px that sets the split beside the chart, and under them otherwise.
+	-->
 	{#if summary.logged > 0}
-		<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} />
+		<div
+			class="grid min-w-0 grid-cols-1 gap-4 md:gap-6 @[68.5rem]/main:grid-cols-[minmax(0,1fr)_19rem]"
+		>
+			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} />
+			<MonthGrid {summary} hoursPerDay={store.data.hoursPerDay} {today} />
+		</div>
 	{/if}
 </div>
 

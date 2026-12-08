@@ -164,6 +164,11 @@
 		}))
 	);
 	const dayLabel = (date: string) => String(parseIsoDate(date).getDate());
+
+	/** The hours a working day is aiming for, drawn across the days as the line their bars are read against. */
+	const dailyTarget = $derived(summary.expected / Math.max(1, summary.workingDays));
+	/** The most hours the days' axis has to reach: the longest day, or the target while every day is under it. */
+	const dailyMax = $derived(Math.max(dailyTarget, ...summary.days.map((day) => day.logged)));
 </script>
 
 {#snippet hoursRow({ value, name }: { value: unknown; name: string })}
@@ -361,9 +366,7 @@
 		<Card.Header>
 			<Card.Title>Hours each day</Card.Title>
 			<Card.Description>
-				By client. Currently aiming for {formatHours(
-					summary.expected / Math.max(1, summary.workingDays)
-				)} h a working day.
+				By client. Currently aiming for {formatHours(dailyTarget)} h a working day.
 			</Card.Description>
 		</Card.Header>
 		<!--
@@ -382,6 +385,26 @@
 							x="date"
 							xScale={scaleBand().padding(0.2)}
 							seriesLayout="stack"
+							yDomain={[0, dailyMax]}
+							yNice
+							annotations={[
+								{
+									type: 'line',
+									y: dailyTarget,
+									label: `Target ${formatHours(dailyTarget)} h`,
+									labelPlacement: 'top-right',
+									labelXOffset: 4,
+									labelYOffset: 4,
+									props: {
+										line: { class: 'stroke-foreground/70!', dashArray: [4, 3] },
+										// Outlined in the card's colour, so a bar that passes the line does not run through it.
+										label: {
+											class:
+												'fill-foreground stroke-card! stroke-[5px]! text-xs font-medium [paint-order:stroke]'
+										}
+									}
+								}
+							]}
 							series={shownClients.map(({ client, color }) => ({
 								key: client.id,
 								label: client.name,
