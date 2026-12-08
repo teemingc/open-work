@@ -56,6 +56,7 @@
 				date: parseIsoDate(day.date),
 				hours,
 				off,
+				isToday: day.date === today,
 				status: hours
 					? `${formatHours(hours)} h`
 					: off
@@ -75,12 +76,21 @@
 
 	/**
 	 * The same days as rows of weeks, Sunday to Saturday, for the table a screen reader is given in
-	 * place of the drawing. A week's days outside the month are gaps.
+	 * place of the drawing. A week's days outside the month are gaps. Every cell is keyed by the
+	 * calendar day it stands for, a gap included, and every row by its Sunday, so going to another
+	 * month replaces the rows rather than rewriting them in place.
 	 */
 	const table = $derived(
-		Array.from({ length: weeks }, (_, week) =>
-			WEEKDAYS.map((_, weekday) => days[week * 7 + weekday - start.getDay()])
-		)
+		Array.from({ length: weeks }, (_, week) => {
+			const cells = WEEKDAYS.map((_, weekday) => {
+				const offset = week * 7 + weekday - start.getDay();
+				return {
+					key: new Date(start.getFullYear(), start.getMonth(), 1 + offset).getTime(),
+					day: offset < 0 ? undefined : days[offset]
+				};
+			});
+			return { key: cells[0].key, cells };
+		})
 	);
 
 	/**
@@ -109,8 +119,8 @@
 	<Card.Header>
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
-			Each day's hours under its date, darker for more. A day off is hatched, and a day still to
-			come is grey. Under each column, what that weekday has averaged so far.
+			Each day's hours, darker for more. A day off is hatched, and a day still to come is grey.
+			Under each column, what that weekday has averaged so far.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
@@ -134,11 +144,11 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each table as week, index (index)}
+								{#each table as week (week.key)}
 									<tr>
-										{#each week as day, weekday (weekday)}
+										{#each week.cells as { key, day } (key)}
 											<td>
-												{#if day}{day.date.getDate()}: {day.status}{/if}
+												{#if day}{day.date.getDate()}{day.isToday ? ' (today)' : ''}: {day.status}{/if}
 											</td>
 										{/each}
 									</tr>
@@ -147,14 +157,16 @@
 						</table>
 					</div>
 					<div class="flex flex-col gap-1" aria-hidden="true">
-						<div class="grid grid-cols-7 text-center text-xs text-muted-foreground">
+						<!-- Each name ends over its column's dates, which stand in the squares' top right corners. -->
+						<div class="grid grid-cols-7 text-right text-xs text-muted-foreground">
 							{#each WEEKDAYS as day (day.long)}
-								<span>{day.short}</span>
+								<span class="pr-1">{day.short}</span>
 							{/each}
 						</div>
 						<LazyChart class="h-(--grid)">
 							{#snippet children({
 								Chart,
+								Circle,
 								Layer,
 								LayerChart,
 								Month,
@@ -177,7 +189,7 @@
 											{const day = $derived(context.tooltip.data as (typeof days)[number] | null)}
 											<Layer>
 												<!--
-												Each square is drawn here, not by Month, for the hours under the date and the
+												Each square is drawn here, not by Month, for the date in its corner, the hours and the
 												hatching over a day off.
 											-->
 												<Pattern
@@ -194,7 +206,8 @@
 														>
 															{#snippet children({ cells, cellSize })}
 																{#each cells as square (square.date.getTime())}
-																	{@const { hours, off } = square.data as (typeof days)[number]}
+																	{@const { hours, off, isToday } =
+																		square.data as (typeof days)[number]}
 																	<!--
 																	The two darkest shades, from a whole day up, take the light ink that
 																	reads on them. The date of a day still to come is muted; a day off keeps the
@@ -227,24 +240,63 @@
 																			class="pointer-events-none stroke-border"
 																		/>
 																	{/if}
-																	<Text
-																		x={square.x + cellSize / 2}
-																		y={square.y + cellSize * (hours ? 0.3 : 0.5)}
-																		value={square.date.getDate()}
-																		textAnchor="middle"
-																		verticalAnchor="middle"
-																		class="pointer-events-none text-xs {ink} {hours === 0
-																			? 'font-medium'
-																			: ''}"
-																	/>
-																	{#if hours}
+																	<!--
+																		The date is small in the square's corner, as a wall calendar prints it, and the
+																		hours are the large figure in its middle, so the two are not read for each other.
+																		The date is fainter beside a figure, and at full strength where it stands alone, on a
+																		day off or one still to come. The sizes are marked important because the chart's container sets all its text
+																		to the small size.
+																		A working day with nothing logged shows its zero, which its column's average counts,
+																		muted and light so a month of them does not outweigh the days worked.
+																	-->
+																	{#if isToday}
+																		<!--
+																			Today's date stands in a disc of the square's ink, and takes the colour that
+																			reads on that: light on the dark disc of a pale square, dark on the light disc
+																			of a deep one.
+																		-->
+																		<Circle
+																			cx={square.x + cellSize - 11}
+																			cy={square.y + 11}
+																			r={8}
+																			class="pointer-events-none {ink}"
+																		/>
+																		<Text
+																			x={square.x + cellSize - 11}
+																			y={square.y + 11}
+																			value={square.date.getDate()}
+																			textAnchor="middle"
+																			verticalAnchor="middle"
+																			class="pointer-events-none text-[0.625rem]! font-semibold tabular-nums {ink ===
+																			'fill-primary-foreground'
+																				? 'fill-primary'
+																				: 'fill-background'}"
+																		/>
+																	{:else}
+																		<Text
+																			x={square.x + cellSize - 4}
+																			y={square.y + 4}
+																			value={square.date.getDate()}
+																			textAnchor="end"
+																			verticalAnchor="start"
+																			class="pointer-events-none text-[0.625rem]! tabular-nums {ink} {hours ===
+																			null
+																				? ''
+																				: 'opacity-75'}"
+																		/>
+																	{/if}
+																	{#if hours !== null}
 																		<Text
 																			x={square.x + cellSize / 2}
-																			y={square.y + cellSize * 0.68}
+																			y={square.y + cellSize * 0.56}
 																			value={formatHours(hours)}
 																			textAnchor="middle"
 																			verticalAnchor="middle"
-																			class="pointer-events-none text-xs font-semibold tabular-nums {ink}"
+																			class="pointer-events-none tabular-nums {hours
+																				? `font-semibold ${ink}`
+																				: 'fill-muted-foreground'} {cellSize >= 52
+																				? 'text-base!'
+																				: 'text-sm!'}"
 																		/>
 																	{/if}
 																{/each}
