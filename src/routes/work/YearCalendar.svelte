@@ -2,7 +2,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import type { YearSummary } from '#lib/worklog.js';
+	import { dayHabits, type YearSummary } from '#lib/worklog.js';
 	import { scaleThreshold } from 'd3-scale';
 
 	let {
@@ -15,6 +15,63 @@
 		weekday: 'short',
 		day: 'numeric',
 		month: 'short'
+	});
+
+	/** A run of days this long has gone through a weekend without a day off. */
+	const LONG_RUN = 7;
+
+	const shortDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' });
+	const WEEKDAYS = [
+		'Sundays',
+		'Mondays',
+		'Tuesdays',
+		'Wednesdays',
+		'Thursdays',
+		'Fridays',
+		'Saturdays'
+	];
+
+	const habits = $derived(dayHabits({ summary, today }));
+
+	const count = (amount: number, one: string) => `${amount} ${one}${amount === 1 ? '' : 's'}`;
+
+	/**
+	 * The weekday that runs lightest, or when the weekdays tell nothing apart, the one thing that
+	 * did most to make the pace: behind, the empty days or the short ones,
+	 * whichever left more hours unworked, and ahead the long days or the days off worked.
+	 */
+	const cause = $derived.by(() => {
+		const { empty, short, long, off, lightest } = habits;
+		if (lightest) {
+			return `${WEEKDAYS[lightest.weekday]} are the lightest day, ${formatHours(lightest.average)} h on average.`;
+		}
+		if (empty.hours + short.hours + long.hours + off.hours === 0) {
+			return 'Every working day has exactly its hours.';
+		}
+		if (summary.pace < 0) {
+			return empty.hours >= short.hours
+				? `${count(empty.days, 'working day')} ${empty.days === 1 ? 'has' : 'have'} nothing logged.`
+				: `${count(short.days, 'working day')} fell short of ${short.days === 1 ? 'its' : 'their'} hours.`;
+		}
+		return long.hours >= off.hours
+			? `${count(long.days, 'working day')} ran over ${long.days === 1 ? 'its' : 'their'} hours.`
+			: `${count(off.days, 'day')} off ${off.days === 1 ? 'was' : 'were'} worked.`;
+	});
+
+	/** How much rest there was: the longest run without a day off, or the weekends worked. */
+	const rest = $derived.by(() => {
+		const { streak, weekends } = habits;
+		if (streak && streak.days >= LONG_RUN) {
+			// No-break spaces, so the dates stay on one line.
+			const range = shortDate
+				.formatRange(parseIsoDate(streak.from), parseIsoDate(streak.to))
+				.replace(/\s/g, '\u00a0');
+			return `The longest run without a day off was ${streak.days} days, ${range}.`;
+		}
+		if (weekends.worked > 0) {
+			return `Work reached into ${weekends.worked} of the ${count(weekends.total, 'weekend')}.`;
+		}
+		return weekends.total > 0 ? 'Every weekend was kept free.' : '';
 	});
 
 	/** Room over the squares for the months' names. */
@@ -86,8 +143,8 @@
 	<Card.Header>
 		<Card.Title>Days worked</Card.Title>
 		<Card.Description>
-			Darker for more hours, up to {formatHours(hoursPerDay * 1.25)} h. An empty square is a working day
-			with nothing logged, and grey is a day off or still to come.
+			{cause}
+			{rest}
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
@@ -141,5 +198,25 @@
 				{/each}
 			{/if}
 		</div>
+		<!-- The key the squares need, now the description tells what the year's days add up to. -->
+		<ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+			<li class="flex items-center gap-1.5">
+				<span class="size-3 border bg-card" aria-hidden="true"></span>
+				Nothing logged
+			</li>
+			<li class="flex items-center gap-1.5">
+				Less
+				<span class="flex" aria-hidden="true">
+					{#each SHADES.slice(1) as shade (shade)}
+						<span class="size-3 border border-l-0 first:border-l" style:background={shade}></span>
+					{/each}
+				</span>
+				More, to {formatHours(hoursPerDay * 1.25)} h
+			</li>
+			<li class="flex items-center gap-1.5">
+				<span class="size-3 border bg-muted" aria-hidden="true"></span>
+				Day off or still to come
+			</li>
+		</ul>
 	</Card.Content>
 </Card.Root>

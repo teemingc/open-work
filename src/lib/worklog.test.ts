@@ -42,6 +42,7 @@ import {
 	rateOn,
 	refUrl,
 	summarizeMonth,
+	dayHabits,
 	summarizeYear,
 	taskNames,
 	totalHours,
@@ -1092,6 +1093,49 @@ describe('year', () => {
 			projected: 86560,
 			monthsSoFar: 1,
 			months: 3
+		});
+	});
+
+	it('takes the pace apart into empty, short and long days and days off worked', () => {
+		// Eight working days by Monday the 12th: five empty, and 7, 2 and 3 hours against 8.
+		const habits = dayHabits({ summary: year, today: '2026-10-12' });
+		expect(habits).toEqual({
+			empty: { days: 5, hours: 40 },
+			short: { days: 3, hours: 12 },
+			long: { days: 0, hours: 0 },
+			off: { days: 0, hours: 0 },
+			streak: { days: 1, from: '2026-10-01', to: '2026-10-01' },
+			weekends: { worked: 0, total: 2 },
+			// Nothing on a Tuesday, a Wednesday or a Friday, and Tuesday comes first.
+			lightest: { weekday: 2, average: 0 }
+		});
+		expect(habits.long.hours + habits.off.hours - habits.empty.hours - habits.short.hours).toBe(
+			year.pace
+		);
+	});
+
+	it('names no lightest weekday before each has had a working day', () => {
+		// Thursday the 1st and Friday the 2nd only.
+		expect(dayHabits({ summary: year, today: '2026-10-02' }).lightest).toBeUndefined();
+	});
+
+	it('counts a weekend worked once, and a run of days through it', () => {
+		const through = {
+			...data,
+			entries: [
+				...data.entries,
+				entry({ date: '2026-10-09', hours: 10 }),
+				entry({ date: '2026-10-10', hours: 4.5 }),
+				entry({ date: '2026-10-11', hours: 1 })
+			]
+		};
+		const summary = summarizeYear({ data: through, year: 2026, today: '2026-10-12' });
+		expect(dayHabits({ summary, today: '2026-10-12' })).toMatchObject({
+			empty: { days: 4, hours: 32 },
+			long: { days: 1, hours: 2 },
+			off: { days: 2, hours: 5.5 },
+			streak: { days: 5, from: '2026-10-08', to: '2026-10-12' },
+			weekends: { worked: 1, total: 2 }
 		});
 	});
 });

@@ -1836,6 +1836,113 @@ export function summarizeYear({
 	};
 }
 
+/** A count of days and the hours they add up to. */
+export interface DayTally {
+	days: number;
+	hours: number;
+}
+
+/**
+ * What a year's days say that its totals do not, over the days gone by: the pace taken apart, as
+ * `long` and `off` less `empty` and `short` is the year's pace, and how much rest there was.
+ */
+export interface DayHabits {
+	/** Working days with nothing logged, and the hours they expected. */
+	empty: DayTally;
+	/** Working days logged under what they expected, and the hours they fell short. */
+	short: DayTally;
+	/** Working days logged over what they expected, and the hours over. */
+	long: DayTally;
+	/** Weekend days and holidays with hours, and their hours. */
+	off: DayTally;
+	/** The longest run of days in a row with hours, and the earliest when runs tie. */
+	streak?: { days: number; from: string; to: string };
+	/** Weekends gone by, and those with hours on the Saturday or the Sunday. */
+	weekends: { worked: number; total: number };
+	/**
+	 * The weekday with the lowest average hours, over working days gone by and counting those with
+	 * nothing logged, and the earliest in the week when they tie. Missing until every weekday has
+	 * had a working day, and when all five average the same to a tenth of an hour.
+	 */
+	lightest?: { weekday: number; average: number };
+}
+
+export function dayHabits({ summary, today }: { summary: YearSummary; today: string }): DayHabits {
+	const empty = { days: 0, hours: 0 };
+	const short = { days: 0, hours: 0 };
+	const long = { days: 0, hours: 0 };
+	const off = { days: 0, hours: 0 };
+	const add = (tally: DayTally, hours: number) => {
+		tally.days += 1;
+		tally.hours = round2(tally.hours + hours);
+	};
+	let streak: DayHabits['streak'];
+	let run: DayHabits['streak'];
+	// Each weekend by its Saturday, and whether either day has hours.
+	const weekends = new Map<string, boolean>();
+	// Monday to Friday, at their `Date.getDay()` numbers.
+	const weekdays = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, days: 0, hours: 0 }));
+
+	for (const day of summary.months.flatMap((month) => month.days)) {
+		if (day.date > today) break;
+		if (day.kind !== 'work') {
+			if (day.logged > 0) add(off, day.logged);
+		} else if (day.logged === 0) {
+			if (day.expected > 0) add(empty, day.expected);
+		} else if (day.logged < day.expected) {
+			add(short, day.expected - day.logged);
+		} else if (day.logged > day.expected) {
+			add(long, day.logged - day.expected);
+		}
+
+		if (day.logged > 0) {
+			run = run
+				? { ...run, days: run.days + 1, to: day.date }
+				: { days: 1, from: day.date, to: day.date };
+			if (run.days > (streak?.days ?? 0)) streak = run;
+		} else {
+			run = undefined;
+		}
+
+		const weekday = parseIsoDate(day.date).getDay();
+		if (day.kind === 'work') {
+			weekdays[weekday - 1].days += 1;
+			weekdays[weekday - 1].hours += day.logged;
+		}
+		if (weekday === 0 || weekday === 6) {
+			const saturday = weekday === 6 ? day.date : addDays(day.date, -1);
+			weekends.set(saturday, (weekends.get(saturday) ?? false) || day.logged > 0);
+		}
+	}
+
+	let lightest: DayHabits['lightest'];
+	if (weekdays.every((weekday) => weekday.days > 0)) {
+		const tenth = (hours: number) => Math.round(hours * 10) / 10;
+		const averages = weekdays.map(({ weekday, days, hours }) => ({
+			weekday,
+			average: hours / days
+		}));
+		const lowest = averages.reduce((a, b) => (b.average < a.average ? b : a));
+		const highest = Math.max(...averages.map((weekday) => weekday.average));
+		if (tenth(highest) > tenth(lowest.average)) {
+			lightest = { weekday: lowest.weekday, average: tenth(lowest.average) };
+		}
+	}
+
+	return {
+		empty,
+		short,
+		long,
+		off,
+		streak,
+		lightest,
+		weekends: {
+			worked: [...weekends.values()].filter(Boolean).length,
+			total: weekends.size
+		}
+	};
+}
+
 /**
  * Your days off this year: the allowance, less the hours short of what you expected as days at
  * your hours a day, from the month you first logged. Hours over give days back. This month counts
