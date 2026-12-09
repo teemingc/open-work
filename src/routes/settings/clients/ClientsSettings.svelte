@@ -3,6 +3,7 @@
 	import CollectiveSearch from '#lib/components/CollectiveSearch.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
@@ -32,9 +33,10 @@
 		Plus,
 		RotateCcw,
 		Trash2,
-		Undo2
+		Undo2,
+		UserRoundPlus
 	} from '@lucide/svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { quintOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -71,6 +73,29 @@
 	 */
 	function latest(client: Client): Client {
 		return $state.snapshot(store.client(client.id) ?? client);
+	}
+
+	function addClient() {
+		return store.addClient({
+			name: `Client ${store.data.clients.length + 1}`,
+			rate: data.settings.hourlyRate,
+			currency: data.settings.currency,
+			openCollective: false
+		});
+	}
+
+	/**
+	 * The first client's name takes the focus the starting screen's button had, selected so that
+	 * typing replaces "Client 1".
+	 */
+	async function addFirstClient() {
+		const { id } = addClient();
+		await tick();
+		const name = document.getElementById(`${id}-name`);
+		if (name instanceof HTMLInputElement) {
+			name.focus();
+			name.select();
+		}
 	}
 
 	function changeClient(client: Client, patch: Partial<Client>) {
@@ -174,326 +199,351 @@
 	{/if}
 {/snippet}
 
+{#snippet add()}
+	<Button variant="outline" size="sm" onclick={addClient}>
+		<Plus /> Add a client
+	</Button>
+{/snippet}
+
+<!--
+	With no client the section's one action is in its starting screen, so the header has no button:
+	on a wide window the header's Add a client sat alone at the far edge, with the description at
+	the other and nothing between them.
+-->
 <SettingsSection
 	title="Clients"
 	description="Who you work for, what they pay an hour, and how often you invoice them. Archive a client you no longer work for to keep its logged time."
+	action={clients.length > 0 ? add : undefined}
 >
-	{#snippet action()}
-		<Button
-			variant="outline"
-			size="sm"
-			onclick={() =>
-				store.addClient({
-					name: `Client ${store.data.clients.length + 1}`,
-					rate: data.settings.hourlyRate,
-					currency: data.settings.currency,
-					openCollective: false
-				})}
-		>
-			<Plus /> Add a client
-		</Button>
-	{/snippet}
-	<ul class="space-y-3">
-		{#each clients as client (client.id)}
-			{const color = $derived(
-				clientColor(
-					client,
-					store.data.clients.findIndex(({ id }) => id === client.id)
-				)
-			)}
-			<li
-				class={[
-					// One cell for the card and its archived line, so the line fades in over the card as it
-					// shrinks rather than under it, which would push the next card down first.
-					'@container/card grid items-start rounded-lg border bg-card *:col-start-1 *:row-start-1 *:min-w-0',
-					// Undone in place, the card grows back from its line, so only the tint is added: fading
-					// the whole card in as well made it blink out first.
-					restored.has(client.id) && (justArchived.has(client.id) ? 'just-added' : 'just-restored')
-				]}
-			>
-				{#if client.archived}
-					<!-- Where the card was, as the archived list is below every other client. It waits for the
+	{#if clients.length === 0}
+		<!-- Dashed and unfilled, as the place where the list's first record goes. -->
+		<Empty.Root class="rounded-lg border p-6 @xl/settings:p-10">
+			<Empty.Header>
+				<Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
+					<UserRoundPlus class="size-6" aria-hidden="true" />
+				</Empty.Media>
+				<h3 class="font-display text-2xl font-medium text-(--heading)">
+					{archived.length > 0 ? 'No clients right now' : 'Add your first client'}
+				</h3>
+				<Empty.Description>
+					Give it a name and what it pays an hour, and the hours you log for it count towards
+					earnings.
+				</Empty.Description>
+			</Empty.Header>
+			<Empty.Content>
+				<Button onclick={addFirstClient}><Plus /> Add a client</Button>
+			</Empty.Content>
+		</Empty.Root>
+	{:else}
+		<ul class="space-y-3">
+			{#each clients as client (client.id)}
+				{const color = $derived(
+					clientColor(
+						client,
+						store.data.clients.findIndex(({ id }) => id === client.id)
+					)
+				)}
+				<li
+					class={[
+						// One cell for the card and its archived line, so the line fades in over the card as it
+						// shrinks rather than under it, which would push the next card down first.
+						'@container/card grid items-start rounded-lg border bg-card *:col-start-1 *:row-start-1 *:min-w-0',
+						// Undone in place, the card grows back from its line, so only the tint is added: fading
+						// the whole card in as well made it blink out first.
+						restored.has(client.id) &&
+							(justArchived.has(client.id) ? 'just-added' : 'just-restored')
+					]}
+				>
+					{#if client.archived}
+						<!-- Where the card was, as the archived list is below every other client. It waits for the
 						card to fade, so its words are never drawn over the card's. -->
-					<div
-						class="flex items-center justify-between gap-3 py-1 pr-2 pl-3 text-sm"
-						in:fade={{ delay: 100, duration: 150 }}
-					>
-						<span class="min-w-0 break-words text-muted-foreground">{client.name} archived</span>
-						<!-- Takes the focus the card's menu had, which also reads out what happened. -->
-						<Button
-							variant="ghost"
-							size="sm"
-							onclick={() => restore(client)}
-							{@attach (node: HTMLElement) => node.focus({ preventScroll: true })}
+						<div
+							class="flex items-center justify-between gap-3 py-1 pr-2 pl-3 text-sm"
+							in:fade={{ delay: 100, duration: 150 }}
 						>
-							<Undo2 /> Undo
-							<span class="sr-only">archiving {client.name}</span>
-						</Button>
-					</div>
-				{:else}
-					<div transition:collapse={!!client.archived}>
-						<!-- The name heads the card, so each client reads as its own record rather than a row of equal fields.
-					With large text the buttons wrap under it, so the name keeps the width it needs. -->
-						<div class="flex flex-wrap items-center gap-2 border-b py-2 pr-2 pl-1.5">
-							<!-- The logo and colour are how the client is shown everywhere else, so they are changed from the mark itself. -->
-							<Popover.Root>
-								<Popover.Trigger
-									class="relative ml-0.5 grid size-9 shrink-0 place-items-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent"
-								>
-									<span class="sr-only">Logo and colour of {client.name}</span>
-									{#if client.logo}
-										<img src={client.logo} alt="" class="size-7 rounded" />
-										<span
-											class="absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-card"
-											style:background-color={color}
-										></span>
-									{:else}
-										<span class="size-6 rounded" style:background-color={color}></span>
-									{/if}
-								</Popover.Trigger>
-								<Popover.Content align="start" class="w-60 space-y-4">
-									<div class="space-y-1.5">
-										<Label for="{client.id}-color">Colour</Label>
-										<div class="flex items-center gap-1">
-											<!-- The picker sits unseen over the swatch, which can show a colour the picker cannot hold. -->
-											<div
-												class="relative h-9 flex-1 rounded-md border p-1.5 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
-											>
-												<span class="block size-full rounded-sm" style:background-color={color}
-												></span>
-												<input
-													id="{client.id}-color"
-													type="color"
-													class="absolute inset-0 size-full cursor-pointer opacity-0"
-													value={client.color ?? '#888888'}
-													onchange={(event) =>
-														changeClient(client, { color: event.currentTarget.value })}
-												/>
-											</div>
-											{#if client.color}
-												<Button
-													variant="ghost"
-													size="icon"
-													class="text-muted-foreground"
-													onclick={() => changeClient(client, { color: undefined })}
-												>
-													<RotateCcw />
-													<span class="sr-only">
-														Go back to the colour of {client.name}'s place in the list
-													</span>
-												</Button>
-											{/if}
-										</div>
-									</div>
-									{#if client.logo}
-										<div class="flex items-center gap-3 border-t pt-4">
-											<img src={client.logo} alt="" class="size-9 shrink-0 rounded-md border p-1" />
-											<Button
-												variant="outline"
-												size="sm"
-												class="flex-1"
-												onclick={() => changeClient(client, { logo: undefined })}
-											>
-												<ImageOff /> Remove logo
-											</Button>
-										</div>
-									{/if}
-								</Popover.Content>
-							</Popover.Root>
-							<Label for="{client.id}-name" class="sr-only">Name</Label>
-							<Input
-								id="{client.id}-name"
-								class="h-auto min-h-9 min-w-0 flex-1 basis-40 border-transparent bg-transparent px-1.5 font-display text-lg shadow-none hover:border-input focus-visible:border-ring md:text-lg dark:bg-transparent"
-								value={client.name}
-								onchange={(event) => {
-									const name = event.currentTarget.value.trim();
-									if (name) changeClient(client, { name });
-								}}
-							/>
-							<!-- Behind a menu, as archiving is rare and a stray click on it hid the client's card. -->
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger>
-									{#snippet child({ props })}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon-sm"
-											class="shrink-0 text-muted-foreground"
-										>
-											<Ellipsis />
-											<span class="sr-only">More for {client.name}</span>
-										</Button>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content align="end">
-									{#if clientsWithTime.has(client.id)}
-										<DropdownMenu.Item onclick={() => archive(client)}>
-											<Archive /> Archive
-										</DropdownMenu.Item>
-									{:else}
-										<DropdownMenu.Item
-											variant="destructive"
-											onclick={() => {
-												clientMessage = store.removeClient(client.id)
-													? undefined
-													: `${client.name} has logged time, so it stays.`;
-											}}
-										>
-											<Trash2 /> Remove
-										</DropdownMenu.Item>
-									{/if}
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
+							<span class="min-w-0 break-words text-muted-foreground">{client.name} archived</span>
+							<!-- Takes the focus the card's menu had, which also reads out what happened. -->
+							<Button
+								variant="ghost"
+								size="sm"
+								onclick={() => restore(client)}
+								{@attach (node: HTMLElement) => node.focus({ preventScroll: true })}
+							>
+								<Undo2 /> Undo
+								<span class="sr-only">archiving {client.name}</span>
+							</Button>
 						</div>
-						<!-- Two columns at most: four in a row left each field a sliver of a wide card, and the
+					{:else}
+						<div transition:collapse={!!client.archived}>
+							<!-- The name heads the card, so each client reads as its own record rather than a row of equal fields.
+					With large text the buttons wrap under it, so the name keeps the width it needs. -->
+							<div class="flex flex-wrap items-center gap-2 border-b py-2 pr-2 pl-1.5">
+								<!-- The logo and colour are how the client is shown everywhere else, so they are changed from the mark itself. -->
+								<Popover.Root>
+									<Popover.Trigger
+										class="relative ml-0.5 grid size-9 shrink-0 place-items-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent"
+									>
+										<span class="sr-only">Logo and colour of {client.name}</span>
+										{#if client.logo}
+											<img src={client.logo} alt="" class="size-7 rounded" />
+											<span
+												class="absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-card"
+												style:background-color={color}
+											></span>
+										{:else}
+											<span class="size-6 rounded" style:background-color={color}></span>
+										{/if}
+									</Popover.Trigger>
+									<Popover.Content align="start" class="w-60 space-y-4">
+										<div class="space-y-1.5">
+											<Label for="{client.id}-color">Colour</Label>
+											<div class="flex items-center gap-1">
+												<!-- The picker sits unseen over the swatch, which can show a colour the picker cannot hold. -->
+												<div
+													class="relative h-9 flex-1 rounded-md border p-1.5 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+												>
+													<span class="block size-full rounded-sm" style:background-color={color}
+													></span>
+													<input
+														id="{client.id}-color"
+														type="color"
+														class="absolute inset-0 size-full cursor-pointer opacity-0"
+														value={client.color ?? '#888888'}
+														onchange={(event) =>
+															changeClient(client, { color: event.currentTarget.value })}
+													/>
+												</div>
+												{#if client.color}
+													<Button
+														variant="ghost"
+														size="icon"
+														class="text-muted-foreground"
+														onclick={() => changeClient(client, { color: undefined })}
+													>
+														<RotateCcw />
+														<span class="sr-only">
+															Go back to the colour of {client.name}'s place in the list
+														</span>
+													</Button>
+												{/if}
+											</div>
+										</div>
+										{#if client.logo}
+											<div class="flex items-center gap-3 border-t pt-4">
+												<img
+													src={client.logo}
+													alt=""
+													class="size-9 shrink-0 rounded-md border p-1"
+												/>
+												<Button
+													variant="outline"
+													size="sm"
+													class="flex-1"
+													onclick={() => changeClient(client, { logo: undefined })}
+												>
+													<ImageOff /> Remove logo
+												</Button>
+											</div>
+										{/if}
+									</Popover.Content>
+								</Popover.Root>
+								<Label for="{client.id}-name" class="sr-only">Name</Label>
+								<Input
+									id="{client.id}-name"
+									class="h-auto min-h-9 min-w-0 flex-1 basis-40 border-transparent bg-transparent px-1.5 font-display text-lg shadow-none hover:border-input focus-visible:border-ring md:text-lg dark:bg-transparent"
+									value={client.name}
+									onchange={(event) => {
+										const name = event.currentTarget.value.trim();
+										if (name) changeClient(client, { name });
+									}}
+								/>
+								<!-- Behind a menu, as archiving is rare and a stray click on it hid the client's card. -->
+								<DropdownMenu.Root>
+									<DropdownMenu.Trigger>
+										{#snippet child({ props })}
+											<Button
+												{...props}
+												variant="ghost"
+												size="icon-sm"
+												class="shrink-0 text-muted-foreground"
+											>
+												<Ellipsis />
+												<span class="sr-only">More for {client.name}</span>
+											</Button>
+										{/snippet}
+									</DropdownMenu.Trigger>
+									<DropdownMenu.Content align="end">
+										{#if clientsWithTime.has(client.id)}
+											<DropdownMenu.Item onclick={() => archive(client)}>
+												<Archive /> Archive
+											</DropdownMenu.Item>
+										{:else}
+											<DropdownMenu.Item
+												variant="destructive"
+												onclick={() => {
+													clientMessage = store.removeClient(client.id)
+														? undefined
+														: `${client.name} has logged time, so it stays.`;
+												}}
+											>
+												<Trash2 /> Remove
+											</DropdownMenu.Item>
+										{/if}
+									</DropdownMenu.Content>
+								</DropdownMenu.Root>
+							</div>
+							<!-- Two columns at most: four in a row left each field a sliver of a wide card, and the
 							card narrows by 24px when the window reaches `lg`, which undid that step there. From
 							`@lg` rather than `@md`, so a column holds "Since 01/02/2026 Rate history" on one line. -->
-						<div class="grid gap-x-3 gap-y-4 p-3 *:min-w-0 @lg/card:grid-cols-2">
-							<div class="space-y-1.5">
-								<Label for="{client.id}-rate" id="{client.id}-rate-label">Per hour</Label>
-								<!-- The currency is part of the rate, so it is attached to it rather than a field of its own. -->
-								<div class="flex">
-									<Input
-										id="{client.id}-rate"
-										type="number"
-										inputmode="decimal"
-										min="0"
-										step="0.01"
-										class="min-w-0 rounded-r-none tabular-nums focus-visible:z-10"
-										value={rateOn(client, toIsoDate(new Date()))}
-										onchange={(event) => {
-											const rate = Number(event.currentTarget.value);
-											if (Number.isFinite(rate) && rate >= 0) {
-												store.updateClient(
-													withCurrentRate({
-														client: latest(client),
-														rate,
-														today: toIsoDate(new Date())
-													})
-												);
-											}
+							<div class="grid gap-x-3 gap-y-4 p-3 *:min-w-0 @lg/card:grid-cols-2">
+								<div class="space-y-1.5">
+									<Label for="{client.id}-rate" id="{client.id}-rate-label">Per hour</Label>
+									<!-- The currency is part of the rate, so it is attached to it rather than a field of its own. -->
+									<div class="flex">
+										<Input
+											id="{client.id}-rate"
+											type="number"
+											inputmode="decimal"
+											min="0"
+											step="0.01"
+											class="min-w-0 rounded-r-none tabular-nums focus-visible:z-10"
+											value={rateOn(client, toIsoDate(new Date()))}
+											onchange={(event) => {
+												const rate = Number(event.currentTarget.value);
+												if (Number.isFinite(rate) && rate >= 0) {
+													store.updateClient(
+														withCurrentRate({
+															client: latest(client),
+															rate,
+															today: toIsoDate(new Date())
+														})
+													);
+												}
+											}}
+										/>
+										<Select.Root
+											type="single"
+											value={client.currency}
+											onValueChange={(currency) => changeClient(client, { currency })}
+										>
+											<Select.Trigger
+												class="-ml-px w-[5.25rem] shrink-0 rounded-l-none bg-muted/50"
+												aria-labelledby="{client.id}-rate-label {client.id}-currency"
+											>
+												<span id="{client.id}-currency" class="sr-only">currency</span>
+												{client.currency}
+											</Select.Trigger>
+											<Select.Content>
+												{#each CURRENCIES as code (code)}
+													<Select.Item value={code}>{code}</Select.Item>
+												{/each}
+											</Select.Content>
+										</Select.Root>
+									</div>
+									<!-- Dated rates are kept out of the card, so it has one field for the rate: today's,
+								which is changed here and nowhere else. -->
+									<RateHistory
+										{client}
+										onchange={(change) => store.updateClient(change(latest(client)))}
+									/>
+								</div>
+								<div class="space-y-1.5">
+									<Label for="{client.id}-share">Share of hours</Label>
+									<!-- The unit sits in the field, and only once there is a share for it to qualify. -->
+									<div class="relative">
+										<Input
+											id="{client.id}-share"
+											type="number"
+											inputmode="decimal"
+											min="0"
+											max="100"
+											step="1"
+											class="pr-8 tabular-nums"
+											value={client.targetShare ?? ''}
+											onchange={(event) => {
+												const text = event.currentTarget.value.trim();
+												const share = Number(text);
+												if (!text) changeClient(client, { targetShare: undefined });
+												else if (Number.isFinite(share) && share >= 0 && share <= 100) {
+													changeClient(client, { targetShare: share });
+												}
+											}}
+										/>
+										{#if client.targetShare !== undefined}
+											<span
+												class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
+												aria-hidden="true"
+											>
+												%
+											</span>
+										{/if}
+									</div>
+								</div>
+								<!-- Whom the invoice goes to says how it is sent: a collective on Open Collective, or an email. -->
+								{const failed = $derived(lookErrors.get(client.id)?.source === 'collective')}
+								<div class="space-y-1.5">
+									<Label for="{client.id}-invoice-to">Invoice to</Label>
+									<CollectiveSearch
+										id="{client.id}-invoice-to"
+										name="Invoice to"
+										slug={client.openCollective ? client.collective : undefined}
+										email={client.openCollective ? undefined : client.email}
+										busy={looking.get(client.id) === 'collective'}
+										invalid={failed}
+										onchoose={(match) => {
+											changeClient(client, match ? { openCollective: true } : { email: undefined });
+											void linkCollective(client, match?.slug ?? '');
+										}}
+										onemail={(email) => {
+											lookErrors.delete(client.id);
+											changeClient(client, { openCollective: false, email, collective: undefined });
 										}}
 									/>
+									{#if failed}
+										<p role="alert" class="text-xs text-destructive">
+											{lookErrors.get(client.id)?.message}
+										</p>
+									{/if}
+								</div>
+								<div class="space-y-1.5">
+									<Label for="{client.id}-frequency">How often</Label>
 									<Select.Root
 										type="single"
-										value={client.currency}
-										onValueChange={(currency) => changeClient(client, { currency })}
+										value={invoiceFrequency(client)}
+										onValueChange={(frequency) =>
+											changeClient(client, { frequency: frequency as InvoiceFrequency })}
 									>
-										<Select.Trigger
-											class="-ml-px w-[5.25rem] shrink-0 rounded-l-none bg-muted/50"
-											aria-labelledby="{client.id}-rate-label {client.id}-currency"
-										>
-											<span id="{client.id}-currency" class="sr-only">currency</span>
-											{client.currency}
+										<Select.Trigger id="{client.id}-frequency" class="w-full">
+											{FREQUENCIES[invoiceFrequency(client)]}
 										</Select.Trigger>
 										<Select.Content>
-											{#each CURRENCIES as code (code)}
-												<Select.Item value={code}>{code}</Select.Item>
+											{#each Object.entries(FREQUENCIES) as [value, label] (value)}
+												<Select.Item {value}>{label}</Select.Item>
 											{/each}
 										</Select.Content>
 									</Select.Root>
 								</div>
-								<!-- Dated rates are kept out of the card, so it has one field for the rate: today's,
-								which is changed here and nowhere else. -->
-								<RateHistory
-									{client}
-									onchange={(change) => store.updateClient(change(latest(client)))}
-								/>
-							</div>
-							<div class="space-y-1.5">
-								<Label for="{client.id}-share">Share of hours</Label>
-								<!-- The unit sits in the field, and only once there is a share for it to qualify. -->
-								<div class="relative">
-									<Input
-										id="{client.id}-share"
-										type="number"
-										inputmode="decimal"
-										min="0"
-										max="100"
-										step="1"
-										class="pr-8 tabular-nums"
-										value={client.targetShare ?? ''}
-										onchange={(event) => {
-											const text = event.currentTarget.value.trim();
-											const share = Number(text);
-											if (!text) changeClient(client, { targetShare: undefined });
-											else if (Number.isFinite(share) && share >= 0 && share <= 100) {
-												changeClient(client, { targetShare: share });
-											}
-										}}
-									/>
-									{#if client.targetShare !== undefined}
-										<span
-											class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
-											aria-hidden="true"
-										>
-											%
-										</span>
-									{/if}
-								</div>
-							</div>
-							<!-- Whom the invoice goes to says how it is sent: a collective on Open Collective, or an email. -->
-							{const failed = $derived(lookErrors.get(client.id)?.source === 'collective')}
-							<div class="space-y-1.5">
-								<Label for="{client.id}-invoice-to">Invoice to</Label>
-								<CollectiveSearch
-									id="{client.id}-invoice-to"
-									name="Invoice to"
-									slug={client.openCollective ? client.collective : undefined}
-									email={client.openCollective ? undefined : client.email}
-									busy={looking.get(client.id) === 'collective'}
-									invalid={failed}
-									onchoose={(match) => {
-										changeClient(client, match ? { openCollective: true } : { email: undefined });
-										void linkCollective(client, match?.slug ?? '');
-									}}
-									onemail={(email) => {
-										lookErrors.delete(client.id);
-										changeClient(client, { openCollective: false, email, collective: undefined });
-									}}
-								/>
-								{#if failed}
-									<p role="alert" class="text-xs text-destructive">
-										{lookErrors.get(client.id)?.message}
-									</p>
+								<!-- A collective's logo and colour come from Open Collective, so only other clients need one. -->
+								{#if !client.openCollective}
+									<div class="space-y-1.5">
+										<Label for="{client.id}-website">Website</Label>
+										{@render lookupField({
+											client,
+											source: 'website',
+											onchange: (website) =>
+												lookUp(client, { website: website || undefined }, () =>
+													getSiteLook(website)
+												)
+										})}
+									</div>
 								{/if}
 							</div>
-							<div class="space-y-1.5">
-								<Label for="{client.id}-frequency">How often</Label>
-								<Select.Root
-									type="single"
-									value={invoiceFrequency(client)}
-									onValueChange={(frequency) =>
-										changeClient(client, { frequency: frequency as InvoiceFrequency })}
-								>
-									<Select.Trigger id="{client.id}-frequency" class="w-full">
-										{FREQUENCIES[invoiceFrequency(client)]}
-									</Select.Trigger>
-									<Select.Content>
-										{#each Object.entries(FREQUENCIES) as [value, label] (value)}
-											<Select.Item {value}>{label}</Select.Item>
-										{/each}
-									</Select.Content>
-								</Select.Root>
-							</div>
-							<!-- A collective's logo and colour come from Open Collective, so only other clients need one. -->
-							{#if !client.openCollective}
-								<div class="space-y-1.5">
-									<Label for="{client.id}-website">Website</Label>
-									{@render lookupField({
-										client,
-										source: 'website',
-										onchange: (website) =>
-											lookUp(client, { website: website || undefined }, () => getSiteLook(website))
-									})}
-								</div>
-							{/if}
 						</div>
-					</div>
-				{/if}
-			</li>
-		{/each}
-	</ul>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if clientMessage}<p role="alert" class="text-sm text-destructive">{clientMessage}</p>{/if}
 	{#if archived.length > 0}
 		<details
