@@ -254,6 +254,8 @@
 																			Today's date stands in a disc of the square's ink, and takes the colour that
 																			reads on that: light on the dark disc of a pale square, dark on the light disc
 																			of a deep one.
+																			The figures' heights are given because the chart centres text as if it were 16px,
+																			which set this date 2px low in its disc.
 																		-->
 																		<Circle
 																			cx={square.x + cellSize - 11}
@@ -267,6 +269,7 @@
 																			value={square.date.getDate()}
 																			textAnchor="middle"
 																			verticalAnchor="middle"
+																			capHeight="7.1px"
 																			class="pointer-events-none text-[0.625rem]! font-semibold tabular-nums {ink ===
 																			'fill-primary-foreground'
 																				? 'fill-primary'
@@ -292,6 +295,7 @@
 																			value={formatHours(hours)}
 																			textAnchor="middle"
 																			verticalAnchor="middle"
+																			capHeight={cellSize >= 52 ? '11.36px' : '9.94px'}
 																			class="pointer-events-none tabular-nums {hours
 																				? `font-semibold ${ink}`
 																				: 'fill-muted-foreground'} {cellSize >= 52
