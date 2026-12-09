@@ -5,12 +5,7 @@
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import ClientBars from '#lib/components/ClientBars.svelte';
 	import { formatHours, formatMoney, parseIsoDate } from '#lib/format.js';
-	import {
-		homeAmount,
-		type ClientTotal,
-		type WorkLogData,
-		type YearSummary
-	} from '#lib/worklog.js';
+	import { monthNet, type ClientTotal, type WorkLogData, type YearSummary } from '#lib/worklog.js';
 
 	let { data, summary, today }: { data: WorkLogData; summary: YearSummary; today: string } =
 		$props();
@@ -27,7 +22,8 @@
 			logged: month.logged,
 			expected: month.expectedSoFar,
 			difference: month.logged - month.expectedSoFar,
-			earned: homeAmount({ data, amounts: month.amounts })
+			// After deductions, as the work log's figure for the month is.
+			earned: monthNet({ data, amounts: month.amounts })
 		}))
 	);
 

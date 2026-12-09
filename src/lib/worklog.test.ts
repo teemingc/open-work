@@ -4,6 +4,7 @@ import {
 	activeClients,
 	bandsTax,
 	daysOffBudget,
+	monthNet,
 	monthPace,
 	monthProjection,
 	takeHome,
@@ -992,6 +993,21 @@ describe('take-home', () => {
 		expect(takeHome({ gross: 0, deductions: [deduction({ kind: 'percent', rate: 10 })] }).net).toBe(
 			0
 		);
+	});
+
+	it('leaves a month’s pay what the deductions with a rate set do not take', () => {
+		const data: WorkLogData = {
+			...emptyWorkLog(),
+			deductions: [
+				deduction({ kind: 'percent', rate: 20 }),
+				// Added in settings but not yet given an amount.
+				deduction({ kind: 'fixed' })
+			]
+		};
+		expect(monthNet({ data, amounts: { USD: 725 } })).toEqual({ amount: 580, currency: 'USD' });
+		expect(monthNet({ data: emptyWorkLog(), amounts: { USD: 725 } })?.amount).toBe(725);
+		// Two currencies with no exchange rate cannot be added up, so nothing can be taken from them.
+		expect(monthNet({ data, amounts: { USD: 725, EUR: 100 } })).toBeUndefined();
 	});
 });
 

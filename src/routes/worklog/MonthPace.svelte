@@ -4,11 +4,9 @@
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import { TreePalm } from '@lucide/svelte';
 	import {
-		completeDeductions,
 		daysOffBudget,
-		homeAmount,
+		monthNet,
 		monthPace,
-		takeHome,
 		type MonthSummary,
 		type WorkLogData
 	} from '#lib/worklog.js';
@@ -50,18 +48,8 @@
 		summary.expected > 0 ? Math.round((summary.logged / summary.expected) * 100) : 0
 	);
 
-	const gross = $derived(homeAmount({ data, amounts: summary.amounts }));
-	/**
-	 * What the deductions leave of the month's pay, the take-home table's net so far, as that is
-	 * what reaches you. Before deductions when there are none.
-	 */
-	const earned = $derived(
-		gross && {
-			amount: takeHome({ gross: gross.amount, deductions: completeDeductions(data.deductions) })
-				.net,
-			currency: gross.currency
-		}
-	);
+	/** After deductions, as that is what reaches you. */
+	const earned = $derived(monthNet({ data, amounts: summary.amounts }));
 	/** Each currency's earnings when they cannot be added up, before deductions, which need one sum. */
 	const mixedEarned = $derived(
 		earned

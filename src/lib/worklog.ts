@@ -1688,6 +1688,27 @@ export function completeDeductions(deductions: Deduction[]): Deduction[] {
 }
 
 /**
+ * What your deductions leave of a month's pay in your home currency, the take-home table's net:
+ * the pay itself when there are none, and `undefined` when its currencies cannot be added up.
+ */
+export function monthNet({
+	data,
+	amounts
+}: {
+	data: WorkLogData;
+	amounts: Record<string, number>;
+}): { amount: number; currency: string } | undefined {
+	const gross = homeAmount({ data, amounts });
+	return (
+		gross && {
+			amount: takeHome({ gross: gross.amount, deductions: completeDeductions(data.deductions) })
+				.net,
+			currency: gross.currency
+		}
+	);
+}
+
+/**
  * What each deduction takes from `months` months of gross pay, in order, and what is left. Unlike
  * a month at a time, yearly bands are applied to the whole gross, as tax is charged on the year.
  */
