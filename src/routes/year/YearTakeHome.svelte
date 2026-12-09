@@ -6,11 +6,16 @@
 	import {
 		completeDeductions,
 		yearTakeHome,
+		type MonthlyAverage,
 		type WorkLogData,
 		type YearSummary
 	} from '#lib/worklog.js';
 
-	let { data, summary }: { data: WorkLogData; summary: YearSummary } = $props();
+	let {
+		data,
+		summary,
+		average
+	}: { data: WorkLogData; summary: YearSummary; average?: MonthlyAverage } = $props();
 
 	const deductions = $derived(completeDeductions(data.deductions));
 	const earnings = $derived(summary.earnings);
@@ -28,6 +33,10 @@
 			<Card.Title>Take-home</Card.Title>
 			<Card.Description class="tabular-nums">
 				The year could end around {formatMoney(earnings.projected, earnings.currency)} gross.
+				<!-- The month under way is left out of the average, which the column cannot say. -->
+				{#if average?.pay && average.months < summary.months.length}
+					A month is the average of the {average.months === 1 ? 'one' : average.months} finished.
+				{/if}
 			</Card.Description>
 		</Card.Header>
 		<!-- Fills the card when it is stretched to the height of the chart beside it. -->
@@ -36,6 +45,7 @@
 				currency={earnings.currency}
 				soFar={{ gross: earnings.earned, ...soFar }}
 				projected={{ gross: earnings.projected, ...projected }}
+				average={average?.pay}
 			/>
 			{#if deductions.length === 0}
 				<a

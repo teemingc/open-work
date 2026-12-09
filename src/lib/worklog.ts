@@ -1708,6 +1708,69 @@ export function monthNet({
 	);
 }
 
+/** A year's average month: its hours, and its pay with what each deduction takes from it. */
+export interface MonthlyAverage {
+	/** The months averaged: those finished, as a month under way would pull the average down. */
+	months: number;
+	hours: number;
+	expected: number;
+	/** Each client's hours, by its id. */
+	clients: Record<string, number>;
+	/** `undefined` when the months' currencies cannot be added up. */
+	pay?: {
+		currency: string;
+		gross: number;
+		lines: { deduction: Deduction; amount: number }[];
+		net: number;
+	};
+}
+
+/**
+ * The average of a year's finished months, with deductions taken a month at a time as each month's
+ * pay has them. `undefined` until a month of the year is over.
+ */
+export function monthlyAverage({
+	data,
+	summary,
+	today
+}: {
+	data: WorkLogData;
+	summary: YearSummary;
+	today: string;
+}): MonthlyAverage | undefined {
+	const thisMonth = monthOf(today);
+	const months = summary.months.filter((month) => month.month < thisMonth);
+	if (months.length === 0) return undefined;
+
+	const amounts: Record<string, number> = {};
+	const clients: Record<string, number> = {};
+	for (const month of months) {
+		for (const [currency, amount] of Object.entries(month.amounts)) {
+			amounts[currency] = round2((amounts[currency] ?? 0) + amount);
+		}
+		for (const total of month.clients) {
+			clients[total.client.id] = (clients[total.client.id] ?? 0) + total.hours;
+		}
+	}
+	for (const id of Object.keys(clients)) clients[id] = round2(clients[id] / months.length);
+	const earned = homeAmount({ data, amounts });
+	const gross = earned && round2(earned.amount / months.length);
+	return {
+		months: months.length,
+		hours: round2(months.reduce((sum, month) => sum + month.logged, 0) / months.length),
+		expected: round2(months.reduce((sum, month) => sum + month.expected, 0) / months.length),
+		clients,
+		pay:
+			earned && gross !== undefined
+				? {
+						currency: earned.currency,
+						gross,
+						...takeHome({ gross, deductions: completeDeductions(data.deductions) })
+					}
+				: undefined
+	};
+}
+
 /**
  * What each deduction takes from `months` months of gross pay, in order, and what is left. Unlike
  * a month at a time, yearly bands are applied to the whole gross, as tax is charged on the year.

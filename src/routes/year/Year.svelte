@@ -4,7 +4,13 @@
 	import StatStrip, { type Stat } from '#lib/components/StatStrip.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatHours, formatMoney, toIsoDate } from '#lib/format.js';
-	import { completeDeductions, daysOffBudget, summarizeYear, yearTakeHome } from '#lib/worklog.js';
+	import {
+		completeDeductions,
+		daysOffBudget,
+		monthlyAverage,
+		summarizeYear,
+		yearTakeHome
+	} from '#lib/worklog.js';
 	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { onMount } from 'svelte';
@@ -42,6 +48,7 @@
 
 	const summary = $derived(summarizeYear({ data: store.data, year, today }));
 	const daysOff = $derived(daysOffBudget({ data: store.data, year, today }));
+	const average = $derived(monthlyAverage({ data: store.data, summary, today }));
 	const projected = $derived(
 		summary.earnings &&
 			yearTakeHome({
@@ -173,19 +180,24 @@
 		<StatStrip {stats} compact />
 		<!--
 			Hours and take-home share a row, and each month's figures take the full width below. Two
-			columns only when there are earnings, as take-home shows nothing without them.
+			columns only when there are earnings, as take-home shows nothing without them. With an
+			average month the table has a third column of figures, so it takes half the row until the
+			row is wide enough for two fifths to hold it.
 		-->
 		<div
 			class={[
 				'grid grid-cols-1 gap-4 md:gap-6',
-				summary.earnings && '@4xl/main:grid-cols-[3fr_2fr]'
+				summary.earnings &&
+					(average?.pay
+						? '@4xl/main:grid-cols-2 @5xl/main:grid-cols-[3fr_2fr]'
+						: '@4xl/main:grid-cols-[3fr_2fr]')
 			]}
 		>
 			<YearHours {summary} clients={store.data.clients} />
-			<YearTakeHome data={store.data} {summary} />
+			<YearTakeHome data={store.data} {summary} {average} />
 		</div>
 		<YearCalendar {summary} hoursPerDay={store.data.hoursPerDay} {today} />
-		<YearMonths data={store.data} {summary} {today} />
+		<YearMonths data={store.data} {summary} {today} {average} />
 	{:else}
 		<YearEmpty data={store.data} {year} {today} />
 	{/if}

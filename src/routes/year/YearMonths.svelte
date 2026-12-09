@@ -5,9 +5,20 @@
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import ClientBars from '#lib/components/ClientBars.svelte';
 	import { formatHours, formatMoney, parseIsoDate } from '#lib/format.js';
-	import { monthNet, type ClientTotal, type WorkLogData, type YearSummary } from '#lib/worklog.js';
+	import {
+		monthNet,
+		type ClientTotal,
+		type MonthlyAverage,
+		type WorkLogData,
+		type YearSummary
+	} from '#lib/worklog.js';
 
-	let { data, summary, today }: { data: WorkLogData; summary: YearSummary; today: string } =
+	let {
+		data,
+		summary,
+		today,
+		average
+	}: { data: WorkLogData; summary: YearSummary; today: string; average?: MonthlyAverage } =
 		$props();
 
 	const shortMonth = new Intl.DateTimeFormat('en', { month: 'short' });
@@ -88,14 +99,14 @@
 	A month's hours on the scale all the months share: a track as long as the hours expected, the
 	clients' hours over it, and a tick where the expected hours end.
 -->
-{#snippet bar(row: (typeof rows)[number])}
+{#snippet bar(row: { expected: number; hours: (clientId: string) => number })}
 	<span
 		class="absolute inset-y-0 left-0 w-(--expected) rounded-[2px] bg-rule/15"
 		style:--expected="{(row.expected / scale) * 100}%"
 	></span>
 	<span class="absolute inset-0 flex gap-px">
 		{#each totals as { client } (client.id)}
-			{const hours = $derived(hoursFor(row.month, client.id))}
+			{const hours = $derived(row.hours(client.id))}
 			{#if hours}
 				<span
 					class="w-(--hours) rounded-[2px] bg-(--client)"
@@ -199,7 +210,10 @@
 												'cursor-pointer rounded-[2px] after:absolute after:inset-x-0 after:-inset-y-4'
 											]}
 										>
-											{@render bar(row)}
+											{@render bar({
+												expected: row.expected,
+												hours: (clientId) => hoursFor(row.month, clientId)
+											})}
 											<span class="sr-only">{row.name} hours</span>
 										</button>
 									{/snippet}
@@ -245,6 +259,34 @@
 						{/if}
 					</li>
 				{/each}
+				<!--
+					The months finished, averaged, closing the list as a ledger's total does: the hours and
+					bar on the months' scale, and the take-home the table above breaks down.
+				-->
+				{#if average}
+					<li
+						class="col-span-full grid grid-cols-subgrid items-center gap-y-1.5 border-t-[3px] border-double border-rule px-3 py-2.5 font-medium"
+					>
+						<span>Average</span>
+						<span class="@lg/months:text-right">
+							{formatHours(average.hours)}
+							<span class="font-normal text-muted-foreground">
+								of {formatHours(average.expected)} h
+							</span>
+						</span>
+						<span class={BAR_PLACE} aria-hidden="true">
+							{@render bar({
+								expected: average.expected,
+								hours: (clientId) => average.clients[clientId] ?? 0
+							})}
+						</span>
+						<span
+							class="col-start-3 row-start-1 text-right @lg/months:col-start-4 @lg/months:min-w-20"
+						>
+							{average.pay ? formatMoney(average.pay.net, average.pay.currency) : ''}
+						</span>
+					</li>
+				{/if}
 			</ul>
 		</div>
 	</Card.Content>

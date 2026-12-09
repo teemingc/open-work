@@ -11,12 +11,15 @@
 	let {
 		currency,
 		soFar,
-		projected
+		projected,
+		average
 	}: {
 		currency: string;
 		soFar: Pay;
 		/** Where the period could end. Left out once it is over, when what was earned is all there is. */
 		projected?: Pay;
+		/** The period's average month, where it has months to average. */
+		average?: Pay;
 	} = $props();
 
 	const earnedLabel = $derived(projected ? 'So far' : 'Earned');
@@ -37,6 +40,11 @@
 				{#if projected}
 					<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">Projected</th>
 				{/if}
+				{#if average}
+					<th scope="col" class="px-2 py-2 text-right font-medium whitespace-nowrap sm:px-3">
+						A month
+					</th>
+				{/if}
 			</tr>
 		</thead>
 		<tbody class="tabular-nums">
@@ -46,6 +54,11 @@
 				{#if projected}
 					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
 						{amount(projected.gross)}
+					</td>
+				{/if}
+				{#if average}
+					<td data-label="A month" class="px-2 py-2 text-right sm:px-3">
+						{amount(average.gross)}
 					</td>
 				{/if}
 			</tr>
@@ -65,14 +78,25 @@
 							−{amount(projected.lines[index].amount)}
 						</td>
 					{/if}
+					{#if average}
+						<td data-label="A month" class="px-2 py-2 text-right text-muted-foreground sm:px-3">
+							−{amount(average.lines[index].amount)}
+						</td>
+					{/if}
 				</tr>
 			{/each}
 			<tr class="font-semibold">
-				<th scope="row" class="px-2 py-2 text-left sm:px-3">Take-home</th>
+				<!-- On one line, as a narrow table broke it at its hyphen. -->
+				<th scope="row" class="px-2 py-2 text-left whitespace-nowrap sm:px-3">Take-home</th>
 				<td data-label={earnedLabel} class="px-2 py-2 text-right sm:px-3">{amount(soFar.net)}</td>
 				{#if projected}
 					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
 						{amount(projected.net)}
+					</td>
+				{/if}
+				{#if average}
+					<td data-label="A month" class="px-2 py-2 text-right sm:px-3">
+						{amount(average.net)}
 					</td>
 				{/if}
 			</tr>

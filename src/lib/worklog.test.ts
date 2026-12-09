@@ -5,6 +5,7 @@ import {
 	bandsTax,
 	daysOffBudget,
 	monthNet,
+	monthlyAverage,
 	monthPace,
 	monthProjection,
 	takeHome,
@@ -1153,6 +1154,38 @@ describe('year', () => {
 			streak: { days: 5, from: '2026-10-08', to: '2026-10-12' },
 			weekends: { worked: 1, total: 2 }
 		});
+	});
+
+	it('averages the months finished, taking the deductions from the average month', () => {
+		const logged: WorkLogData = {
+			...data,
+			deductions: [{ id: 'tax', name: 'Tax', kind: 'percent', rate: 20, base: 'gross', order: 0 }],
+			entries: [
+				entry({ date: '2026-10-01', hours: 100 }),
+				entry({ date: '2026-11-02', clientId: 'zenos', hours: 60 }),
+				entry({ date: '2026-12-01', hours: 5 })
+			]
+		};
+		const average = (today: string) =>
+			monthlyAverage({
+				data: logged,
+				summary: summarizeYear({ data: logged, year: 2026, today }),
+				today
+			});
+		// October and November: 160 hours of the 344 expected, and 4000 and 2520 USD, which is
+		// 26080 MYR. December, ten days in, is left out.
+		expect(average('2026-12-10')).toMatchObject({
+			months: 2,
+			hours: 80,
+			expected: 172,
+			clients: { svelte: 50, zenos: 30 },
+			pay: { currency: 'MYR', gross: 13040, net: 10432 }
+		});
+		expect(average('2026-12-10')?.pay?.lines.map((line) => line.amount)).toEqual([2608]);
+		// Once the year is over, December counts too.
+		expect(average('2027-01-05')).toMatchObject({ months: 3, hours: 55 });
+		// Nothing to average while the first month logged is under way.
+		expect(average('2026-10-20')).toBeUndefined();
 	});
 });
 
