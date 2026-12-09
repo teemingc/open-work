@@ -147,18 +147,6 @@
 		void goto(`${resolve('/worklog')}?month=${month}`, { shallow: true, state: { allDays: true } });
 	}
 
-	/** The title's row has scrolled up behind the Work row, taking the month control with it. */
-	let titleGone = $state(false);
-
-	/** Whether the title's row is still in view below the band the Work row stays in. */
-	function watchTitle(row: HTMLElement) {
-		const observer = new IntersectionObserver(([entry]) => (titleGone = !entry.isIntersecting), {
-			rootMargin: '-64px 0px 0px 0px'
-		});
-		observer.observe(row);
-		return () => observer.disconnect();
-	}
-
 	onMount(() => {
 		const scroll = keepReloadScroll();
 		scroll.restore();
@@ -187,23 +175,17 @@
 
 <div class="flex flex-col gap-4 md:gap-6">
 	<!--
-		The month control sits at the end of the title's row, and wraps under it and fills the row
-		where the row is too narrow or the text too large. On a phone held upright it floats at the
-		foot of the window instead, so the month can be changed from anywhere down the page. Sideways,
-		at 368px of height, it stays in the title's row, where a floating bar would take a ninth of the
-		window.
+		The month control floats at the foot of the window at every width, so the month can be changed
+		from anywhere down the page and the control is where it was after the change, however short
+		the month it changed to. On a desktop it was in the title's row, with a second one docked
+		beside the Work row once the title had scrolled away: a change to a month with no entries
+		brought the title back, and the control went from one side of the window to the other.
 
-		Wider than a phone, a second control takes the title's place once the title has scrolled away:
-		at the left end of the band the Work row stays in, in the Work row's shell, so the month can be
-		changed from beside the charts at the foot of the page. Held under the Work row instead, the
-		one control lay over the Take-home card's description. It takes no room in the column.
+		On a window as short as a phone held sideways, at 368px of height, it stays at the end of the
+		title's row, where a floating bar would take a ninth of the window, and wraps under the title
+		and fills the row where the text is too large.
 	-->
-	<div class="month-dock" data-shown={titleGone || undefined} inert={!titleGone}>
-		<div class="rounded-xl border bg-accent p-1.25 shadow-raised">
-			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} compact />
-		</div>
-	</div>
-	<header class="flex flex-wrap items-center gap-x-3 gap-y-2" {@attach watchTitle}>
+	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
 		<h1 class="min-w-0 flex-[9999_1_12rem]">Work log</h1>
 		<div class="month-control flex grow">
 			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
@@ -440,51 +422,7 @@
 {/if}
 
 <style>
-	.month-dock {
-		display: none;
-	}
-	/* Where the Work row stays at the top: not on a phone, nor on a window as short as one sideways. */
-	@media (min-width: 40rem) and (min-height: 30rem) {
-		.month-dock {
-			position: sticky;
-			/* Centred on the Work row, which stays 0.5rem from the top. */
-			top: 0.5rem;
-			/* Over the fade the Work row draws across its band, and under a popover. */
-			z-index: 45;
-			display: flex;
-			align-items: flex-start;
-			height: 0;
-			/* Takes back the column's gap, so the title starts where it did. */
-			margin-bottom: -1rem;
-			visibility: hidden;
-			opacity: 0;
-			translate: 0 -0.25rem;
-			transition:
-				opacity 200ms ease-out,
-				translate 200ms ease-out,
-				visibility 0s 200ms;
-		}
-		.month-dock[data-shown] {
-			visibility: visible;
-			opacity: 1;
-			translate: 0;
-			transition-delay: 0s;
-		}
-	}
-	/* The column's gap widens with `md:gap-6`. */
-	@media (min-width: 48rem) and (min-height: 30rem) {
-		.month-dock {
-			margin-bottom: -1.5rem;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.month-dock {
-			translate: none;
-			transition: none;
-		}
-	}
-
-	@media (max-width: 39.99rem) and (min-height: 30rem) {
+	@media (min-height: 30rem) {
 		.month-control {
 			position: fixed;
 			inset-inline: 0;
@@ -492,11 +430,19 @@
 			z-index: 30;
 			margin-inline: auto;
 			width: fit-content;
+			/* As wide as its longest month, so the arrows stay under the pointer from month to month. */
+			min-width: 12.25rem;
 			border-radius: var(--radius-md);
 			/* Heavier than a raised card's, so the control reads as over the fields it passes. */
 			box-shadow:
 				0 10px 24px -8px rgb(12 39 100 / 0.32),
 				0 2px 6px -2px rgb(12 39 100 / 0.16);
+		}
+		/* From where the month is written out in full. */
+		@media (min-width: 40rem) {
+			.month-control {
+				min-width: 15.5rem;
+			}
 		}
 		/*
 			The page ends a floating control's height below its footer, so the footer's links scroll

@@ -49,14 +49,16 @@
 	function choose(next: string) {
 		open = false;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved path plus a query string
-		void goto(`${resolve(path)}?month=${next}`);
+		void goto(`${resolve(path)}?month=${next}`, { reset: false });
 	}
 </script>
 
 <!--
 	One control for the month: the arrows step a month either way, and the month between them opens a
 	grid to jump further, with This month under it. Given more than its own width, as on a row to
-	itself under the title, the month stretches and the arrows stay at the ends.
+	itself under the title, the month stretches and the arrows stay at the ends. Changing the month
+	leaves the page where it is scrolled to and the arrow focused, so a chart down the page can be read
+	month by month.
 -->
 <nav aria-labelledby="{id}-month" class="flex shrink-0 grow items-center rounded-md border bg-card">
 	<h2 id="{id}-month" class="sr-only">Month</h2>
@@ -65,6 +67,7 @@
 		size="icon"
 		class="rounded-r-none"
 		href="{resolve(path)}?month={addMonths(month, -1)}"
+		data-sveltekit-reset={false}
 	>
 		<ChevronLeft /><span class="sr-only">Previous month</span>
 	</Button>
@@ -127,6 +130,7 @@
 		size="icon"
 		class="rounded-l-none"
 		href="{resolve(path)}?month={addMonths(month, 1)}"
+		data-sveltekit-reset={false}
 	>
 		<ChevronRight /><span class="sr-only">Next month</span>
 	</Button>
