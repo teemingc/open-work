@@ -147,6 +147,18 @@
 		void goto(`${resolve('/worklog')}?month=${month}`, { shallow: true, state: { allDays: true } });
 	}
 
+	/** The title's row has scrolled up behind the Work row, taking the month control with it. */
+	let titleGone = $state(false);
+
+	/** Whether the title's row is still in view below the band the Work row stays in. */
+	function watchTitle(row: HTMLElement) {
+		const observer = new IntersectionObserver(([entry]) => (titleGone = !entry.isIntersecting), {
+			rootMargin: '-64px 0px 0px 0px'
+		});
+		observer.observe(row);
+		return () => observer.disconnect();
+	}
+
 	onMount(() => {
 		const scroll = keepReloadScroll();
 		scroll.restore();
@@ -180,8 +192,18 @@
 		foot of the window instead, so the month can be changed from anywhere down the page. Sideways,
 		at 368px of height, it stays in the title's row, where a floating bar would take a ninth of the
 		window.
+
+		Wider than a phone, a second control takes the title's place once the title has scrolled away:
+		at the left end of the band the Work row stays in, in the Work row's shell, so the month can be
+		changed from beside the charts at the foot of the page. Held under the Work row instead, the
+		one control lay over the Take-home card's description. It takes no room in the column.
 	-->
-	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
+	<div class="month-dock" data-shown={titleGone || undefined} inert={!titleGone}>
+		<div class="rounded-xl border bg-accent p-1.25 shadow-raised">
+			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} compact />
+		</div>
+	</div>
+	<header class="flex flex-wrap items-center gap-x-3 gap-y-2" {@attach watchTitle}>
 		<h1 class="min-w-0 flex-[9999_1_12rem]">Work log</h1>
 		<div class="month-control flex grow">
 			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
@@ -418,6 +440,50 @@
 {/if}
 
 <style>
+	.month-dock {
+		display: none;
+	}
+	/* Where the Work row stays at the top: not on a phone, nor on a window as short as one sideways. */
+	@media (min-width: 40rem) and (min-height: 30rem) {
+		.month-dock {
+			position: sticky;
+			/* Centred on the Work row, which stays 0.5rem from the top. */
+			top: 0.5rem;
+			/* Over the fade the Work row draws across its band, and under a popover. */
+			z-index: 45;
+			display: flex;
+			align-items: flex-start;
+			height: 0;
+			/* Takes back the column's gap, so the title starts where it did. */
+			margin-bottom: -1rem;
+			visibility: hidden;
+			opacity: 0;
+			translate: 0 -0.25rem;
+			transition:
+				opacity 200ms ease-out,
+				translate 200ms ease-out,
+				visibility 0s 200ms;
+		}
+		.month-dock[data-shown] {
+			visibility: visible;
+			opacity: 1;
+			translate: 0;
+			transition-delay: 0s;
+		}
+	}
+	/* The column's gap widens with `md:gap-6`. */
+	@media (min-width: 48rem) and (min-height: 30rem) {
+		.month-dock {
+			margin-bottom: -1.5rem;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.month-dock {
+			translate: none;
+			transition: none;
+		}
+	}
+
 	@media (max-width: 39.99rem) and (min-height: 30rem) {
 		.month-control {
 			position: fixed;

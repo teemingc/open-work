@@ -10,7 +10,8 @@
 		path,
 		month,
 		current,
-		label
+		label,
+		compact = false
 	}: {
 		/** The page whose `?month=` the picker steps through. */
 		path: '/worklog' | '/work';
@@ -20,6 +21,8 @@
 		current: string;
 		/** The month written out, like "October 2026". */
 		label: string;
+		/** Always the abbreviated month, for a picker that shares its row with something else. */
+		compact?: boolean;
 	} = $props();
 
 	const MONTHS = Array.from({ length: 12 }, (_, i) =>
@@ -74,8 +77,12 @@
 		<Popover.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" class="grow rounded-none border-x px-3 tabular-nums">
-					<span class="sm:hidden">{short}</span>
-					<span class="max-sm:hidden">{label}</span>
+					{#if compact}
+						{short}
+					{:else}
+						<span class="sm:hidden">{short}</span>
+						<span class="max-sm:hidden">{label}</span>
+					{/if}
 					<ChevronDown class="text-muted-foreground" aria-hidden="true" />
 				</Button>
 			{/snippet}
