@@ -29,7 +29,7 @@
 		UserRoundPlus
 	} from '@lucide/svelte';
 	import type { Settings } from '#lib/settings.js';
-	import { keepReloadScroll } from '#lib/reload-scroll.js';
+	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -147,11 +147,7 @@
 		void goto(`${resolve('/worklog')}?month=${month}`, { shallow: true, state: { allDays: true } });
 	}
 
-	onMount(() => {
-		const scroll = keepReloadScroll();
-		scroll.restore();
-		return scroll.stop;
-	});
+	onMount(restoreReloadScroll);
 
 	const { neededPerDay } = $derived(monthPace({ data: store.data, summary, today }));
 	/** What the rest of the month asks of each working day, beside the pace chart's title. */
@@ -161,6 +157,9 @@
 			: `${formatHours(neededPerDay)} h a day, ${summary.workingDaysLeft} working ${summary.workingDaysLeft === 1 ? 'day' : 'days'} left`
 	);
 </script>
+
+<svelte:window onpagehide={saveScroll} />
+<svelte:document onvisibilitychange={keepHiddenScroll} />
 
 <!--
 	Where the log is kept is the foot of the page's first card, under the button that adds to it: Log

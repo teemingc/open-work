@@ -5,7 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatHours, formatMoney, toIsoDate } from '#lib/format.js';
 	import { completeDeductions, daysOffBudget, summarizeYear, yearTakeHome } from '#lib/worklog.js';
-	import { keepReloadScroll } from '#lib/reload-scroll.js';
+	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { onMount } from 'svelte';
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
@@ -19,11 +19,7 @@
 	const navId = $props.id();
 
 	// The skeleton shown while the log is read is shorter than the page.
-	onMount(() => {
-		const scroll = keepReloadScroll();
-		scroll.restore();
-		return scroll.stop;
-	});
+	onMount(restoreReloadScroll);
 
 	const today = toIsoDate(new Date());
 	const thisYear = Number(today.slice(0, 4));
@@ -126,6 +122,9 @@
 		return stats;
 	});
 </script>
+
+<svelte:window onpagehide={saveScroll} />
+<svelte:document onvisibilitychange={keepHiddenScroll} />
 
 {#snippet yearNav()}
 	<!-- Only when there is another year to go to. -->
