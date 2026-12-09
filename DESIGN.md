@@ -12,7 +12,7 @@ Shared rules live at their authoritative locations:
   - Required: colours come from the tokens below, never off-palette Tailwind colours.
   - Required: tables use `.ledger` (double rule under the head, banded rows); lists of records use `.ledger-rows`. A ledger too wide for its space stacks with a container variant of `ledger-stacked`.
   - Required: no captions or hints that only repeat what the interface already shows. A description that explains something not visible is fine.
-  - Required: a list's add button sits at the top right of its section header.
+  - Required: a list's add button sits at the top right of its section header. A settings section whose header is a column beside the list has it under the description, as [the pattern](design-system/patterns/settings-section.md) says.
   - Required: disclosure toggles use `<details>`/`<summary>` with a rotating lucide `ChevronRight` and a 40px tall summary, never the native marker.
   - Required: a card that shows part of something ends in a [card footer link](design-system/patterns/card-footer-link.md) to the rest. An optional suggestion is a quiet muted underlined link in the card's content instead. A link in a sentence is underlined at all times, and a record's name underlines on hover.
   - Recommended: when choosing a layout, open the matching shadcn-svelte block (`dashboard-01`, `sidebar-07`, `login-01`) first and copy its arrangement.
