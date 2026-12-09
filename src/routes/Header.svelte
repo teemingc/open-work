@@ -23,7 +23,7 @@
 	const needsSetup = $derived(meQuery.current === null);
 
 	/** The pages for freelancers doing open work, kept under Work so visitors see what is public. */
-	const WORK_PATHS = ['/work', '/worklog', '/invoices', '/settings'] as const;
+	const WORK_PATHS = ['/year', '/worklog', '/invoices', '/settings'] as const;
 	type WorkPath = (typeof WORK_PATHS)[number];
 
 	function isWork(pathname: string) {
@@ -271,7 +271,7 @@
 					<Clock size={14} />
 					<span class={LABEL}>Work log</span>
 				</a>
-				<a href={resolve('/work')} aria-current={current('/work')} class={SUB_LINK}>
+				<a href={resolve('/year')} aria-current={current('/year')} class={SUB_LINK}>
 					<CalendarRange size={14} />
 					<span class={LABEL}>Year</span>
 				</a>

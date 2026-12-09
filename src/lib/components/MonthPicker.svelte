@@ -14,7 +14,7 @@
 		compact = false
 	}: {
 		/** The page whose `?month=` the picker steps through. */
-		path: '/worklog' | '/work';
+		path: '/worklog' | '/year';
 		/** The month on screen, as "YYYY-MM". */
 		month: string;
 		/** This month, as "YYYY-MM". */

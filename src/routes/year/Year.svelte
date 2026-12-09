@@ -138,7 +138,7 @@
 				variant="ghost"
 				size="icon"
 				class="rounded-r-none"
-				href={previousYear === undefined ? undefined : `${resolve('/work')}?year=${previousYear}`}
+				href={previousYear === undefined ? undefined : `${resolve('/year')}?year=${previousYear}`}
 				disabled={previousYear === undefined}
 			>
 				<ChevronLeft /><span class="sr-only">Previous year</span>
@@ -146,7 +146,7 @@
 			{#if year === thisYear}
 				<Button variant="ghost" size="sm" class="rounded-none border-x" disabled>This year</Button>
 			{:else}
-				<Button variant="ghost" size="sm" class="rounded-none border-x" href={resolve('/work')}>
+				<Button variant="ghost" size="sm" class="rounded-none border-x" href={resolve('/year')}>
 					This year
 				</Button>
 			{/if}
@@ -154,7 +154,7 @@
 				variant="ghost"
 				size="icon"
 				class="rounded-l-none"
-				href={nextYear === undefined ? undefined : `${resolve('/work')}?year=${nextYear}`}
+				href={nextYear === undefined ? undefined : `${resolve('/year')}?year=${nextYear}`}
 				disabled={nextYear === undefined}
 			>
 				<ChevronRight /><span class="sr-only">Next year</span>

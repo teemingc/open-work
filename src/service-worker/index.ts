@@ -10,7 +10,7 @@ const ASSETS = new Set([...immutable, ...assets].map((asset) => resolve(asset.pa
  * The work log lives in IndexedDB, so these pages work offline. The server sends them as skeletons,
  * so they are fetched without cookies: the copy kept holds nothing of your account.
  */
-const OFFLINE_PAGES = ['/worklog', '/work'];
+const OFFLINE_PAGES = ['/worklog', '/year'];
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
