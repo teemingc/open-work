@@ -3,7 +3,6 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
 	import type { MonthSummary } from '#lib/worklog.js';
-	import { scaleThreshold } from 'd3-scale';
 
 	let {
 		summary,
@@ -26,24 +25,24 @@
 	});
 
 	/**
-	 * The squares' fills by how far the day's hours are from its target, short of it or over it alike:
-	 * green on the target, then yellow, orange and red. They are the same in both themes, and all take
-	 * the one dark ink, so no square's figure depends on a pale tint over the card behind it.
+	 * The colours a square's fill runs through by how far the day's hours are from its target, short
+	 * of it or over it alike: green on the target, yellow a third of the target off, orange two thirds
+	 * off, and red with nothing logged or twice the target. They are the same in both themes, and all
+	 * take the one dark ink, so no square's figure depends on a pale tint over the card behind it.
 	 */
-	const SHADES = ['var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
+	const STOPS = ['var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
 	/** The ink on a coloured square, and the ink of today's date on a disc of that ink. */
 	const ON_HEAT = { ink: 'fill-(--heat-ink)', onInk: 'fill-background dark:fill-foreground' };
 	/**
-	 * How far off the target, as a share of it, each fill reaches: half an hour of an 8 h day counts as
-	 * on target, then a quarter off, then half.
+	 * A day's fill: the two colours its distance from the target falls between, mixed by how far it is
+	 * from one to the other, so every half hour shifts the shade and no two days share a band.
 	 */
-	const REACH = [1 / 16, 1 / 4, 1 / 2];
-	const byDistance = scaleThreshold<number, string>()
-		// A hair over each, so a day exactly a quarter off is in the nearer band.
-		.domain(REACH.map((share) => share + 0.0001))
-		.range(SHADES);
 	function shade(hours: number) {
-		return byDistance(hoursPerDay > 0 ? Math.abs(hours - hoursPerDay) / hoursPerDay : 0);
+		const off = hoursPerDay > 0 ? Math.min(1, Math.abs(hours - hoursPerDay) / hoursPerDay) : 0;
+		const at = off * (STOPS.length - 1);
+		const from = Math.min(Math.floor(at), STOPS.length - 2);
+		const share = Math.round((at - from) * 100);
+		return `color-mix(in oklch, ${STOPS[from + 1]} ${share}%, ${STOPS[from]})`;
 	}
 
 	/** The widest a square gets, so a card the page's whole width does not draw a month a screen tall. */
@@ -145,9 +144,9 @@
 	<Card.Header>
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
-			Each day's hours against the {formatHours(hoursPerDay)} h target: green on it, then yellow, orange
-			and red the further from it, short or over. A day off is hatched, and a day still to come is grey.
-			Under each column, what that weekday has averaged so far.
+			Each day's hours against the {formatHours(hoursPerDay)} h target: green on it, shading through yellow
+			and orange the further from it, short or over, to red with nothing logged. A day off is hatched,
+			and a day still to come is grey. Under each column, what that weekday has averaged so far.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
