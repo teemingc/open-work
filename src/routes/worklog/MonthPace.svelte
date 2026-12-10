@@ -108,7 +108,11 @@
 	off from the next, and the bar takes all the width left. Split by share, a card 2000px wide left
 	the pay in the middle of it with a third of the card empty after, and with the figures under the
 	bar, a card 880px wide gave a row to one figure and left the rest of it empty. One figure in one
-	currency is short enough to sit beside the bar on a phone as well, from a card of 20rem.
+	currency is short enough to sit beside the bar on a phone as well, from a card of 20rem. A figure
+	keeps a least width, so the bar is as long in a month that earned $725 as in one that earned
+	$4,400, and does not change length from month to month. It is centred in that width, between its
+	rule and the next or the card's edge: set to the left, a short figure left more room after it
+	than before it.
 -->
 <Card.Root class="@container/card gap-0 py-0">
 	<div
@@ -159,11 +163,16 @@
 					class={[
 						'min-w-0',
 						alone
-							? '@[20rem]/card:border-l @[20rem]/card:pl-4 @[20rem]/card:whitespace-nowrap @xl/card:pl-8'
-							: '@xl/card:border-l @xl/card:pl-8 @xl/card:whitespace-nowrap'
+							? '@[20rem]/card:min-w-26 @[20rem]/card:border-l @[20rem]/card:pl-4 @[20rem]/card:text-center @[20rem]/card:whitespace-nowrap @xl/card:min-w-40 @xl/card:pr-4 @xl/card:pl-8'
+							: '@xl/card:min-w-40 @xl/card:border-l @xl/card:pl-8 @xl/card:text-center @xl/card:whitespace-nowrap @xl/card:last:min-w-44 @xl/card:last:pr-4'
 					]}
 				>
-					<p class="flex items-center gap-1.5 font-display text-lg leading-6 font-medium">
+					<p
+						class={[
+							'flex items-center gap-1.5 font-display text-lg leading-6 font-medium',
+							alone ? '@[20rem]/card:justify-center' : '@xl/card:justify-center'
+						]}
+					>
 						<!-- Money needs no icon: its currency already says what it is. -->
 						{#if Icon}<Icon size={16} class="shrink-0 text-primary" aria-hidden="true" />{/if}
 						{value}

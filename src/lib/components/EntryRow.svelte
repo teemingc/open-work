@@ -71,7 +71,7 @@
 <li
 	{...rest}
 	class={[
-		'grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-3 gap-y-1 px-4 py-2.5 text-sm @max-[20rem]/entries:grid-cols-[minmax(0,1fr)_auto] @xl/entries:grid-cols-[10rem_minmax(0,1fr)_auto_auto] @xl/entries:grid-rows-[auto_auto_1fr] @xl/entries:gap-y-0.5',
+		'grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-3 gap-y-1 px-4 py-2.5 text-sm @max-[20rem]/entries:grid-cols-[minmax(0,1fr)_auto] @lg/entries:grid-cols-[10rem_minmax(0,1fr)_auto_auto] @lg/entries:grid-rows-[auto_auto_1fr] @lg/entries:gap-y-0.5',
 		handle ? 'relative pl-16' : selected !== undefined && 'relative pl-11',
 		rest.class
 	]}
@@ -107,7 +107,7 @@
 		<!-- Its logo or dot takes the width of a work item's icon, so the names line up with the work. -->
 		<p
 			class={[
-				'col-start-1 flex min-w-0 items-start gap-1.5 leading-5 text-muted-foreground @xl/entries:col-span-1',
+				'col-start-1 flex min-w-0 items-start gap-1.5 leading-5 text-muted-foreground @lg/entries:col-span-1',
 				time ? 'row-start-2' : 'row-start-1',
 				// Beside the rate, when the entry has one.
 				rate ? 'col-span-1' : 'col-span-3',
@@ -129,7 +129,7 @@
 
 	<ul
 		class={[
-			'min-w-0 space-y-1 leading-5 @xl/entries:col-span-1 @xl/entries:col-start-2 @xl/entries:row-span-3 @xl/entries:row-start-1 @xl/entries:space-y-0.5',
+			'min-w-0 space-y-1 leading-5 @lg/entries:col-span-1 @lg/entries:col-start-2 @lg/entries:row-span-3 @lg/entries:row-start-1 @lg/entries:space-y-0.5',
 			time && client ? 'row-start-3' : time || client || rate ? 'row-start-2' : 'row-start-1',
 			// On the rate's line, the work keeps to its left.
 			!(time && client) && rate ? 'col-span-1' : 'col-span-3',
@@ -147,7 +147,7 @@
 
 	<p
 		class={[
-			'col-start-2 row-start-1 text-right leading-5 whitespace-nowrap tabular-nums @xl/entries:col-start-3',
+			'col-start-2 row-start-1 text-right leading-5 whitespace-nowrap tabular-nums @lg/entries:col-start-3',
 			'@max-[20rem]/entries:row-start-2'
 		]}
 	>
@@ -157,7 +157,7 @@
 		<!-- On the line under the hours, beside the client rather than on a line of its own. -->
 		<p
 			class={[
-				'col-start-2 row-start-2 text-right text-xs leading-5 whitespace-nowrap text-muted-foreground tabular-nums @xl/entries:col-start-3',
+				'col-start-2 row-start-2 text-right text-xs leading-5 whitespace-nowrap text-muted-foreground tabular-nums @lg/entries:col-start-3',
 				'@max-[20rem]/entries:row-start-3'
 			]}
 		>
@@ -166,7 +166,7 @@
 	{/if}
 
 	<div
-		class="col-start-3 row-start-1 flex h-5 items-center justify-end self-start @max-[20rem]/entries:col-start-2 @xl/entries:col-start-4"
+		class="col-start-3 row-start-1 flex h-5 items-center justify-end self-start @max-[20rem]/entries:col-start-2 @lg/entries:col-start-4"
 	>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>

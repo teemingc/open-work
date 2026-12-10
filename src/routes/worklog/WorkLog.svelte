@@ -31,6 +31,7 @@
 	import type { Settings } from '#lib/settings.js';
 	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
+	import { clientColorIn } from '#lib/client-colors.js';
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as Drawer from '#lib/components/ui/drawer/index.js';
@@ -250,7 +251,8 @@
 
 	<!--
 		Logging comes first, so the form is in reach as the page opens, with what you log showing up just
-		below it. Where there is room the form takes a column of its own beside the days, and scrolls
+		below it. Where there is room the form takes a column of its own beside the days, which widens
+		with the page from 20rem to 24rem rather than stepping from one to the other, and scrolls
 		with the page: held in view, it rode over the charts under it. The month's pace sits above both, short enough to stay in view with the
 		form on a folded phone.
 
@@ -262,11 +264,11 @@
 		class={[
 			'grid grid-cols-1 items-start gap-4 md:gap-6',
 			clients.length > 0 &&
-				'@4xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @5xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @7xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,24rem)] @7xl/main:grid-rows-[auto_1fr]'
+				'@2xl/main:grid-cols-[clamp(20rem,37.5%,24rem)_minmax(0,1fr)] @7xl/main:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_minmax(0,24rem)] @7xl/main:grid-rows-[auto_1fr]'
 		]}
 	>
 		{#if clients.length > 0}
-			<div class="min-w-0 @4xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3">
+			<div class="min-w-0 @2xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3">
 				<MonthPace {summary} data={store.data} {today} {current} />
 			</div>
 		{/if}
@@ -278,6 +280,7 @@
 				<Card.Content>
 					<EntryForm
 						{clients}
+						colorOf={(client) => clientColorIn(store.data.clients, client)}
 						organization={settings.organization}
 						tasks={taskNames(store.data)}
 						onhidetask={(text) => store.hideTask(text)}
@@ -299,13 +302,13 @@
 				class={[
 					'min-w-0',
 					clients.length > 0 &&
-						'@4xl/main:relative @4xl/main:self-stretch @7xl/main:col-start-2 @7xl/main:row-span-2 @7xl/main:row-start-1'
+						'@2xl/main:relative @2xl/main:self-stretch @7xl/main:col-start-2 @7xl/main:row-span-2 @7xl/main:row-start-1'
 				]}
 			>
 				<div
 					class={[
 						'flex flex-col gap-4 md:gap-6',
-						clients.length > 0 && '@4xl/main:absolute @4xl/main:inset-0'
+						clients.length > 0 && '@2xl/main:absolute @2xl/main:inset-0'
 					]}
 				>
 					<DayList
@@ -356,7 +359,7 @@
 					hasTakeHome && '@4xl/main:grid-cols-[3fr_2fr]',
 					// Beside the form and the days; with no client there is no form, and the row stays a row.
 					clients.length > 0 &&
-						'@4xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:grid-cols-1'
+						'@2xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:grid-cols-1'
 				]}
 			>
 				<MonthCharts chart="pace" {summary} clients={store.data.clients} {today} note={paceNote} />

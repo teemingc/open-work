@@ -18,7 +18,7 @@
 		type DaySummary,
 		type MonthSummary
 	} from '#lib/worklog.js';
-	import { clientColor } from '#lib/client-colors.js';
+	import { clientColor, clientColorIn } from '#lib/client-colors.js';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { CalendarArrowUp, GripVertical, X } from '@lucide/svelte';
@@ -183,8 +183,8 @@
 
 	/** Left out on a page of one column past `limit`, and beside the form past the days that fit. */
 	const leftOut = (index: number) => [
-		index >= limit && '@max-4xl/main:hidden',
-		index >= fits && '@4xl/main:invisible'
+		index >= limit && '@max-2xl/main:hidden',
+		index >= fits && '@2xl/main:invisible'
 	];
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
@@ -344,7 +344,7 @@
 		'@container/entries min-h-0 gap-0 py-0',
 		// Not clipped when bare, so the selection's row can stick to the top of what scrolls it.
 		// Beside the form the card takes the column's whole height, so a short list ends level with it.
-		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden @4xl/main:flex-1'
+		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden @2xl/main:flex-1'
 	]}
 >
 	<!--
@@ -421,7 +421,7 @@
 								class={[
 									'relative border-b transition-colors last:border-b-0',
 									// The last day showing has the footer's rule under it, not its own as well.
-									index === limit - 1 && '@max-4xl/main:border-b-0',
+									index === limit - 1 && '@max-2xl/main:border-b-0',
 									leftOut(index),
 									dropZone.isDropTarget &&
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
@@ -447,8 +447,12 @@
 										<h3 class="min-w-0">
 											{@render dayName(day.date)}
 											{#if day.kind === 'holiday'}
+												<!--
+													Only that it is one, which is why the day has no hours to reach. Its name
+													can run to a dozen words, and wrapped the heading onto a second line.
+												-->
 												<span class="ml-1.5 text-muted-foreground">
-													Holiday{day.name ? `: ${day.name}` : ''}
+													Holiday{#if day.name}<span class="sr-only">: {day.name}</span>{/if}
 												</span>
 											{/if}
 										</h3>
@@ -542,8 +546,8 @@
 	{@render footer?.(
 		cn(
 			'mb-0 [--footer-inset:--spacing(4)]',
-			days.length <= limit && '@max-4xl/main:hidden',
-			fits >= days.length && '@4xl/main:hidden'
+			days.length <= limit && '@max-2xl/main:hidden',
+			fits >= days.length && '@2xl/main:hidden'
 		)
 	)}
 </Card.Root>
@@ -557,6 +561,7 @@
 					clients: store.data.clients,
 					clientId: editingEntry.clientId
 				})}
+				colorOf={(client) => clientColorIn(store.data.clients, client)}
 				{organization}
 				entry={editingEntry}
 				entries={store.data.entries}
