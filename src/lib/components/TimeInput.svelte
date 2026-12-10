@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { Time } from '@internationalized/date';
 	import { TimeField } from 'bits-ui';
+	import type { Snippet } from 'svelte';
 
 	let {
 		value = $bindable(''),
-		label
+		label,
+		action
 	}: {
 		/** "22:30", or empty for none. */
 		value?: string;
 		label: string;
+		/** A small control at the end of the field, inside it. */
+		action?: Snippet;
 	} = $props();
 
 	// Follows `value`, and holds a time typed halfway until it is whole.
@@ -54,6 +58,10 @@
 						{value}
 					</TimeField.Segment>
 				{/each}
+				{#if action}
+					<!-- At the field's end, and on a line of its own when the time leaves it no room. -->
+					<span class="-mr-2 ml-auto flex pl-1">{@render action()}</span>
+				{/if}
 			{/snippet}
 		</TimeField.Input>
 	</TimeField.Root>

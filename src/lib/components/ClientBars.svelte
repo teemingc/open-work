@@ -128,13 +128,8 @@
 					<span class="font-display text-3xl leading-none font-medium">
 						{cells}<span class="text-lg text-muted-foreground">%</span>
 					</span>
-					<span class="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
-						<span
-							class="size-2.5 shrink-0 rounded-[2px] bg-(--client)"
-							style:--client={color}
-							aria-hidden="true"
-						></span>
-						<ClientName {client} class="font-medium" />
+					<span class="mt-1.5 flex min-w-0 text-sm">
+						<ClientName {client} {color} class="font-medium" />
 					</span>
 					<span class="text-sm text-muted-foreground">
 						{formatHours(hours)} h

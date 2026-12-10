@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ClientName from '#lib/components/ClientName.svelte';
+	import { clientColorIn } from '#lib/client-colors.js';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -133,6 +134,7 @@
 			{const entry = $derived(editing)}
 			<EntryForm
 				clients={clientChoices({ clients: store.data.clients, clientId: entry.clientId })}
+				colorOf={(client) => clientColorIn(store.data.clients, client)}
 				{organization}
 				{entry}
 				entries={store.data.entries}

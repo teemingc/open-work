@@ -52,13 +52,15 @@
 		type WorkLogEntry,
 		type WorkRef
 	} from '#lib/worklog.js';
-	import { Plus, Trash2 } from '@lucide/svelte';
+	import { Plus, RefreshCw, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
+	import { eachMinute } from './each-minute.js';
 	import SuggestInput from './SuggestInput.svelte';
 	import TimeInput from './TimeInput.svelte';
 
 	let {
 		clients,
+		colorOf,
 		organization,
 		tasks = [],
 		entries = [],
@@ -70,6 +72,8 @@
 		onhidetask
 	}: {
 		clients: Client[];
+		/** A client's colour, to mark one with no logo in the list of clients. */
+		colorOf?: (client: Client) => string;
 		organization?: string;
 		/** Task names to suggest while typing an item. */
 		tasks?: string[];
@@ -139,11 +143,54 @@
 	// differs from it, and not when a time field was only tabbed through or was set back.
 	let freshTime = $state(initial.fresh);
 	const timesDirty = $derived(rowStart !== freshTime || rowEnd !== freshTime);
+	/** A new entry's times are not the ones the form would start with now, as when an hour has passed. */
+	const behind = $derived.by(() => {
+		if (entry) return false;
+		eachMinute();
+		const current = nextStart(rowDate);
+		return rowStart !== current || rowEnd !== current;
+	});
 	let rowHours = $state<number | undefined>(initial.hours);
 	const items: WorkRef[] = $state([...initial.items]);
 	let itemText = $state(initial.itemText);
 
 	const parsed = $derived(parseRef({ input: itemText, organization }));
+	/** An item was entered again, and its row is lit to show it is there. */
+	let alreadyThere = $state(false);
+	let itemList = $state<HTMLUListElement>();
+	let lit: Animation | undefined;
+
+	/**
+	 * Lights the row of an item entered again, from the start each time. The tint holds before it
+	 * fades, as it is the only sign that anything happened, and the row is brought into view when it is
+	 * off screen or under a phone's keyboard.
+	 */
+	function showExisting(index: number) {
+		const row = itemList?.children[index];
+		if (!row) return;
+		const seen = window.visualViewport;
+		const top = seen?.offsetTop ?? 0;
+		const height = seen?.height ?? window.innerHeight;
+		const box = row.getBoundingClientRect();
+		// Clear of the bars fixed to the top and bottom of the page, and moved no further than that, so
+		// the field being typed in stays in view where it can.
+		const over = box.bottom - (top + height - 64);
+		const under = box.top - (top + 64);
+		if (over > 0) window.scrollBy({ top: over, behavior: 'instant' });
+		else if (under < 0) window.scrollBy({ top: under, behavior: 'instant' });
+		lit?.cancel();
+		const tint = 'color-mix(in oklch, var(--primary) 14%, transparent)';
+		lit = row.animate(
+			[
+				{ backgroundColor: tint, offset: 0 },
+				{ backgroundColor: tint, offset: 0.4, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+				{ backgroundColor: 'transparent', offset: 1 }
+			],
+			{ duration: 1000 }
+		);
+		alreadyThere = true;
+		lit.onfinish = () => (alreadyThere = false);
+	}
 	const timesValid = $derived(!rowStart === !rowEnd);
 	const timed = $derived(!!rowStart && !!rowEnd);
 	const hours = $derived(entryHours({ start: rowStart, end: rowEnd, hours: rowHours }));
@@ -188,10 +235,20 @@
 		});
 	}
 
+	/** Sets a new entry's times to the ones the form would start with now, as reloading the page did. */
+	function setToNow() {
+		freshTime = nextStart(rowDate);
+		rowStart = freshTime;
+		rowEnd = freshTime;
+	}
+
+	/** An item already in the entry is not added again: its row is lit instead. */
 	function addItem(): boolean {
 		if (!parsed) return false;
 		const key = refKey(parsed);
-		if (!items.some((item) => refKey(item) === key)) items.push(parsed);
+		const index = items.findIndex((item) => refKey(item) === key);
+		if (index === -1) items.push(parsed);
+		else showExisting(index);
 		itemText = '';
 		return true;
 	}
@@ -248,16 +305,30 @@
 			<Label for="{id}-client">Client</Label>
 			<Select.Root type="single" bind:value={rowClient}>
 				<Select.Trigger id="{id}-client" class="w-full">
-					{#if client}<ClientName {client} />{:else}Choose one{/if}
+					{#if client}<ClientName {client} color={colorOf?.(client)} />{:else}Choose one{/if}
 				</Select.Trigger>
 				<Select.Content>
 					{#each clients as client (client.id)}
-						<Select.Item value={client.id} label={client.name}><ClientName {client} /></Select.Item>
+						<Select.Item value={client.id} label={client.name}>
+							<ClientName {client} color={colorOf?.(client)} />
+						</Select.Item>
 					{/each}
 				</Select.Content>
 			</Select.Root>
 		</div>
-		<TimeInput label="Start" bind:value={rowStart} />
+		{#snippet sync()}
+			<!-- Shorter than the field it sits in, with the field's height to press. -->
+			<Button
+				type="button"
+				variant="ghost"
+				class="relative min-h-7 px-1.5 py-0 text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground has-[>svg]:px-1.5 pointer-coarse:min-h-7"
+				onclick={setToNow}
+			>
+				<RefreshCw />
+				<span class="sr-only">Set the start and end to the current time</span>
+			</Button>
+		{/snippet}
+		<TimeInput label="Start" bind:value={rowStart} action={behind ? sync : undefined} />
 		<TimeInput label="End" bind:value={rowEnd} />
 
 		{#if !timed}
@@ -334,13 +405,18 @@
 			{:else if parsed && parsed.kind !== 'task'}
 				{describeRef(parsed)}
 			{:else}
+				<!-- The lit row says it to the eye. -->
+				{#if alreadyThere}<span class="sr-only">This entry already has that item.</span>{/if}
 				A GitHub URL, or a task like a meeting.
 			{/if}
 		</p>
 
 		{#if items.length > 0}
 			<!-- One item a row, so a long list reads down one edge rather than wherever each tag fits. -->
-			<ul class="col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4">
+			<ul
+				bind:this={itemList}
+				class="col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4"
+			>
 				{#each items as item, index (refKey(item))}
 					<li class="flex min-w-0 items-center justify-between gap-2 py-1 pr-1 pl-3 text-sm">
 						<WorkItem ref={item} {organization} />

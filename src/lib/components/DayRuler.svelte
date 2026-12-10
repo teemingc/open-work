@@ -1,25 +1,3 @@
-<script lang="ts" module>
-	/** Read to be told of each new minute, and of coming back to the tab, where a timer may be late. */
-	const eachMinute = createSubscriber((update) => {
-		let timer: ReturnType<typeof setTimeout>;
-		function untilNextMinute() {
-			timer = setTimeout(
-				() => {
-					update();
-					untilNextMinute();
-				},
-				60_000 - (Date.now() % 60_000)
-			);
-		}
-		untilNextMinute();
-		const off = on(document, 'visibilitychange', update);
-		return () => {
-			clearTimeout(timer);
-			off();
-		};
-	});
-</script>
-
 <script lang="ts">
 	import { formatTime, formatTimeRange, toIsoDate } from '#lib/format.js';
 	import {
@@ -31,8 +9,8 @@
 		type WorkLogEntry
 	} from '#lib/worklog.js';
 	import { Moon, TriangleAlert } from '@lucide/svelte';
-	import { on } from 'svelte/events';
-	import { createSubscriber, MediaQuery } from 'svelte/reactivity';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { eachMinute } from './each-minute.js';
 
 	type Block = Pick<WorkLogEntry, 'start' | 'end' | 'hours' | 'afterMidnight'>;
 

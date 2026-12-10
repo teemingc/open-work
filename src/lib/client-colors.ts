@@ -11,3 +11,11 @@ const CLIENT_COLORS = [
 export function clientColor(client: Pick<Client, 'color'> | undefined, index: number): string {
 	return client?.color ?? CLIENT_COLORS[index % CLIENT_COLORS.length];
 }
+
+/** A client's colour by its place among every client, for a list that shows only some of them. */
+export function clientColorIn(clients: Client[], client: Client): string {
+	return clientColor(
+		client,
+		clients.findIndex((other) => other.id === client.id)
+	);
+}
