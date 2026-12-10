@@ -16,7 +16,6 @@
 		monthDates,
 		monthOf,
 		monthPace,
-		monthProjection,
 		summarizeMonth,
 		taskNames,
 		unloggedItems
@@ -60,8 +59,6 @@
 	});
 	const summary = $derived(summarizeMonth({ data: store.data, month, today }));
 	const current = $derived(month === monthOf(today));
-	/** Whether the month has a take-home card to sit beside its pace. */
-	const hasTakeHome = $derived(monthProjection({ data: store.data, summary, today }) !== undefined);
 	const monthName = $derived(
 		new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(
 			new Date(`${month}-01T00:00:00`)
@@ -70,8 +67,27 @@
 	/** New entries default to today in this month, else its first day. */
 	const defaultDate = $derived(current ? today : `${month}-01`);
 	const clients = $derived(activeClients(store.data.clients));
-	/** Whether the month has entries, which it can with no client left to log for. */
-	const hasEntries = $derived(store.data.entries.some((entry) => monthOf(entry.date) === month));
+	/**
+	 * Whether there is a log to show: a client to log for, or entries left from clients since
+	 * archived. Every month then has the same cards, whatever it holds, so the page is as tall in
+	 * one month as the next and stays where it is scrolled to when the month changes.
+	 */
+	const started = $derived(clients.length > 0 || store.data.entries.length > 0);
+	/** The clients with time anywhere in the log. */
+	const loggedFor = $derived(new Set(store.data.entries.map((entry) => entry.clientId)));
+	/**
+	 * Whether anything has been logged, in any month. The month's charts wait for it: under a log
+	 * with a client and no entry yet, they were four empty cards, with every working day gone by
+	 * drawn red.
+	 */
+	const hasLog = $derived(loggedFor.size > 0);
+	/**
+	 * The clients the days' chart lists under it in every month: those still worked for, and those
+	 * archived whose time is in the log, so the list is as long in a month without their hours.
+	 */
+	const listed = $derived(
+		store.data.clients.filter((client) => !client.archived || loggedFor.has(client.id))
+	);
 	const githubClient = $derived(clients.find((client) => client.openCollective) ?? clients[0]);
 
 	/** The entry just saved from the form, which the list tints until the tint fades. */
@@ -120,13 +136,6 @@
 		}
 	}
 
-	/**
-	 * Days shown where the page is one column: the newest two, so the month's charts are a short
-	 * scroll away. Beside the form, the list shows the days that fit its height. The rest of the
-	 * month opens in a sheet.
-	 */
-	const RECENT_DAYS = 2;
-
 	/** A bottom drawer on phones and a side panel from `md`, as a detail view opens. */
 	const wide = new MediaQuery('min-width: 48rem');
 
@@ -151,12 +160,28 @@
 	onMount(restoreReloadScroll);
 
 	const { neededPerDay } = $derived(monthPace({ data: store.data, summary, today }));
-	/** What the rest of the month asks of each working day, beside the pace chart's title. */
-	const paceNote = $derived(
-		!current || summary.remaining === 0 || summary.workingDaysLeft === 0
-			? undefined
-			: `${formatHours(neededPerDay)} h a day, ${summary.workingDaysLeft} working ${summary.workingDaysLeft === 1 ? 'day' : 'days'} left`
-	);
+	/**
+	 * Under the pace chart's title: what the rest of the month asks of each working day, what a
+	 * month that is over averaged on one, or the working days of one still to come. None repeats the
+	 * hours in the card above. Every month has a line, so the chart under it is no higher in one
+	 * month than in another.
+	 */
+	const paceNote = $derived.by(() => {
+		const working = (days: number) => `${days} working ${days === 1 ? 'day' : 'days'}`;
+		const aDay = (hours: number) => `${formatHours(Math.round(hours * 10) / 10)} h`;
+		const days = Math.max(1, summary.workingDays);
+		if (month > monthOf(today)) {
+			return `${working(summary.workingDays)} of ${aDay(summary.expected / days)}`;
+		}
+		if (!current) {
+			return `${aDay(summary.logged / days)} a working day, over ${working(summary.workingDays)}`;
+		}
+		if (summary.remaining > 0 && summary.workingDaysLeft > 0) {
+			return `${formatHours(neededPerDay)} h a day, ${working(summary.workingDaysLeft)} left`;
+		}
+		// Nothing is left to ask of a day: the hours are in or days off cover them, or the days are gone.
+		return summary.remaining === 0 ? "The month's hours are covered" : 'No working days left';
+	});
 </script>
 
 <svelte:window onpagehide={saveScroll} />
@@ -296,29 +321,19 @@
 		<!--
 			The days logged. Beside the form they take its height and no more, so the column ends level
 			with the form: the card shows the days that fit, with the rest a link away, and the charts
-			stay a short scroll away.
+			stay a short scroll away. Where the page is one column the card has a height of its own, the
+			same in every month: as tall as its newest two days, it was 640px in one month and 495px in
+			the next, and the charts under it moved by the difference when the month changed.
 		-->
-		{#if clients.length > 0 || hasEntries}<div
+		{#if started}<div
 				class={[
-					'min-w-0',
+					'relative h-128 min-w-0',
 					clients.length > 0 &&
-						'@2xl/main:relative @2xl/main:self-stretch @7xl/main:col-start-2 @7xl/main:row-span-2 @7xl/main:row-start-1'
+						'@2xl/main:h-auto @2xl/main:self-stretch @7xl/main:col-start-2 @7xl/main:row-span-2 @7xl/main:row-start-1'
 				]}
 			>
-				<div
-					class={[
-						'flex flex-col gap-4 md:gap-6',
-						clients.length > 0 && '@2xl/main:absolute @2xl/main:inset-0'
-					]}
-				>
-					<DayList
-						{store}
-						{summary}
-						{today}
-						organization={settings.organization}
-						limit={RECENT_DAYS}
-						bind:justAdded
-					>
+				<div class="absolute inset-0 flex flex-col gap-4 md:gap-6">
+					<DayList {store} {summary} {today} organization={settings.organization} bind:justAdded>
 						{#snippet actions()}
 							<!--
 							Without a username there is nothing to add from; it is set in Settings, under Connections.
@@ -351,12 +366,14 @@
 			</div>{/if}
 		<!--
 			Pace and take-home share a row, so their cards end level, or stack in the month's column.
+			A month with nothing logged keeps them, and the two charts under them, once the log has an
+			entry in any month: left out, the page was 1400px shorter in such a month, and the window was
+			scrolled back up it.
 		-->
-		{#if summary.logged > 0}
+		{#if hasLog}
 			<div
 				class={[
-					'grid min-w-0 grid-cols-1 gap-4 md:gap-6',
-					hasTakeHome && '@4xl/main:grid-cols-[3fr_2fr]',
+					'grid min-w-0 grid-cols-1 gap-4 md:gap-6 @4xl/main:grid-cols-[3fr_2fr]',
 					// Beside the form and the days; with no client there is no form, and the row stays a row.
 					clients.length > 0 &&
 						'@2xl/main:col-span-2 @7xl/main:col-span-1 @7xl/main:col-start-3 @7xl/main:grid-cols-1'
@@ -373,11 +390,11 @@
 		chart. The same days by day of the week are a card of their own, beside the bars only where
 		that leaves their card the 768px that sets the split beside the chart, and under them otherwise.
 	-->
-	{#if summary.logged > 0}
+	{#if hasLog}
 		<div
 			class="grid min-w-0 grid-cols-1 gap-4 md:gap-6 @[68.5rem]/main:grid-cols-[minmax(0,1fr)_19rem]"
 		>
-			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} />
+			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} {listed} />
 			<MonthGrid {summary} hoursPerDay={store.data.hoursPerDay} {today} />
 		</div>
 	{/if}

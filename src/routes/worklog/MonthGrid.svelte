@@ -49,6 +49,13 @@
 	const WIDEST = 56;
 
 	/**
+	 * The most weeks a month touches. The grid keeps the room of them all, as a wall calendar does,
+	 * so the card is as tall in a month of four or five weeks as in one of six, and what is under it
+	 * does not move when the month changes.
+	 */
+	const MOST_WEEKS = 6;
+
+	/**
 	 * Each day with its hours and what to call it. A working day gone by with nothing logged is a
 	 * zero, the furthest a day gets under its target. A day that expected none, or is still to come, has no figure and
 	 * is drawn greyed with its date muted, and a day off is hatched as well, so the three are told
@@ -150,7 +157,7 @@
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
-		<div bind:clientWidth={width} style:--cell="{cell}px" style:--grid="{cell * weeks + 1}px">
+		<div bind:clientWidth={width} style:--cell="{cell}px" style:--grid="{cell * MOST_WEEKS + 1}px">
 			{#if cell > 0}
 				<!-- Centred in a card wider than its squares may grow, so it does not hang at one edge. -->
 				<div class="mx-auto flex w-[calc(var(--cell)*7)] flex-col gap-1">

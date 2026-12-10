@@ -54,7 +54,8 @@
 					<Skeleton
 						class="h-143 w-full rounded-xl @lg/main:h-133 @lg/main:max-sm:h-125 @2xl/main:h-146 @7xl/main:col-start-1 @7xl/main:row-start-1"
 					/>
-					<Skeleton class="h-96 w-full rounded-xl @7xl/main:col-start-2 @7xl/main:row-start-1" />
+					<!-- The days, at the height their card keeps on a page of one column. -->
+					<Skeleton class="h-128 w-full rounded-xl @7xl/main:col-start-2 @7xl/main:row-start-1" />
 				</div>
 			</div>
 		{/snippet}

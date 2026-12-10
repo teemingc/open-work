@@ -42,7 +42,6 @@
 		summary,
 		organization,
 		today,
-		limit = Infinity,
 		bare = false,
 		justAdded = $bindable(),
 		actions,
@@ -52,18 +51,13 @@
 		summary: MonthSummary;
 		today: string;
 		organization?: string;
-		/**
-		 * How many of the newest days to show where the list has the page's width to itself. Beside the
-		 * form it shows as many whole days as fit the height it is given.
-		 */
-		limit?: number;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
-		 * Under the days while some are left out, like a way to the rest of the month. A card footer
-		 * link, given the classes that say when it shows.
+		 * Under the days while some are left out or cut short, like a way to the rest of the month. A
+		 * card footer link, given the classes that say when it shows.
 		 */
 		footer?: Snippet<[string]>;
 		/**
@@ -154,7 +148,8 @@
 
 	/**
 	 * How many of the newest days fit whole in the height the list is given, where it is given one:
-	 * beside the form, the card ends level with it. Every day fits a list left to its own height.
+	 * beside the form the card ends level with it, and on a page of one column it has a height of its
+	 * own. Every day fits a list left to its own height, as in a drawer or panel.
 	 */
 	let fits = $state(Infinity);
 
@@ -181,11 +176,8 @@
 		return () => observer.disconnect();
 	}
 
-	/** Left out on a page of one column past `limit`, and beside the form past the days that fit. */
-	const leftOut = (index: number) => [
-		index >= limit && '@max-2xl/main:hidden',
-		index >= fits && '@2xl/main:invisible'
-	];
+	/** Left out past the days that fit, without being taken out, so it is still there to measure. */
+	const leftOut = (index: number) => (index >= fits ? 'invisible' : '');
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
 	/** Ticked entries in this month; others stay ticked for when you come back to theirs. */
@@ -343,8 +335,8 @@
 	class={[
 		'@container/entries min-h-0 gap-0 py-0',
 		// Not clipped when bare, so the selection's row can stick to the top of what scrolls it.
-		// Beside the form the card takes the column's whole height, so a short list ends level with it.
-		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'overflow-hidden @2xl/main:flex-1'
+		// The card takes the whole height it is given, so a short list ends level with the form beside it.
+		bare ? 'rounded-none border-x-0 border-b-0 bg-transparent' : 'flex-1 overflow-hidden'
 	]}
 >
 	<!--
@@ -386,7 +378,12 @@
 		</Card.Header>
 	{/if}
 	{#if days.length === 0}
-		<p class="p-6 text-center text-sm text-muted-foreground">Nothing logged this month yet.</p>
+		<!-- In the middle of a card given a height, where it would hang under the title of an empty one. -->
+		<p
+			class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground"
+		>
+			Nothing logged this month yet.
+		</p>
 	{:else}
 		<DragDropProvider
 			{sensors}
@@ -404,8 +401,13 @@
 			<!--
 				Given less height than its days need, as beside the form, it shows the days that fit whole
 				and hides the rest without taking them out, so they can be measured when the room changes.
+				While an entry is dragged it scrolls: the days with nothing logged open between the others
+				as it passes, and pushed those under them out of a list that could not follow.
 			-->
-			<ol {@attach countFitting} class="min-h-0 flex-1 overflow-hidden">
+			<ol
+				{@attach countFitting}
+				class={['min-h-0 flex-1', dragging ? 'overflow-y-auto' : 'overflow-hidden']}
+			>
 				{#if gaps['']}
 					{@render gap('', gaps[''])}
 				{/if}
@@ -420,8 +422,6 @@
 								data-day={day.date}
 								class={[
 									'relative border-b transition-colors last:border-b-0',
-									// The last day showing has the footer's rule under it, not its own as well.
-									index === limit - 1 && '@max-2xl/main:border-b-0',
 									leftOut(index),
 									dropZone.isDropTarget &&
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
@@ -544,11 +544,9 @@
 		rows are inset less than a card's content.
 	-->
 	{@render footer?.(
-		cn(
-			'mb-0 [--footer-inset:--spacing(4)]',
-			days.length <= limit && '@max-2xl/main:hidden',
-			fits >= days.length && '@2xl/main:hidden'
-		)
+		// `fits` is a count only while a day is left out or cut short, and is kept from the month before
+		// while there are no days to count.
+		cn('mb-0 [--footer-inset:--spacing(4)]', (fits === Infinity || days.length === 0) && 'hidden')
 	)}
 </Card.Root>
 

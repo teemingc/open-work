@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import { formatMoney } from '#lib/format.js';
+	import { formatHours, formatMoney } from '#lib/format.js';
 	import {
 		completeDeductions,
 		monthProjection,
@@ -23,16 +23,37 @@
 	const money = (amount: number) => formatMoney(amount, projection?.currency ?? 'USD');
 </script>
 
-{#if projection && soFar && projected}
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Take-home</Card.Title>
-			{#if !over}
-				<Card.Description class="tabular-nums">
-					The month could end between {money(projection.low)} and {money(projection.high)} gross.
-				</Card.Description>
+<!--
+	Every month has the card, and two lines under its title: a month that is over says what an hour
+	of it came to, where one under way says where it could end. With neither, the card was 40px
+	shorter in a month gone by, and whatever was under it moved when the month changed.
+-->
+<Card.Root>
+	<Card.Header>
+		<Card.Title>Take-home</Card.Title>
+		<Card.Description class="min-h-[2lh] tabular-nums">
+			{#if !projection}
+				<!-- Earnings there is no one sum of: in several currencies, or one with no rate to yours. -->
+				{#if Object.values(summary.amounts).some((amount) => amount > 0)}
+					The month's earnings need an
+					<a href={resolve('/settings/hours')} class="underline hover:text-foreground">
+						exchange rate
+					</a>
+					to add up.
+				{:else}
+					Nothing earned this month.
+				{/if}
+			{:else if !over}
+				The month could end between {money(projection.low)} and {money(projection.high)} gross.
+			{:else if summary.logged > 0}
+				{money(projection.earned / summary.logged)} an hour on average, over
+				{formatHours(summary.logged)} h.
+			{:else}
+				Nothing earned this month.
 			{/if}
-		</Card.Header>
+		</Card.Description>
+	</Card.Header>
+	{#if projection && soFar && projected}
 		<!-- Fills the card when it is stretched to the height of the chart beside it. -->
 		<Card.Content class="flex flex-1 flex-col">
 			<TakeHomeTable
@@ -49,5 +70,5 @@
 				</a>
 			{/if}
 		</Card.Content>
-	</Card.Root>
-{/if}
+	{/if}
+</Card.Root>

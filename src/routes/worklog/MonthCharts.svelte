@@ -4,7 +4,7 @@
 	import type { ChartConfig } from '#lib/components/ui/chart/chart-utils.js';
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import type { Client, MonthSummary } from '#lib/worklog.js';
+	import type { Client, ClientTotal, MonthSummary } from '#lib/worklog.js';
 	import { scaleBand, scaleTime } from 'd3-scale';
 	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -17,15 +17,21 @@
 		summary,
 		clients,
 		today,
-		note
+		note,
+		listed = []
 	}: {
 		/** Which of the month's two charts: its pace, or its hours each day. */
 		chart: 'pace' | 'daily';
 		summary: MonthSummary;
 		clients: Client[];
 		today: string;
-		/** Under the pace chart's title: what the rest of the month asks of each day. */
+		/** Under the pace chart's title: what the rest of the month asks of each day, or how it went. */
 		note?: string;
+		/**
+		 * The clients the days' chart lists under it in every month, whether or not the month has
+		 * their hours: those still worked for, and those archived with time anywhere in the log.
+		 */
+		listed?: Client[];
 	} = $props();
 
 	/**
@@ -165,10 +171,28 @@
 	);
 	const dayLabel = (date: string) => String(parseIsoDate(date).getDate());
 
+	/**
+	 * Each client's share of the month under the days' chart: the clients with time in it, then the
+	 * others listed at none, so the key has as many figures in a month one client had no hours in,
+	 * and is as tall. Left out, the card was a row of figures shorter in such a month, and had no
+	 * key at all in a month only one client had hours in.
+	 */
+	const shares = $derived<ClientTotal[]>([
+		...summary.clients,
+		...listed
+			.filter((client) => !summary.clients.some((total) => total.client.id === client.id))
+			.map((client) => ({ client, hours: 0, amount: 0, rate: 0, mixedRates: false }))
+	]);
+
 	/** The hours a working day is aiming for, drawn across the days as the line their bars are read against. */
 	const dailyTarget = $derived(summary.expected / Math.max(1, summary.workingDays));
 	/** The most hours the days' axis has to reach: the longest day, or the target while every day is under it. */
-	const dailyMax = $derived(Math.max(dailyTarget, ...summary.days.map((day) => day.logged)));
+	const dailyMax = $derived(Math.max(dailyTarget, ...summary.days.map((day) => day.logged)) || 1);
+	/**
+	 * The most hours the pace chart's axis has to reach. Both axes keep an hour of height in a month
+	 * with nothing logged and nothing expected, which has its charts all the same.
+	 */
+	const paceMax = $derived(Math.max(summary.expected, summary.logged) || 1);
 </script>
 
 {#snippet hoursRow({ value, name }: { value: unknown; name: string })}
@@ -226,7 +250,7 @@
 							x="date"
 							y={['logged', 'expected']}
 							xScale={scaleTime()}
-							yDomain={[0, Math.max(summary.expected, summary.logged)]}
+							yDomain={[0, paceMax]}
 							yNice
 							series={[
 								{
@@ -265,15 +289,21 @@
 								{#each daysOff as band (band.from.getTime())}
 									<AnnotationRange x={[band.from, band.to]} class="fill-muted/60" />
 								{/each}
-								<!-- Between the two lines: green where the hours logged lead, red where they trail. -->
-								<Threshold>
-									{#snippet above()}
-										<Area y0="logged" y1="expected" class="fill-status-paid/15" />
-									{/snippet}
-									{#snippet below()}
-										<Area y0="logged" y1="expected" class="fill-destructive/15" />
-									{/snippet}
-								</Threshold>
+								<!--
+									Between the two lines: green where the hours logged lead, red where they trail.
+									Not in a month still to come, which has no logged line to shade up to: the
+									shading then ran to the expected line's days, which have no hours logged.
+								-->
+								{#if loggedLine.length > 0}
+									<Threshold>
+										{#snippet above()}
+											<Area y0="logged" y1="expected" class="fill-status-paid/15" />
+										{/snippet}
+										{#snippet below()}
+											<Area y0="logged" y1="expected" class="fill-destructive/15" />
+										{/snippet}
+									</Threshold>
+								{/if}
 								{#each holidays as holiday (holiday.date)}
 									{@const pointed = pointedHoliday === holiday.date}
 									<AnnotationRange
@@ -336,37 +366,47 @@
 			</LazyChart>
 			<!--
 				What the hatched bands in the chart are. A name takes as many lines as it needs here, and
-				pointing at a row, focusing it or tapping it picks out its band.
+				pointing at a row, focusing it or tapping it picks out its band. The list keeps the room of
+				two rows, which is as many as most months have, and a month with none says so in it: the
+				card was two rows shorter in such a month, and the cards under it moved up.
 			-->
-			{#if holidays.length > 0}
-				<ul aria-label="Public holidays" class="mt-4 flex flex-col gap-1 px-2 text-sm sm:px-0">
-					{#each holidays as holiday (holiday.date)}
-						<li>
-							<button
-								type="button"
-								class="flex w-full gap-3 rounded-sm text-left pointer-coarse:min-h-10 pointer-coarse:items-center"
-								onpointerenter={() => (pointedHoliday = holiday.date)}
-								onpointerleave={() => (pointedHoliday = undefined)}
-								onfocus={() => (pointedHoliday = holiday.date)}
-								onblur={() => (pointedHoliday = undefined)}
-							>
-								<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
-									{dayMonth.format(holiday.at)}
-								</span>
-								<span
-									class={pointedHoliday === holiday.date
-										? 'text-foreground'
-										: holiday.passed
-											? 'text-muted-foreground'
-											: 'font-medium'}
+			<div class="mt-4 min-h-11 px-2 text-sm sm:px-0 pointer-coarse:min-h-21">
+				{#if holidays.length === 0}
+					<p
+						class="text-muted-foreground pointer-coarse:flex pointer-coarse:min-h-10 pointer-coarse:items-center"
+					>
+						No public holidays this month.
+					</p>
+				{:else}
+					<ul aria-label="Public holidays" class="flex flex-col gap-1">
+						{#each holidays as holiday (holiday.date)}
+							<li>
+								<button
+									type="button"
+									class="flex w-full gap-3 rounded-sm text-left pointer-coarse:min-h-10 pointer-coarse:items-center"
+									onpointerenter={() => (pointedHoliday = holiday.date)}
+									onpointerleave={() => (pointedHoliday = undefined)}
+									onfocus={() => (pointedHoliday = holiday.date)}
+									onblur={() => (pointedHoliday = undefined)}
 								>
-									{holiday.name}
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
+									<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
+										{dayMonth.format(holiday.at)}
+									</span>
+									<span
+										class={pointedHoliday === holiday.date
+											? 'text-foreground'
+											: holiday.passed
+												? 'text-muted-foreground'
+												: 'font-medium'}
+									>
+										{holiday.name}
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
 		</Card.Content>
 	</Card.Root>
 {:else}
@@ -456,7 +496,7 @@
 			</LazyChart>
 			<!-- Each client's share stands as the chart's key, so the chart draws none of its own. -->
 			<div class="px-2 sm:px-0">
-				<ClientBars totals={summary.clients} {clients} class="max-w-none" />
+				<ClientBars totals={shares} {clients} class="max-w-none" />
 			</div>
 		</Card.Content>
 	</Card.Root>
