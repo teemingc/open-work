@@ -181,6 +181,15 @@
 	--ring-to: oklch(0.7 0.19 245);
 	--ring-done-from: oklch(0.5 0.16 155);
 	--ring-done-to: oklch(0.82 0.22 135);
+	/*
+	 * A heatmap's fills, from on target to far from it: green, yellow, orange, red. The same in both
+	 * themes, each light enough that the dark ink reads on it at 4.5:1 or better.
+	 */
+	--heat-1: oklch(0.74 0.17 148);
+	--heat-2: oklch(0.88 0.16 98);
+	--heat-3: oklch(0.77 0.15 58);
+	--heat-4: oklch(0.69 0.17 22);
+	--heat-ink: #0f172a;
 	--chart-balance: #0c2764;
 }
 

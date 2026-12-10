@@ -212,6 +212,10 @@
 							xPadding={[8, 8]}
 							yPadding={[8, 0]}
 							brush={{
+								// The zoom is this card's own, so Whole month can undo it. Left on, the chart
+								// also keeps the dragged days itself, over the xDomain it is given, and the
+								// button then changed nothing.
+								zoomOnBrush: false,
 								onBrushEnd: ({ brush }) => {
 									const [from, to] = brush.x;
 									if (brush.active && from instanceof Date && to instanceof Date) zoom = [from, to];
@@ -308,7 +312,11 @@
 										labelYOffset={12}
 										props={{
 											circle: { class: 'fill-card stroke-(--color-chart-balance) stroke-2' },
-											label: { class: 'fill-foreground text-xs font-medium' }
+											// Outlined in the card's colour, to read over a band's hatching and the lines.
+											label: {
+												class:
+													'fill-foreground stroke-card! stroke-[5px]! text-xs font-medium [paint-order:stroke] [stroke-linejoin:round]'
+											}
 										}}
 									/>
 								{/if}

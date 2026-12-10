@@ -2,7 +2,6 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { hourSteps } from '#lib/hour-shades.js';
 	import type { MonthSummary } from '#lib/worklog.js';
 	import { scaleThreshold } from 'd3-scale';
 
@@ -27,23 +26,32 @@
 	});
 
 	/**
-	 * The squares' fills, by the steps of the year's calendar but not its even shades: these carry
-	 * text, and dark ink on half-strength navy is as hard to read as light ink. So the days short of
-	 * the target stay pale under dark ink, and those at or over it are deep under light ink.
+	 * The squares' fills by how far the day's hours are from its target, short of it or over it alike:
+	 * green on the target, then yellow, orange and red. They are the same in both themes, and all take
+	 * the one dark ink, so no square's figure depends on a pale tint over the card behind it.
 	 */
-	const SHADES = [
-		'var(--card)',
-		...[15, 35, 75, 100].map(
-			(share) => `color-mix(in oklab, var(--primary) ${share}%, transparent)`
-		)
-	];
+	const SHADES = ['var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
+	/** The ink on a coloured square, and the ink of today's date on a disc of that ink. */
+	const ON_HEAT = { ink: 'fill-(--heat-ink)', onInk: 'fill-background dark:fill-foreground' };
+	/**
+	 * How far off the target, as a share of it, each fill reaches: half an hour of an 8 h day counts as
+	 * on target, then a quarter off, then half.
+	 */
+	const REACH = [1 / 16, 1 / 4, 1 / 2];
+	const byDistance = scaleThreshold<number, string>()
+		// A hair over each, so a day exactly a quarter off is in the nearer band.
+		.domain(REACH.map((share) => share + 0.0001))
+		.range(SHADES);
+	function shade(hours: number) {
+		return byDistance(hoursPerDay > 0 ? Math.abs(hours - hoursPerDay) / hoursPerDay : 0);
+	}
 
 	/** The widest a square gets, so a card the page's whole width does not draw a month a screen tall. */
 	const WIDEST = 56;
 
 	/**
 	 * Each day with its hours and what to call it. A working day gone by with nothing logged is a
-	 * zero, drawn as an empty square. A day that expected none, or is still to come, has no figure and
+	 * zero, the furthest a day gets under its target. A day that expected none, or is still to come, has no figure and
 	 * is drawn greyed with its date muted, and a day off is hatched as well, so the three are told
 	 * apart by more than a tint.
 	 */
@@ -58,7 +66,9 @@
 				off,
 				isToday: day.date === today,
 				status: hours
-					? `${formatHours(hours)} h`
+					? hours === hoursPerDay
+						? `${formatHours(hours)} h, on target`
+						: `${formatHours(hours)} h, ${formatHours(Math.abs(hours - hoursPerDay))} h ${hours > hoursPerDay ? 'over' : 'under'} the target`
 					: off
 						? (day.name ?? 'Day off')
 						: hours === 0
@@ -105,21 +115,38 @@
 		})
 	);
 
+	/**
+	 * A finger has no hover, so a touch shows a day's tooltip and leaves it up until the next touch
+	 * lands somewhere else. The last touch on a square is kept to tell it from one anywhere else, with
+	 * what hides the tooltip it brought up.
+	 */
+	let touched: { event: PointerEvent; hide: () => void } | undefined;
+
 	/** How wide the card gives the grid. */
 	let width = $state(0);
 	const cell = $derived(Math.min(WIDEST, Math.floor(width / 7)));
 </script>
 
+<svelte:document
+	onpointerdown={(event) => {
+		if (touched && touched.event !== event) {
+			touched.hide();
+			touched = undefined;
+		}
+	}}
+/>
+
 <!--
-	The month as a wall calendar, a column for each day of the week and a row for each week, darker
-	the more hours the day has, with each column's average at its foot like a ledger's totals. It
+	The month as a wall calendar, a column for each day of the week and a row for each week, coloured
+	by the day's hours against its target, with each column's average at its foot like a ledger's totals. It
 	shows what the bars cannot: which day of the week runs long or short.
 -->
 <Card.Root>
 	<Card.Header>
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
-			Each day's hours, darker for more. A day off is hatched, and a day still to come is grey.
+			Each day's hours against the {formatHours(hoursPerDay)} h target: green on it, then yellow, orange
+			and red the further from it, short or over. A day off is hatched, and a day still to come is grey.
 			Under each column, what that weekday has averaged so far.
 		</Card.Description>
 	</Card.Header>
@@ -179,10 +206,6 @@
 									<LayerChart
 										data={days}
 										x="date"
-										c="hours"
-										cScale={scaleThreshold<number, string>().unknown('var(--muted)')}
-										cDomain={hourSteps(hoursPerDay)}
-										cRange={SHADES}
 										padding={{ top: 0, right: 0, bottom: 0, left: 0 }}
 									>
 										{#snippet children({ context })}
@@ -209,26 +232,42 @@
 																	{@const { hours, off, isToday } =
 																		square.data as (typeof days)[number]}
 																	<!--
-																	The two darkest shades, from a whole day up, take the light ink that
-																	reads on them. The date of a day still to come is muted; a day off keeps the
-																dark ink, which its hatching needs.
+																	Each fill has the ink that reads on it. The date of a day still to come is
+																	muted; a day off keeps the dark ink, which its hatching needs.
 																-->
-																	{@const ink =
-																		(hours ?? 0) >= hoursPerDay
-																			? 'fill-primary-foreground'
-																			: hours === null && !off
-																				? 'fill-muted-foreground'
-																				: 'fill-foreground'}
+																	{@const { ink, onInk } =
+																		hours === null
+																			? {
+																					ink: off ? 'fill-foreground' : 'fill-muted-foreground',
+																					onInk: 'fill-background'
+																				}
+																			: ON_HEAT}
 																	<Rect
 																		x={square.x}
 																		y={square.y}
 																		width={cellSize}
 																		height={cellSize}
-																		fill={square.color}
-																		class="stroke-border"
+																		fill={hours === null ? 'var(--muted)' : shade(hours)}
+																		class="touch-pan-y stroke-border"
+																		onpointerdown={(event: PointerEvent) => {
+																			if (event.pointerType === 'mouse') return;
+																			// A touch is held by the square it lands on. Let go, the squares it is
+																			// dragged across each get it in turn.
+																			const held = event.currentTarget as Element;
+																			if (held.hasPointerCapture(event.pointerId)) {
+																				held.releasePointerCapture(event.pointerId);
+																			}
+																			touched = { event, hide: () => context.tooltip.hide() };
+																			context.tooltip.show(event, square.data);
+																		}}
 																		onpointermove={(event: PointerEvent) =>
 																			context.tooltip.show(event, square.data)}
-																		onpointerleave={() => context.tooltip.hide()}
+																		onpointerleave={(event: PointerEvent) => {
+																			// Lifting a finger leaves the square too, and would take the tooltip
+																			// away as soon as a tap brought it up.
+																			if (event.pointerType === 'mouse') context.tooltip.hide();
+																		}}
+																		onpointercancel={() => context.tooltip.hide()}
 																	/>
 																	{#if off}
 																		<Rect
@@ -247,13 +286,12 @@
 																		day off or one still to come. The sizes are marked important because the chart's container sets all its text
 																		to the small size.
 																		A working day with nothing logged shows its zero, which its column's average counts,
-																		muted and light so a month of them does not outweigh the days worked.
+																		in a lighter weight so a month of them does not outweigh the days worked.
 																	-->
 																	{#if isToday}
 																		<!--
 																			Today's date stands in a disc of the square's ink, and takes the colour that
-																			reads on that: light on the dark disc of a pale square, dark on the light disc
-																			of a deep one.
+																			reads on that.
 																			The figures' heights are given because the chart centres text as if it were 16px,
 																			which set this date 2px low in its disc.
 																		-->
@@ -270,10 +308,7 @@
 																			textAnchor="middle"
 																			verticalAnchor="middle"
 																			capHeight="7.1px"
-																			class="pointer-events-none text-[0.625rem]! font-semibold tabular-nums {ink ===
-																			'fill-primary-foreground'
-																				? 'fill-primary'
-																				: 'fill-background'}"
+																			class="pointer-events-none text-[0.625rem]! font-semibold tabular-nums {onInk}"
 																		/>
 																	{:else}
 																		<Text
@@ -282,10 +317,7 @@
 																			value={square.date.getDate()}
 																			textAnchor="end"
 																			verticalAnchor="start"
-																			class="pointer-events-none text-[0.625rem]! tabular-nums {ink} {hours ===
-																			null
-																				? ''
-																				: 'opacity-75'}"
+																			class="pointer-events-none text-[0.625rem]! tabular-nums {ink}"
 																		/>
 																	{/if}
 																	{#if hours !== null}
@@ -296,11 +328,9 @@
 																			textAnchor="middle"
 																			verticalAnchor="middle"
 																			capHeight={cellSize >= 52 ? '11.36px' : '9.94px'}
-																			class="pointer-events-none tabular-nums {hours
-																				? `font-semibold ${ink}`
-																				: 'fill-muted-foreground'} {cellSize >= 52
-																				? 'text-base!'
-																				: 'text-sm!'}"
+																			class="pointer-events-none tabular-nums {ink} {hours
+																				? 'font-semibold'
+																				: ''} {cellSize >= 52 ? 'text-base!' : 'text-sm!'}"
 																		/>
 																	{/if}
 																{/each}
