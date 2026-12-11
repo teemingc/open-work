@@ -47,6 +47,6 @@ Run from the repository root:
 
 ## Gaps and decisions
 
-Open gaps: none recorded yet. Add `design-system/gaps.md` when the first gap is recorded.
+Open gaps are recorded in [design-system/gaps.md](design-system/gaps.md).
 
 Contracts are written when real work touches a component, layout or pattern, not in one migration (decided 2026-11-04). Until then, existing UI is unmanaged: reuse it after checking its code, tests and consumers.

@@ -12,7 +12,7 @@
 	import { clientColor } from '#lib/client-colors.js';
 	import { getCollectiveLogo } from '#lib/collective-stats.remote.js';
 	import { logoColor } from './logo-color';
-	import RateHistory from './RateHistory.svelte';
+	import RaiseTrial from './RaiseTrial.svelte';
 	import { getSiteLook } from './site-look.remote';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import type { Settings } from '#lib/settings.js';
@@ -442,8 +442,10 @@
 									</div>
 									<!-- Dated rates are kept out of the card, so it has one field for the rate: today's,
 								which is changed here and nowhere else. -->
-									<RateHistory
+									<RaiseTrial
 										{client}
+										{color}
+										entries={store.data.entries}
 										onchange={(change) => store.updateClient(change(latest(client)))}
 									/>
 								</div>
