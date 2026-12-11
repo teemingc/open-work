@@ -70,7 +70,7 @@ const LOG = {
 } as unknown as WorkLogData;
 
 /** Puts the log in IndexedDB, where the page that opens next reads it from. */
-function seed(page: Page) {
+function seed(page: Page, log = LOG) {
 	return page.evaluate(async (log) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const request = indexedDB.open('open-work', 1);
@@ -85,7 +85,7 @@ function seed(page: Page) {
 			transaction.onerror = () => reject(transaction.error);
 		});
 		db.close();
-	}, LOG);
+	}, log);
 }
 
 /** How far down the page each of its cards starts and how tall it is, by its title. */
@@ -167,5 +167,57 @@ for (const [width, height] of VIEWPORTS) {
 			expect(await cards(page), month).toEqual(december);
 			expect(await page.evaluate(() => scrollY), month).toBe(scrolled);
 		}
+	});
+}
+
+for (const [width, height] of VIEWPORTS) {
+	test(`a long day under a short one shows its newest entries at ${width} × ${height}`, async ({
+		page
+	}) => {
+		// One entry today and nine yesterday: left out for not fitting whole, yesterday left most of
+		// the card empty under today, as if nothing had been logged before it.
+		const hours = Array.from({ length: 9 }, (_, hour) => String(hour + 9).padStart(2, '0'));
+		const log = {
+			...LOG,
+			holidays: [],
+			entries: [
+				entry({ date: '2026-12-10', clientId: 'c1', start: '17:00', end: '18:00', text: 'Review' }),
+				...hours.map((hour) =>
+					entry({
+						date: '2026-12-09',
+						clientId: 'c1',
+						start: `${hour}:00`,
+						end: `${hour}:45`,
+						text: `Task at ${hour}`
+					})
+				)
+			]
+		} as WorkLogData;
+		await page.clock.setFixedTime(new Date(AT));
+		await page.setViewportSize({ width, height });
+		await page.goto('/privacy');
+		await seed(page, log);
+		await page.goto('/worklog?month=2026-12');
+
+		const yesterday = page.locator('[data-day="2026-12-09"]');
+		await expect(yesterday).toBeVisible();
+		await expect(page.getByRole('link', { name: 'View full work log' })).toBeVisible();
+		// Every entry that shows is whole, and no room for another is left under the last.
+		const { room, ends } = await yesterday.evaluate((day) => {
+			const list = day.parentElement!;
+			const top = list.getBoundingClientRect().top;
+			return {
+				room: list.clientHeight,
+				ends: [...day.querySelectorAll(':scope > ul > li')].map((row) => ({
+					shown: getComputedStyle(row).visibility === 'visible',
+					end: row.getBoundingClientRect().bottom - top
+				}))
+			};
+		});
+		const shown = ends.filter((row) => row.shown);
+		expect(shown.length).toBeGreaterThan(0);
+		expect(shown.length).toBeLessThan(ends.length);
+		expect(shown.at(-1)!.end).toBeLessThanOrEqual(room + 0.5);
+		expect(ends[shown.length].end).toBeGreaterThan(room);
 	});
 }

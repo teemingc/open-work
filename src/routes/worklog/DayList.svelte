@@ -147,28 +147,41 @@
 	});
 
 	/**
-	 * How many of the newest days fit whole in the height the list is given, where it is given one:
-	 * beside the form the card ends level with it, and on a page of one column it has a height of its
-	 * own. Every day fits a list left to its own height, as in a drawer or panel.
+	 * How many of the newest days show in the height the list is given, where it is given one: beside
+	 * the form the card ends level with it, and on a page of one column it has a height of its own.
+	 * Every day fits a list left to its own height, as in a drawer or panel.
 	 */
 	let fits = $state(Infinity);
+	/**
+	 * How many entries of the last of those days show, where the day does not fit whole. The day
+	 * starts in the room left under the ones above it and its other entries are a link away: left out
+	 * for being too long, yesterday's nine entries left 300px of the card empty under today's one, as
+	 * if nothing had been logged before today.
+	 */
+	let entriesFit = $state(Infinity);
 
-	/** Counts the days that fit, again whenever the list, a day in it or the room for them changes. */
+	/** Counts what fits, again whenever the list, a day in it or the room for them changes. */
 	function countFitting(list: HTMLOListElement) {
 		// Read so the count is taken again as days come and go.
 		void days;
 		const rows = [...list.querySelectorAll<HTMLElement>(':scope > [data-day]')];
 		function count() {
 			const top = list.getBoundingClientRect().top;
-			const ends = rows.map((row) => row.getBoundingClientRect().bottom - top);
+			const end = (element: HTMLElement) => element.getBoundingClientRect().bottom - top;
 			// The footer shows only while days are left out, so its height is room the days could have.
 			const footer = list.parentElement?.querySelector<HTMLElement>('[data-slot="card-footer"]');
-			const whole = (room: number) => ends.filter((end) => end <= room + 0.5).length;
-			fits =
-				whole(list.clientHeight + (footer?.offsetHeight ?? 0)) === rows.length
-					? Infinity
-					: // Never none: a day too long for the room is cut short rather than left out.
-						Math.max(1, whole(list.clientHeight));
+			const room = list.clientHeight + 0.5;
+			if (rows.every((row) => end(row) <= room + (footer?.offsetHeight ?? 0))) {
+				fits = entriesFit = Infinity;
+				return;
+			}
+			const whole = rows.findIndex((row) => end(row) > room);
+			const entries = [...rows[whole].querySelectorAll<HTMLElement>(':scope > ul > li')];
+			const part = entries.filter((entry) => end(entry) <= room).length;
+			// Never nothing: an entry too long for the room is cut short rather than left out.
+			entriesFit = whole === 0 ? Math.max(1, part) : part;
+			fits = entriesFit > 0 ? whole + 1 : whole;
+			if (entriesFit === 0) entriesFit = Infinity;
 		}
 		const observer = new ResizeObserver(count);
 		observer.observe(list);
@@ -176,8 +189,11 @@
 		return () => observer.disconnect();
 	}
 
-	/** Left out past the days that fit, without being taken out, so it is still there to measure. */
+	/** Left out past what fits, without being taken out, so it is still there to measure. */
 	const leftOut = (index: number) => (index >= fits ? 'invisible' : '');
+	/** The same for an entry of a day, the last of which may show only its newest ones. */
+	const entryLeftOut = (day: number, entry: number) =>
+		day === fits - 1 && entry >= entriesFit ? 'invisible' : '';
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
 	/** Ticked entries in this month; others stay ticked for when you come back to theirs. */
@@ -399,8 +415,9 @@
 			}}
 		>
 			<!--
-				Given less height than its days need, as beside the form, it shows the days that fit whole
-				and hides the rest without taking them out, so they can be measured when the room changes.
+				Given less height than its days need, as beside the form, it shows the entries that fit
+				whole and hides the rest without taking them out, so they can be measured when the room
+				changes.
 				While an entry is dragged it scrolls: the days with nothing logged open between the others
 				as it passes, and pushed those under them out of a list that could not follow.
 			-->
@@ -468,7 +485,7 @@
 								</div>
 
 								<ul class="divide-y divide-border/60">
-									{#each day.entries as entry (entry.id)}
+									{#each day.entries as entry, entryIndex (entry.id)}
 										{const client = $derived(store.client(entry.clientId))}
 										<EntryDrag id={entry.id}>
 											{#snippet children(drag)}
@@ -486,6 +503,7 @@
 														: undefined}
 													pastMidnight={startsPastMidnight({ day: day.worked, entry })}
 													class={[
+														entryLeftOut(index, entryIndex),
 														entry.id === justAdded && 'just-added',
 														drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
 														drag.isDragging &&
