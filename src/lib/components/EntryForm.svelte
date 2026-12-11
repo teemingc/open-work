@@ -143,12 +143,15 @@
 	// differs from it, and not when a time field was only tabbed through or was set back.
 	let freshTime = $state(initial.fresh);
 	const timesDirty = $derived(rowStart !== freshTime || rowEnd !== freshTime);
-	/** A new entry's times are not the ones the form would start with now, as when an hour has passed. */
+	/**
+	 * A new entry's start is outside the current hour, as when an hour has passed, and is not the one
+	 * the form would start with now. The end is left out, as changing it is how an entry is filled in.
+	 */
 	const behind = $derived.by(() => {
 		if (entry) return false;
 		eachMinute();
-		const current = nextStart(rowDate);
-		return rowStart !== current || rowEnd !== current;
+		const hour = String(new Date().getHours()).padStart(2, '0');
+		return rowStart.slice(0, 2) !== hour && rowStart !== nextStart(rowDate);
 	});
 	let rowHours = $state<number | undefined>(initial.hours);
 	const items: WorkRef[] = $state([...initial.items]);
