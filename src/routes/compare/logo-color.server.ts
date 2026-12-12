@@ -1,4 +1,3 @@
-import { Resvg } from '@cf-wasm/resvg';
 import { cached, type Cached } from '#lib/server/cache.js';
 import { dominantColor, logoTone, type LogoTint } from './logo-color';
 
@@ -38,6 +37,8 @@ async function readTint(imageUrl: string): Promise<LogoTint> {
 	const bytes = Buffer.from(await response.arrayBuffer());
 	if (bytes.length > MAX_BYTES) return NO_TINT;
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}"><image width="${SIZE}" height="${SIZE}" href="data:${type};base64,${bytes.toString('base64')}"/></svg>`;
+	// Loaded here, as Node can't load the Worker build's WebAssembly when SvelteKit analyses the build.
+	const { Resvg } = await import('@cf-wasm/resvg');
 	const drawn = (await Resvg.async(svg)).render();
 	return { color: dominantColor(drawn.pixels), tone: logoTone(drawn.pixels) };
 }
