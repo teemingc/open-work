@@ -35,11 +35,15 @@
 	const ON_HEAT = { ink: 'fill-(--heat-ink)', onInk: 'fill-background dark:fill-foreground' };
 	/**
 	 * A day's fill: the two colours its distance from the target falls between, mixed by how far it is
-	 * from one to the other, so every half hour shifts the shade and no two days share a band.
+	 * from one to the other, so every half hour shifts the shade and no two days share a band. A
+	 * weekend or holiday has no target, so its hours run from yellow to red at a full day's target and
+	 * are never green.
 	 */
-	function shade(hours: number) {
-		const off = hoursPerDay > 0 ? Math.min(1, Math.abs(hours - hoursPerDay) / hoursPerDay) : 0;
-		const at = off * (STOPS.length - 1);
+	function shade(hours: number, workday: boolean) {
+		const ofTarget = (part: number) => (hoursPerDay > 0 ? Math.min(1, part / hoursPerDay) : 0);
+		const at = workday
+			? ofTarget(Math.abs(hours - hoursPerDay)) * (STOPS.length - 1)
+			: 1 + ofTarget(hours) * (STOPS.length - 2);
 		const from = Math.min(Math.floor(at), STOPS.length - 2);
 		const share = Math.round((at - from) * 100);
 		return `color-mix(in oklch, ${STOPS[from + 1]} ${share}%, ${STOPS[from]})`;
@@ -65,16 +69,20 @@
 		summary.days.map((day) => {
 			const hours =
 				day.logged > 0 ? day.logged : day.kind === 'work' && day.date <= today ? 0 : null;
-			const off = day.kind !== 'work' && day.logged === 0;
+			const workday = day.kind === 'work';
+			const off = !workday && day.logged === 0;
 			return {
 				date: parseIsoDate(day.date),
 				hours,
+				workday,
 				off,
 				isToday: day.date === today,
 				status: hours
-					? hours === hoursPerDay
-						? `${formatHours(hours)} h, on target`
-						: `${formatHours(hours)} h, ${formatHours(Math.abs(hours - hoursPerDay))} h ${hours > hoursPerDay ? 'over' : 'under'} the target`
+					? !workday
+						? `${formatHours(hours)} h on ${day.kind === 'weekend' ? 'a weekend' : (day.name ?? 'a holiday')}`
+						: hours === hoursPerDay
+							? `${formatHours(hours)} h, on target`
+							: `${formatHours(hours)} h, ${formatHours(Math.abs(hours - hoursPerDay))} h ${hours > hoursPerDay ? 'over' : 'under'} the target`
 					: off
 						? (day.name ?? 'Day off')
 						: hours === 0
@@ -152,8 +160,9 @@
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
 			Each day's hours against the {formatHours(hoursPerDay)} h target: green on it, shading through yellow
-			and orange the further from it, short or over, to red with nothing logged. A day off is hatched,
-			and a day still to come is grey. Under each column, what that weekday has averaged so far.
+			and orange the further from it, short or over, to red with nothing logged. Hours on a weekend or
+			holiday are never green: yellow for a little, red for a full day. A day off is hatched, and a day
+			still to come is grey. Under each column, what that weekday has averaged so far.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
@@ -235,7 +244,7 @@
 														>
 															{#snippet children({ cells, cellSize })}
 																{#each cells as square (square.date.getTime())}
-																	{@const { hours, off, isToday } =
+																	{@const { hours, workday, off, isToday } =
 																		square.data as (typeof days)[number]}
 																	<!--
 																	Each fill has the ink that reads on it. The date of a day still to come is
@@ -253,7 +262,7 @@
 																		y={square.y}
 																		width={cellSize}
 																		height={cellSize}
-																		fill={hours === null ? 'var(--muted)' : shade(hours)}
+																		fill={hours === null ? 'var(--muted)' : shade(hours, workday)}
 																		class="touch-pan-y stroke-border"
 																		onpointerdown={(event: PointerEvent) => {
 																			if (event.pointerType === 'mouse') return;
