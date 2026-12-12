@@ -33,10 +33,6 @@
 			<Card.Title>Take-home</Card.Title>
 			<Card.Description class="tabular-nums">
 				The year could end around {formatMoney(earnings.projected, earnings.currency)} gross.
-				<!-- The month under way is left out of the average, which the column cannot say. -->
-				{#if average?.pay && average.months < summary.months.length}
-					A month is the average of the {average.months === 1 ? 'one' : average.months} finished.
-				{/if}
 			</Card.Description>
 		</Card.Header>
 		<!-- Fills the card when it is stretched to the height of the chart beside it. -->

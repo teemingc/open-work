@@ -212,7 +212,7 @@
 -->
 <SettingsSection
 	title="Clients"
-	description="Who you work for, what they pay an hour, and how often you invoice them. Archive a client you no longer work for to keep its logged time."
+	description="Who you work for, what they pay an hour, and how often you invoice them."
 	action={clients.length > 0 ? add : undefined}
 >
 	{#if clients.length === 0}

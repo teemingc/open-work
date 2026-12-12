@@ -19,7 +19,9 @@ test('deleting the Google Drive copy is offered only while signed in to Google',
 }) => {
 	await page.goto('/settings/data');
 	await page.getByRole('button', { name: 'Delete all data' }).click();
-	await expect(page.getByRole('dialog')).toContainText('copy in your Google Drive are not touched');
+	await expect(page.getByRole('dialog')).toContainText(
+		'copy in your Google Drive and your expenses on Open Collective stay'
+	);
 	await expect(page.getByLabel('Also delete the copy in Google Drive')).toHaveCount(0);
 
 	await signInToGoogle(page);

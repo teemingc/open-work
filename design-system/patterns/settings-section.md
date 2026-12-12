@@ -6,7 +6,7 @@ A titled part of a settings page, such as Clients, Public holidays or Open Colle
 
 - Every section of a page under `/settings` is a [`SettingsSection`](../../src/lib/components/SettingsSection.svelte), never a `Card`.
 - Sections are separated by a rule (`border-t`, none above the first) and `py-8`, which the component sets. Pages stack them with no gap of their own.
-- The title is an `h2`. The description says what the section is for and anything the fields do not show; it never repeats a label.
+- The title is an `h2`. The description, if any, is one short sentence on what the fields do not show (AGENTS.md, Helper text rules).
 - The section's action, such as Add client or the year select, goes in the `action` snippet. It sits at the top right of the section's header: at the end of the title's row while the header is above the content, and under the description once the header has a column of its own (DESIGN.md's rule for a list's add button).
 
 ### Why not a card

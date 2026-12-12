@@ -65,7 +65,6 @@
 	const granted = $derived(data.grants.reduce((sum, grant) => sum + grant.amount, 0));
 	const ownMoney = $derived(received < granted);
 	const monthly = $derived(data.commitments.reduce((sum, c) => sum + c.monthly, 0));
-	const firstGrant = $derived(data.grants[0]?.date);
 	const lastGrant = $derived(data.grants.at(-1)?.date);
 	/** Full months since it last gave. */
 	const sinceLast = $derived(lastGrant ? monthsBetween(new Date(lastGrant), now) : 0);
@@ -228,27 +227,22 @@
 	<Alert.Description>
 		<p>
 			{#if ownMoney && quiet && lastGrant}
-				Its last contribution on Open Collective was {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
+				Last contribution {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
 					new Date(lastGrant)
 				)}.
 			{:else if reduced}
-				Contributed {money.format(reduced.recent)} in the past 12 months, which is {money.format(
-					reduced.previous - reduced.recent
-				)} less compared to {money.format(reduced.previous)} in the 12 months before.
+				{money.format(reduced.recent)} in the past 12 months, down from {money.format(
+					reduced.previous
+				)}.
 			{:else}
-				{#if ownMoney}
-					It directly contributes to {people
-						? 'open source projects and their maintainers'
-						: 'other collectives'} from its own funds.
-				{:else if people}
-					Almost everything it receives goes on to open source projects and their maintainers.
-				{:else}
-					Almost everything it receives goes on to other projects on Open Collective.
-				{/if}
 				{#if quiet && lastGrant}
-					Its last contribution was {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
+					Last contribution {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
 						new Date(lastGrant)
 					)}.
+				{:else if ownMoney}
+					Contributes from its own funds.
+				{:else}
+					Passes on almost everything it receives.
 				{/if}
 			{/if}
 		</p>
@@ -263,10 +257,7 @@
 			<Card.Title>
 				{people ? 'Projects and maintainers it funds' : 'Collectives it funds'}
 			</Card.Title>
-			<Card.Description>
-				Each {people ? 'one' : 'collective'} it contributes to, sized by the total amount, with the smallest
-				enlarged so their logos can be seen.
-			</Card.Description>
+			<Card.Description>Sized by the total contributed.</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<LogoPack {recipients} {linked} slug={data.slug} currency={data.currency} />
@@ -279,9 +270,7 @@
 				{#if year.stopped}
 					<Card.Title>Contribution impact</Card.Title>
 					<Card.Description>
-						How long {money.format(wouldAdd)} a year, contributed as it did in the year to {dayMonthYear.format(
-							new Date(year.to)
-						)}, would keep each project going at what it spends a month.
+						How long {money.format(wouldAdd)} a year would keep each project going.
 					</Card.Description>
 				{:else}
 					<Card.Title>Contribution impact</Card.Title>
@@ -307,15 +296,10 @@
 	<Card.Header>
 		<Card.Title>Contributions over time</Card.Title>
 		<Card.Description>
-			{const span = $derived(
-				firstGrant && lastGrant
-					? `All its contributions from ${dayMonthYear.format(new Date(firstGrant))} to ${dayMonthYear.format(new Date(lastGrant))}`
-					: 'What it has contributed so far'
-			)}
 			{#if ahead.length}
-				{span}, and how long it can keep up its monthly contributions.
+				What it has contributed, and how long it can keep going.
 			{:else if ownMoney}
-				{span}.
+				What it has contributed so far.
 			{:else}
 				What it has received and contributed so far.
 			{/if}

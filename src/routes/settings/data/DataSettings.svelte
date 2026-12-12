@@ -406,8 +406,8 @@
 <SettingsSection
 	title="Delete all data"
 	description={sync.account
-		? 'Removes your settings and work log from this browser, and the copy in your Google Drive if you choose, and signs you out of Open Collective and Google. Your expenses on Open Collective stay.'
-		: 'Removes your settings and work log from this browser and signs you out of Open Collective and Google. The copy in your Google Drive and your expenses on Open Collective stay.'}
+		? 'Removes your settings and work log, optionally from Google Drive too, and signs you out.'
+		: 'Removes your settings and work log from this browser and signs you out.'}
 >
 	<div>
 		<Button
@@ -426,13 +426,9 @@
 			<Dialog.Title>Delete all data?</Dialog.Title>
 			<Dialog.Description>
 				{#if sync.account && deleteDrive}
-					This removes every setting and the work log kept in this browser and in your Google Drive,
-					and signs you out of Open Collective and Google. Expenses on Open Collective are not
-					touched.
+					Your expenses on Open Collective stay.
 				{:else}
-					This removes every setting and the work log kept in this browser, and signs you out of
-					Open Collective and Google. Expenses on Open Collective and the work log copy in your
-					Google Drive are not touched.
+					The copy in your Google Drive and your expenses on Open Collective stay.
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>

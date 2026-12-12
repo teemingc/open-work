@@ -51,6 +51,16 @@ Read [DESIGN.md](DESIGN.md) before UI work. It links the design rules, tokens an
 - `<label>` elements must be associated with an input
 - when adding a toggle to hide/show elements, use `<details>` and `<summary>` instead of `<button>` and conditional logic
 
+## Helper text rules
+
+Card, dialog and settings descriptions, field hints and notes under tables follow these:
+
+- one short sentence at most, and often none, like "Hours per day against the 8 h target, with each weekday's average below."
+- say only what the screen does not already show
+- don't explain colours, shading, hatching or other visual cues: they are picked to be understood without it
+- no lists of cases or branches spelled out in prose
+- check how well-known sites word similar UI first: GitHub's contribution graph has a title and a Less–More legend, no paragraph
+
 ## TypeScript rules
 
 - functions with 4 or more positional arguments should use a single destructured argument instead

@@ -122,8 +122,7 @@
 				{/if}
 			{:else if failure}
 				<p class="mt-3 max-w-2xl text-pretty text-muted-foreground">
-					The standings could not be gathered from Open Collective. {failure.message} The next try carries
-					on from where this one stopped.
+					The standings could not be gathered from Open Collective: {failure.message}
 				</p>
 			{:else}
 				<p class="mt-3 max-w-2xl text-pretty text-muted-foreground">
@@ -349,9 +348,8 @@
 				</table>
 			</div>
 			<p class="mt-3 max-w-2xl text-sm text-pretty text-muted-foreground">
-				Includes those who have contributed {money.format(MIN_CONTRIBUTION)} or more in the past two years
-				directly through Open Source Collective, Open Source Europe and NumFOCUS: the {contributors.length}
-				who gave the most.
+				The top {contributors.length} who gave {money.format(MIN_CONTRIBUTION)} or more in the past two
+				years.
 			</p>
 		</section>
 	{/if}

@@ -224,8 +224,6 @@
 		</table>
 	</div>
 	<p class="mt-3 max-w-2xl text-sm text-pretty text-muted-foreground">
-		Contributions and expenses are averages of the last {AVERAGE_MONTHS} months, and the change is those
-		months' contributions against the {AVERAGE_MONTHS} before. Money left is how long the balance lasts
-		at those averages.
+		Monthly averages over the last {AVERAGE_MONTHS} months.
 	</p>
 </section>

@@ -364,8 +364,7 @@
 			<Alert.Root>
 				<Alert.Title>Amounts are not converted</Alert.Title>
 				<Alert.Description>
-					These collectives hold their money in {currencies.join(' and ')}. Each amount is in its
-					collective's own currency, so the lines and bars compare the numbers as they are.
+					Each amount is in its collective's own currency: {currencies.join(' or ')}.
 				</Alert.Description>
 			</Alert.Root>
 		{/if}

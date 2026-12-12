@@ -111,11 +111,9 @@
 				<Dialog.Title>Sign out and clear this browser?</Dialog.Title>
 				<Dialog.Description>
 					{#if google}
-						Signs you out of Open Collective and Google and removes your work log and settings from
-						this browser. The copy in your Google Drive stays.
+						The copy in your Google Drive stays.
 					{:else}
-						Signs you out of Open Collective and removes your work log and settings from this
-						browser. They are not in Google Drive, so they will be gone.
+						Your work log is not in Google Drive, so it will be gone.
 					{/if}
 				</Dialog.Description>
 			</Dialog.Header>

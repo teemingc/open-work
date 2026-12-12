@@ -152,8 +152,7 @@
 					</Button>
 				</div>
 				<p class="text-xs text-muted-foreground">
-					Without a token only your public activity is found. Any token that can read your account
-					works.
+					Without a token only your public activity is found.
 				</p>
 				{#if githubMessage}
 					<p
@@ -185,10 +184,7 @@
 					<input {...fields.repositories[index].as('hidden', repository)} />
 				{/each}
 				<ChipInput id="repositories" values={repositories} onchange={save} />
-				<p class="text-xs text-muted-foreground">
-					Leave empty to include every repository in the organization. Press Enter after each name,
-					for example kit.
-				</p>
+				<p class="text-xs text-muted-foreground">Leave empty to include every repository.</p>
 			</div>
 		</SettingsSection>
 	{/snippet}

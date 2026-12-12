@@ -251,7 +251,7 @@
 						/>
 						{#if draft.averagedRate}
 							<p id="rate-source" class="text-sm text-muted-foreground">
-								Averaged from your work log. Each entry bills at its own rate.
+								Averaged from your work log.
 							</p>
 						{/if}
 					</div>

@@ -103,9 +103,6 @@
 				{/if}
 				{money.format(lastYear)} in the last year and
 				{money.format(thisYear)} so far in {now.getUTCFullYear()}.
-				{#if approved || pending}
-					Not paid yet: {money.format(approved)} approved, {money.format(pending)} awaiting approval.
-				{/if}
 			{/if}
 		</Card.Description>
 	</Card.Header>
