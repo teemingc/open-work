@@ -20,7 +20,7 @@
 	import BackerWaffle from './BackerWaffle.svelte';
 	import LogoMark from './LogoMark.svelte';
 	import { stackMarks } from './mark-stack.js';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 	import { getGivingNow, type IncomeSources } from '#lib/collective-stats.remote.js';
 
 	let {

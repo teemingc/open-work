@@ -8,7 +8,7 @@
 	import { GIFT_KINDS, type Recipient } from '#lib/grants.js';
 	import type { LinkedProject } from './linked-project.svelte';
 	import LogoMark from './LogoMark.svelte';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
 		recipients,

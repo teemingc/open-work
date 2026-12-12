@@ -5,11 +5,13 @@
 	import { onMount } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import {
+		ArrowLeftRight,
 		CalendarClock,
 		ExternalLink,
 		ShieldCheck,
@@ -475,7 +477,14 @@
 		The search comes first, as a tool for the whole page, so the collective's name has the whole
 		line and leads straight into what is shown about it.
 	-->
-	<CollectiveSearch name="Find another collective" slug={data.slug} />
+	<!-- The comparison starts from this collective, with room to add the ones to hold it against. -->
+	<div class="flex items-end gap-2">
+		<CollectiveSearch name="Find another collective" slug={data.slug} />
+		<Button variant="outline" href={resolve(`/compare?c=${data.slug}`)} class="shrink-0">
+			<ArrowLeftRight />
+			Compare
+		</Button>
+	</div>
 
 	<!-- The logo and name open the collective on Open Collective; the icon says it leaves the app. -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- external site -->

@@ -149,6 +149,8 @@
 	 */
 	function current(path: '/collective' | '/contributors' | WorkPath): 'page' | 'true' | undefined {
 		if (path === '/collective' && pathname === '/') return 'page';
+		// Comparing collectives is part of looking them up.
+		if (path === '/collective' && pathname === '/compare') return 'true';
 		if (pathname === path) return path === '/collective' ? 'true' : 'page';
 		if (pathname.startsWith(`${path}/`)) return 'true';
 		return undefined;

@@ -11,7 +11,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import { compactFormat, moneyFormat } from '#lib/chart-format.js';
 	import { monthEnd, transactionsUrl, type Forecast, type Month } from '#lib/financials.js';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 	import YearOnYearLegend from './YearOnYearLegend.svelte';
 
 	let {

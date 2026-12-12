@@ -13,7 +13,7 @@
 		periodPhrase
 	} from '#lib/chart-format.js';
 	import { categoriesByMonth, transactionsUrl, type Payout } from '#lib/financials.js';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
 		slug,

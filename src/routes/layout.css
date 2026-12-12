@@ -192,6 +192,15 @@
 	--heat-4: oklch(0.69 0.17 22);
 	--heat-ink: #0f172a;
 	--chart-balance: #0c2764;
+	/* Compared collectives take their logo's colour within these lightnesses, so it reads on the
+	   card, or a spare of another hue, as shades of one hue would read as a ranking. */
+	--compare-l-min: 0.4;
+	--compare-l-max: 0.66;
+	--compare-1: var(--chart-1);
+	--compare-2: var(--chart-expenses-1);
+	--compare-3: var(--status-paid);
+	--compare-4: var(--attention);
+	--compare-5: var(--chart-2);
 }
 
 .dark {
@@ -243,6 +252,13 @@
 	--ring-done-from: oklch(0.55 0.17 155);
 	--ring-done-to: oklch(0.88 0.23 130);
 	--chart-balance: #8fb4ff;
+	--compare-l-min: 0.68;
+	--compare-l-max: 0.88;
+	--compare-1: var(--chart-1);
+	--compare-2: var(--chart-expenses-1);
+	--compare-3: var(--status-paid);
+	--compare-4: var(--attention);
+	--compare-5: var(--chart-2);
 }
 
 @theme inline {

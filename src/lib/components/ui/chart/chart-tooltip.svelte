@@ -26,6 +26,7 @@
 		nameKey,
 		color,
 		link,
+		ranked = false,
 		...restProps
 	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLDivElement>>> & {
 		hideLabel?: boolean;
@@ -34,6 +35,11 @@
 		nameKey?: string;
 		labelKey?: string;
 		hideIndicator?: boolean;
+		/**
+		 * Lists the series largest first, as lines that cross are read by where they stand at the
+		 * point, rather than in the order they were given, which suits a stack.
+		 */
+		ranked?: boolean;
 		labelClassName?: string;
 		/** A point's transactions on Open Collective, for the tooltip to link to. */
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,9 +65,10 @@
 
 	// Filter to series with defined values (important for item-based charts like Pie/Arc
 	// where only the hovered item has a value)
-	const visibleSeries = $derived(
-		chartCtx.tooltip.series.filter((s: TooltipPayload) => s.value !== undefined)
-	);
+	const visibleSeries = $derived.by(() => {
+		const series = chartCtx.tooltip.series.filter((s: TooltipPayload) => s.value !== undefined);
+		return ranked ? series.sort((a, b) => Number(b.value) - Number(a.value)) : series;
+	});
 
 	const formattedLabel = $derived.by(() => {
 		if (hideLabel || !visibleSeries?.length) return null;

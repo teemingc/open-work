@@ -15,7 +15,7 @@
 		type Round,
 		type RoundGift
 	} from '#lib/grants.js';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
 		points,

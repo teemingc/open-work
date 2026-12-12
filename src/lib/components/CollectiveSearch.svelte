@@ -24,7 +24,8 @@
 		email,
 		onemail,
 		busy = false,
-		invalid = false
+		invalid = false,
+		disabled = false
 	}: {
 		/** The field's name, like "Find another collective". */
 		name: string;
@@ -54,6 +55,8 @@
 		onemail?: (email: string) => void;
 		busy?: boolean;
 		invalid?: boolean;
+		/** Kept in its place but not usable, like when no more collectives can be picked. */
+		disabled?: boolean;
 	} = $props();
 
 	/** Wait for a pause in typing, so each keystroke is not a request to Open Collective. */
@@ -187,6 +190,7 @@
 			class={[
 				'flex items-center rounded-md border bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
 				invalid && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
+				disabled && 'cursor-not-allowed opacity-50',
 				field ? 'min-h-11 gap-2.5 px-3.5' : 'min-h-9 gap-2 px-3 pointer-coarse:min-h-10'
 			]}
 		>
@@ -229,6 +233,7 @@
 						aria-expanded={listed}
 						aria-controls={listed ? listId : undefined}
 						aria-invalid={invalid || undefined}
+						{disabled}
 						value={onchoose && !open ? shown : term}
 					/>
 				{/snippet}

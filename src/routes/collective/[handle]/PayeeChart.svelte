@@ -29,7 +29,7 @@
 		type Payout
 	} from '#lib/financials.js';
 	import { dataBackground } from './data-background';
-	import MoneyRow from './MoneyRow.svelte';
+	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
 		slug,

@@ -31,6 +31,9 @@
 		<p class="text-muted-foreground">See its balance, runway and who funds it.</p>
 	</div>
 	<CollectiveSearch name="Look up a collective" nameShown={false} field suggestions={false} />
+	<p class="-mt-1 text-center text-sm text-muted-foreground md:-mt-3">
+		or <a href={resolve('/compare')} class="text-foreground underline">compare collectives</a>
+	</p>
 	<nav aria-labelledby="suggested-heading" class="overflow-hidden rounded-xl border bg-card">
 		<h2 id="suggested-heading" class="sr-only">Suggested collectives</h2>
 		<ul class="divide-y">
