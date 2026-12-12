@@ -24,10 +24,7 @@
 	);
 </script>
 
-<SettingsSection
-	title="Public holidays"
-	description="Holidays are taken off the working days. Import your country's or state's list, then fix anything that differs."
->
+<SettingsSection title="Public holidays">
 	{#snippet action()}
 		<Label for="year" class="sr-only">Year</Label>
 		<Select.Root type="single" bind:value={year}>
@@ -60,7 +57,7 @@
 
 <SettingsSection
 	title="Days off a year"
-	description="A month you work less than expected uses some of them up, and the year's pace is only behind once they run out."
+	description="Short months use these up before the year falls behind."
 >
 	<div class="flex flex-wrap items-end gap-4">
 		<div class="w-32 space-y-1.5">

@@ -159,10 +159,7 @@
 	<Card.Header>
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
-			Each day's hours against the {formatHours(hoursPerDay)} h target: green on it, shading through yellow
-			and orange the further from it, short or over, to red with nothing logged. Hours on a weekend or
-			holiday are never green: yellow for a little, red for a full day. A day off is hatched, and a day
-			still to come is grey. Under each column, what that weekday has averaged so far.
+			Hours against the {formatHours(hoursPerDay)} h target, with each weekday's average below.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">

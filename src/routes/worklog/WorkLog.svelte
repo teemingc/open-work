@@ -262,9 +262,6 @@
 					<h2 class="font-display text-2xl font-medium text-(--heading)">
 						Add a client to start logging
 					</h2>
-					<Empty.Description>
-						Who you work for and what an hour costs them, so your hours count towards earnings.
-					</Empty.Description>
 				</Empty.Header>
 				<Empty.Content>
 					<Button href={resolve('/settings/clients')}>Add a client</Button>

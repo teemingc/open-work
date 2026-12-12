@@ -263,10 +263,7 @@
 			<Card.Title>
 				{people ? 'Projects and maintainers it funds' : 'Collectives it funds'}
 			</Card.Title>
-			<Card.Description>
-				Each {people ? 'one' : 'collective'} it contributes to, sized by the total amount, with the smallest
-				enlarged so their logos can be seen.
-			</Card.Description>
+			<Card.Description>Sized by the total contributed.</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<LogoPack {recipients} {linked} slug={data.slug} currency={data.currency} />
@@ -279,9 +276,7 @@
 				{#if year.stopped}
 					<Card.Title>Contribution impact</Card.Title>
 					<Card.Description>
-						How long {money.format(wouldAdd)} a year, contributed as it did in the year to {dayMonthYear.format(
-							new Date(year.to)
-						)}, would keep each project going at what it spends a month.
+						How long {money.format(wouldAdd)} a year would keep each project going.
 					</Card.Description>
 				{:else}
 					<Card.Title>Contribution impact</Card.Title>

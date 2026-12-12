@@ -81,10 +81,7 @@
 
 <!-- The cookies say so in the first render, before Open Collective or Google answer. -->
 {#if (await hasSession()) || openCollective || google}
-	<SettingsSection
-		title="Sign out"
-		description="Signs you out of Open Collective and Google and removes your work log and settings from this browser."
-	>
+	<SettingsSection title="Sign out" description="Signs you out and clears this browser.">
 		<div>
 			<Button variant="outline" class="w-full @md/settings:w-auto" onclick={() => (open = true)}>
 				<LogOut /> Sign out
@@ -111,11 +108,10 @@
 				<Dialog.Title>Sign out and clear this browser?</Dialog.Title>
 				<Dialog.Description>
 					{#if google}
-						Signs you out of Open Collective and Google and removes your work log and settings from
-						this browser. The copy in your Google Drive stays.
+						Removes your work log and settings from this browser. The copy in Google Drive stays.
 					{:else}
-						Signs you out of Open Collective and removes your work log and settings from this
-						browser. They are not in Google Drive, so they will be gone.
+						Removes your work log and settings from this browser. There's no copy in Google Drive,
+						so they'll be gone.
 					{/if}
 				</Dialog.Description>
 			</Dialog.Header>

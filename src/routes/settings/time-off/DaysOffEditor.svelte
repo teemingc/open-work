@@ -166,8 +166,7 @@
 		</summary>
 		<div class="mt-1 space-y-3">
 			<p class="text-muted-foreground">
-				One per line: a date (2026-07-07 or 07/07/2026) and a name, separated by a comma or a tab.
-				Rows copied from a spreadsheet work. A day already listed is updated.
+				One per line, like 2026-12-25, Christmas. Rows pasted from a spreadsheet work.
 			</p>
 			<div class="space-y-1.5">
 				<Label for="{id}-paste">Rows</Label>

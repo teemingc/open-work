@@ -150,7 +150,7 @@
 
 <SettingsSection
 	title="Deductions"
-	description="Taken from what you earn each month, like income tax or a pension, to show what you take home."
+	description="Like income tax or a pension, to show what you take home."
 >
 	{#snippet action()}
 		<Button

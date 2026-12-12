@@ -43,7 +43,7 @@ test('signing out saves to Drive first, clears this browser and offers to sign o
 	await page.goto('/');
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('The copy in your Google Drive stays.');
+	await expect(dialog).toContainText('The copy in Google Drive stays.');
 	const cleared = page.waitForResponse('**/auth/clear');
 	await dialog.getByRole('button', { name: 'Sign out and clear' }).click();
 

@@ -122,8 +122,7 @@
 				{/if}
 			{:else if failure}
 				<p class="mt-3 max-w-2xl text-pretty text-muted-foreground">
-					The standings could not be gathered from Open Collective. {failure.message} The next try carries
-					on from where this one stopped.
+					The standings could not be gathered from Open Collective. {failure.message}
 				</p>
 			{:else}
 				<p class="mt-3 max-w-2xl text-pretty text-muted-foreground">
