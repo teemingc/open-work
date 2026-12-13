@@ -166,7 +166,7 @@
 		</summary>
 		<div class="mt-1 space-y-3">
 			<p class="text-muted-foreground">
-				One per line: a date and a name, like 2026-07-07, Founders' Day.
+				One per line, like 2026-12-25, Christmas. Rows pasted from a spreadsheet work.
 			</p>
 			<div class="space-y-1.5">
 				<Label for="{id}-paste">Rows</Label>

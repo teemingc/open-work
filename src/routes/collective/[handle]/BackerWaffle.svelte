@@ -5,13 +5,16 @@
 	let {
 		backers,
 		money,
-		period
+		period,
+		topShare
 	}: {
 		/** Top backers, biggest first, and an "others" row without a slug. */
 		backers: { slug: string; name: string; amount: number; channel: boolean }[];
 		money: Intl.NumberFormat;
 		/** When the contributions were made, like "in the last year". */
 		period: string;
+		/** The biggest single backer's share of the total, from 0 to 1, or 0 to leave it unsaid. */
+		topShare: number;
 	} = $props();
 
 	// Categorical hues in a fixed order for named backers, as in the other charts, then fading shades of the
@@ -84,6 +87,9 @@
 		<Card.Title>Contributor share</Card.Title>
 		<Card.Description>
 			Each square is 1% of contributions {period}.
+			{#if topShare}
+				The biggest contributed {percent.format(topShare)} of the total.
+			{/if}
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">

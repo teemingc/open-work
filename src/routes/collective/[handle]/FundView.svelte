@@ -65,6 +65,7 @@
 	const granted = $derived(data.grants.reduce((sum, grant) => sum + grant.amount, 0));
 	const ownMoney = $derived(received < granted);
 	const monthly = $derived(data.commitments.reduce((sum, c) => sum + c.monthly, 0));
+	const firstGrant = $derived(data.grants[0]?.date);
 	const lastGrant = $derived(data.grants.at(-1)?.date);
 	/** Full months since it last gave. */
 	const sinceLast = $derived(lastGrant ? monthsBetween(new Date(lastGrant), now) : 0);
@@ -231,9 +232,9 @@
 					new Date(lastGrant)
 				)}.
 			{:else if reduced}
-				{money.format(reduced.recent)} in the past 12 months, down from {money.format(
-					reduced.previous
-				)}.
+				Contributed {money.format(reduced.recent)} in the past 12 months, which is {money.format(
+					reduced.previous - reduced.recent
+				)} less compared to {money.format(reduced.previous)} in the 12 months before.
 			{:else}
 				{#if quiet && lastGrant}
 					Last contribution {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
@@ -296,10 +297,15 @@
 	<Card.Header>
 		<Card.Title>Contributions over time</Card.Title>
 		<Card.Description>
+			{const span = $derived(
+				firstGrant && lastGrant
+					? `All its contributions from ${dayMonthYear.format(new Date(firstGrant))} to ${dayMonthYear.format(new Date(lastGrant))}`
+					: 'What it has contributed so far'
+			)}
 			{#if ahead.length}
-				What it has contributed, and how long it can keep going.
+				{span}, and how long it can keep up its monthly contributions.
 			{:else if ownMoney}
-				What it has contributed so far.
+				{span}.
 			{:else}
 				What it has received and contributed so far.
 			{/if}

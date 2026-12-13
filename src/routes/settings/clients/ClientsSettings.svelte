@@ -212,7 +212,7 @@
 -->
 <SettingsSection
 	title="Clients"
-	description="Who you work for, what they pay an hour, and how often you invoice them."
+	description="Who you work for and what they pay."
 	action={clients.length > 0 ? add : undefined}
 >
 	{#if clients.length === 0}
@@ -225,10 +225,6 @@
 				<h3 class="font-display text-2xl font-medium text-(--heading)">
 					{archived.length > 0 ? 'No clients right now' : 'Add your first client'}
 				</h3>
-				<Empty.Description>
-					Give it a name and what it pays an hour, and the hours you log for it count towards
-					earnings.
-				</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
 				<Button onclick={addFirstClient}><Plus /> Add a client</Button>

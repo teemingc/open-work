@@ -128,6 +128,9 @@
 		const share = total ? amount / total : 0;
 		return amount > 0 && share < 0.01 ? '<1%' : percent.format(share);
 	};
+	/** The biggest single backer: not the others together, nor a platform passing on many gifts. */
+	const biggest = $derived(backers.find((backer) => backer.slug && !backer.channel));
+	const topShare = $derived(total && biggest ? biggest.amount / total : 0);
 
 	const contributionsUrl = ({ month }: { month: string }) =>
 		transactionsUrl({ slug, month, kinds: CONTRIBUTION_KINDS });
@@ -289,9 +292,10 @@
 		<Card.Header>
 			<Card.Title>Contributions</Card.Title>
 			<Card.Description>
-				No contributions {periodPhrase(months) || 'yet'}{#if received >= 1}, though {money.format(
-						received
-					)} came in other ways{/if}.
+				No contributions {periodPhrase(months) || 'yet'}.
+				{#if received >= 1}
+					{money.format(received)} arrived without being recorded as contributions.
+				{/if}
 			</Card.Description>
 		</Card.Header>
 	</Card.Root>
@@ -315,9 +319,11 @@
 						<Card.Description>
 							{money.format(total)} contributed {periodPhrase(months)}, {percent.format(
 								total ? recurring / total : 0
-							)} of it recurring{#if transferred}, {total - transferred < 0.005
-									? 'all'
-									: money.format(transferred)} moved from other balances{/if}.
+							)} of it from recurring contributions.
+							{#if transferred}
+								{total - transferred < 0.005 ? 'All of it' : money.format(transferred)} was moved from
+								other accounts' balances on Open Collective, not paid in.
+							{/if}
 						</Card.Description>
 					</Card.Header>
 					<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
@@ -378,9 +384,12 @@
 							<Card.Title>Recurring contributors</Card.Title>
 							<Card.Description>
 								{activeNow}
-								{activeNow === 1 ? 'contributes' : 'contribute'} regularly now{#if started || stopped};
-									{started}
-									started and {stopped} stopped {periodPhrase(months)}{/if}.
+								{activeNow === 1 ? 'contributes' : 'contribute'} regularly now.
+								{#if started || stopped}
+									{started} started and {stopped} stopped {periodPhrase(months)}.
+								{:else}
+									None started or stopped {periodPhrase(months)}.
+								{/if}
 							</Card.Description>
 						</Card.Header>
 						<Card.Content class="flex flex-col gap-3 px-2 pt-4 sm:px-6 sm:pt-6">
@@ -601,6 +610,10 @@
 				<Card.Description>
 					<!-- Says the period first, as every figure below, the others' split included, covers it. -->
 					What each contributor contributed {periodPhrase(months)}, and how often.
+					<!-- On a collective the share panel says this, beside the shares it is about. -->
+					{#if topShare && backersOnly}
+						The biggest contributed {percent.format(topShare)} of the total.
+					{/if}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -799,7 +812,12 @@
 
 		<!-- What share each backer, platform and everyone else gives. A fund's few backers are clear without it. -->
 		{#if !backersOnly}
-			<BackerWaffle backers={income.backers[range]} {money} period={periodPhrase(months)} />
+			<BackerWaffle
+				backers={income.backers[range]}
+				{money}
+				period={periodPhrase(months)}
+				{topShare}
+			/>
 		{/if}
 	</div>
 {/if}

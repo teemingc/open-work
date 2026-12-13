@@ -151,9 +151,10 @@
 		<Card.Title>Expenses by category</Card.Title>
 		{#if !series.length}
 			<Card.Description>
-				No expenses paid {periodPhrase(months) || 'yet'}{#if spent >= 1}, though {money.format(
-						spent
-					)} went out in other ways{/if}.
+				No expenses paid {periodPhrase(months) || 'yet'}.
+				{#if spent >= 1}
+					Expenses of {money.format(spent)} were used in other ways, such as contributing to other collectives.
+				{/if}
 			</Card.Description>
 		{/if}
 	</Card.Header>

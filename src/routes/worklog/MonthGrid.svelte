@@ -159,7 +159,7 @@
 	<Card.Header>
 		<Card.Title>By weekday</Card.Title>
 		<Card.Description>
-			Hours per day against the {formatHours(hoursPerDay)} h target, with each weekday's average below.
+			Hours against the {formatHours(hoursPerDay)} h target, with each weekday's average below.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">

@@ -364,7 +364,7 @@
 			<Alert.Root>
 				<Alert.Title>Amounts are not converted</Alert.Title>
 				<Alert.Description>
-					Each amount is in its collective's own currency: {currencies.join(' or ')}.
+					Each is shown in its own currency: {currencies.join(' and ')}.
 				</Alert.Description>
 			</Alert.Root>
 		{/if}

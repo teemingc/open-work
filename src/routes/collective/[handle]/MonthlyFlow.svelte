@@ -145,9 +145,9 @@
 			{:else}
 				Contributions of {money.format(totals.income)} and expenses of {money.format(
 					totals.expenses
-				)} over {totals.months} months{#if me}, {percent.format(
-						totals.expenses ? totals.mine / totals.expenses : 0
-					)} of it to you{/if}.
+				)} over {totals.months} months{#if me}. {money.format(totals.mine)}
+					({percent.format(totals.expenses ? totals.mine / totals.expenses : 0)}) of expenses went
+					to you{/if}.
 			{/if}
 		</Card.Description>
 	</Card.Header>

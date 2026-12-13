@@ -24,7 +24,7 @@
 	);
 </script>
 
-<SettingsSection title="Public holidays" description="Taken off the working days.">
+<SettingsSection title="Public holidays">
 	{#snippet action()}
 		<Label for="year" class="sr-only">Year</Label>
 		<Select.Root type="single" bind:value={year}>
@@ -57,7 +57,7 @@
 
 <SettingsSection
 	title="Days off a year"
-	description="The year's pace is only behind once these run out."
+	description="Short months use these up before the year falls behind."
 >
 	<div class="flex flex-wrap items-end gap-4">
 		<div class="w-32 space-y-1.5">

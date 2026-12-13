@@ -180,7 +180,7 @@
 
 <SettingsSection
 	title="Google Drive"
-	description="Keeps your work log and settings in sync through your Google Drive."
+	description="Syncs your work log and settings through Google Drive."
 >
 	{#if sync.state === 'unavailable'}
 		<p class="text-sm text-muted-foreground">
@@ -296,10 +296,7 @@
 	</div>
 {/snippet}
 
-<SettingsSection
-	title="Backup"
-	description="Your work log and settings as a file, to keep or to move to another browser."
->
+<SettingsSection title="Backup" description="Back up or move your work log and settings.">
 	<div class="flex flex-wrap gap-x-6 gap-y-2">
 		{@render part({
 			id: 'export-work-log',
@@ -406,8 +403,8 @@
 <SettingsSection
 	title="Delete all data"
 	description={sync.account
-		? 'Removes your settings and work log, optionally from Google Drive too, and signs you out.'
-		: 'Removes your settings and work log from this browser and signs you out.'}
+		? 'Clears this browser, and your Google Drive copy if you choose.'
+		: 'Clears this browser and signs you out.'}
 >
 	<div>
 		<Button
@@ -426,9 +423,11 @@
 			<Dialog.Title>Delete all data?</Dialog.Title>
 			<Dialog.Description>
 				{#if sync.account && deleteDrive}
-					Your expenses on Open Collective stay.
+					Removes your work log and settings from this browser and Google Drive, and signs you out.
+					Your Open Collective expenses stay.
 				{:else}
-					The copy in your Google Drive and your expenses on Open Collective stay.
+					Removes your work log and settings from this browser, and signs you out. Your Google Drive
+					copy and Open Collective expenses stay.
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>

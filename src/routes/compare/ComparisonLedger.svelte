@@ -224,6 +224,7 @@
 		</table>
 	</div>
 	<p class="mt-3 max-w-2xl text-sm text-pretty text-muted-foreground">
-		Monthly averages over the last {AVERAGE_MONTHS} months.
+		Monthly averages over the last {AVERAGE_MONTHS} months. Change compares them with the {AVERAGE_MONTHS}
+		before.
 	</p>
 </section>

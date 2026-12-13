@@ -53,13 +53,7 @@ Read [DESIGN.md](DESIGN.md) before UI work. It links the design rules, tokens an
 
 ## Helper text rules
 
-Card, dialog and settings descriptions, field hints and notes under tables follow these:
-
-- one short sentence at most, and often none, like "Hours per day against the 8 h target, with each weekday's average below."
-- say only what the screen does not already show
-- don't explain colours, shading, hatching or other visual cues: they are picked to be understood without it
-- no lists of cases or branches spelled out in prose
-- check how well-known sites word similar UI first: GitHub's contribution graph has a title and a Less–More legend, no paragraph
+- helper text follows DESIGN.md's rule: one short sentence at most, often none, saying only what the screen does not show, never explaining colours or other visual cues
 
 ## TypeScript rules
 

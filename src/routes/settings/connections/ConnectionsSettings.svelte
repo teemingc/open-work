@@ -66,7 +66,7 @@
 	{#snippet children({ save })}
 		<SettingsSection
 			title="Open Collective"
-			description="Lists the expenses you have sent and lets you submit new ones straight to the collective."
+			description="Submit expenses and see the ones you sent."
 		>
 			<div class="space-y-1.5" id="oc-connection">
 				{#if me === undefined && !meQuery.error}
@@ -129,7 +129,7 @@
 
 		<SettingsSection
 			title="GitHub"
-			description="Optional. Fills the work log with the PRs and issues you touched in each period."
+			description="Optional. Fills the work log with your PRs and issues."
 		>
 			<div class="space-y-1.5">
 				<Label for="github-token">Personal access token</Label>
@@ -151,9 +151,7 @@
 						Check token
 					</Button>
 				</div>
-				<p class="text-xs text-muted-foreground">
-					Without a token only your public activity is found.
-				</p>
+				<p class="text-xs text-muted-foreground">Without a token, only public activity is found.</p>
 				{#if githubMessage}
 					<p
 						class="flex items-center gap-1.5 text-sm {githubMessage.ok
@@ -184,7 +182,9 @@
 					<input {...fields.repositories[index].as('hidden', repository)} />
 				{/each}
 				<ChipInput id="repositories" values={repositories} onchange={save} />
-				<p class="text-xs text-muted-foreground">Leave empty to include every repository.</p>
+				<p class="text-xs text-muted-foreground">
+					Press Enter after each name. Leave empty for all.
+				</p>
 			</div>
 		</SettingsSection>
 	{/snippet}

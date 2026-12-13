@@ -145,7 +145,9 @@
 	<Dialog.Content>
 		<Dialog.Header>
 			<Dialog.Title>Delete {removing && label(removing)}?</Dialog.Title>
-			<Dialog.Description>The time in your work log stays.</Dialog.Description>
+			<Dialog.Description>
+				Its period will be suggested again for the next invoice. The time in your work log stays.
+			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (removing = undefined)}>Keep it</Button>
