@@ -22,6 +22,16 @@
 			"id": "8045022794264a459303e9455b39ba04"
 		}
 	],
+	// Branch builds run `wrangler preview`, which fails without this. A namespace of their own keeps
+	// a branch's figures out of the cache the live site reads.
+	"previews": {
+		"kv_namespaces": [
+			{
+				"binding": "OC_CACHE",
+				"id": "49af7b91e29b49f4929285a887659021"
+			}
+		]
+	},
 	// `wrangler dev` loads only these from `.env`, warning about any missing. The personal token is
 	// optional, but without it a local Worker asks Open Collective anonymously, 10 requests a minute.
 	"secrets": {
