@@ -54,7 +54,8 @@
 						/>
 						<span class="min-w-0 flex-1">
 							<span class="block font-medium">{collective.name}</span>
-							<span class="block text-sm text-muted-foreground">
+							<!-- Two lines at most: Astro's own description ran to six on a phone. -->
+							<span class="line-clamp-2 text-sm text-muted-foreground">
 								{collective.about}
 							</span>
 						</span>
