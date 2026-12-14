@@ -105,12 +105,8 @@
 				<div class="mt-3 grid max-w-2xl text-pretty text-muted-foreground">
 					{#each summaries as summary (summary.by)}
 						<p class={['col-start-1 row-start-1', { invisible: summary.by !== by }]}>
-							These {summary.count} contributors have contributed a total of {money.format(
-								summary.sum
-							)}
-							to projects and maintainers {summary.by === 'recent'
-								? 'in the past 12 months'
-								: 'since joining Open Collective'}.
+							{summary.count} contributors gave {money.format(summary.sum)} to projects and maintainers
+							{summary.by === 'recent' ? 'in the past 12 months' : 'since joining Open Collective'}.
 						</p>
 					{/each}
 				</div>

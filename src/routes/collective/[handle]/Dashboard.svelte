@@ -354,7 +354,7 @@
 		return `${made}, ${count > before ? 'up' : 'down'} from ${before}`;
 	});
 
-	/** The line under the forecast's title: the months left, and what the forecast counts. */
+	/** The line under the forecast's title: what the forecast counts. */
 	const forecastBasis = $derived.by(() => {
 		if (income && result.avgNet >= 0) {
 			return result.avgExpenses
@@ -362,9 +362,7 @@
 				: 'With no recent expenses, every contribution adds to the balance.';
 		}
 		const basis = income ? 'current recurring contributors' : `the last ${result.basis} months`;
-		return result.zeroDate
-			? `About ${runwayLength(runwayMonths ?? 0)} left based on ${basis}.`
-			: `Based on ${basis}.`;
+		return `Based on ${basis}.`;
 	});
 
 	/** Spells out the runway badge, so the months left say where they come from. */
@@ -404,7 +402,7 @@
 			tone: result.avgNet >= 0 ? 'text-status-paid' : runningLow ? 'text-destructive' : undefined,
 			// With nothing spent, a share of expenses says nothing, so it says that instead.
 			note: result.avgExpenses
-				? `${income ? 'Average recurring contributions cover' : 'Average contributions cover'} ${percent.format(result.avgIncome / result.avgExpenses)} of expenses`
+				? `${income ? 'Recurring contributions cover' : 'Contributions cover'} ${percent.format(result.avgIncome / result.avgExpenses)} of expenses`
 				: `No expenses over the last ${result.basis} months`,
 			badge: trendBadge({
 				change: trends.net,
@@ -416,7 +414,7 @@
 		{
 			label: income ? 'Recurring contributions' : 'Contributions',
 			value: money.format(result.avgIncome),
-			note: `Average over the last ${result.basis} months`,
+			note: `${result.basis}-month average`,
 			badge: trendBadge({
 				change: trends.income,
 				goodWhen: 'up',
@@ -444,7 +442,7 @@
 			value: money.format(result.avgExpenses),
 			note: awaitingApproval
 				? `${money.format(awaitingApproval)} more awaits approval`
-				: `Average over the last ${result.basis} months`,
+				: `Over the last ${result.basis} months`,
 			badge: trendBadge({
 				change: trends.expenses,
 				goodWhen: 'down',
