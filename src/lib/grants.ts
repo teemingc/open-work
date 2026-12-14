@@ -130,6 +130,11 @@ export interface Family {
 	slugs: Set<string>;
 	/** The slugs of those who run its own accounts. */
 	admins: Set<string>;
+	/**
+	 * Whether those who run `slugs` have been asked for. Once only, of the giver itself: those who
+	 * run a project of one of its funds, which joins `slugs` later, do not run the giver's accounts.
+	 */
+	asked?: boolean;
 }
 
 /** An account given to, with what it was given in all. */
@@ -180,7 +185,9 @@ function mostlyPaidFor({ amount, received }: Given): boolean {
  * A collective is not the giver's own for that alone, as a small project is often paid for by one
  * sponsor. It is when one of those who run it also runs another of the giver's own accounts, or
  * another collective the giver mostly paid for: Chrome's funds pay contractors through four
- * collectives that one person at Chrome runs.
+ * collectives that one person at Chrome runs. The giver itself counts as one of its own accounts:
+ * the Tahoe-LAFS Software Foundation put in most of what the Tahoe-LAFS collective received, and
+ * one person runs both.
  *
  * A project or event belongs to whoever owns the account it is part of, whatever it was given:
  * Sentry paid for most of the Rust Fund, which is a project of Open Source Collective's own funds.
@@ -216,12 +223,14 @@ export function ownFunds(
 /** How many accounts one query asks about, as Open Collective refuses over 100 aliases. */
 const STANDING_BATCH = 20;
 
-/** An account's backers, with what each gave it in all, and those who run it. */
+/**
+ * What an account gave itself in all, and those who run it. Each is asked for by name rather than
+ * found among its members: webpack's first 100 backers and admins hold three of its five admins.
+ */
 type Members = {
 	slug: string;
-	members: {
-		nodes: { role: string; account: { slug: string } | null; totalDonations: { value: number } }[];
-	};
+	self: { nodes: { totalDonations: { value: number } }[] };
+	admins: { nodes: { account: { slug: string } | null }[] };
 } | null;
 
 /** Sends a query to Open Collective. */
@@ -232,8 +241,8 @@ type AskOpenCollective = <R>(request: {
 
 /**
  * `ownFunds` of `nodes`, after asking Open Collective who runs each account the giver mostly paid
- * for and what it added to itself. Slugs are written into the query, as JSON strings. Asks nothing
- * when there is no such account.
+ * for and what it added to itself, and who runs the giver's own accounts in `family`. Slugs are
+ * written into the query, as JSON strings. Asks nothing when there is no such account.
  */
 export async function findOwnFunds({
 	nodes,
@@ -252,12 +261,17 @@ export async function findOwnFunds({
 			.map(({ fund }) => fund.slug)
 	);
 	const standings: Record<string, Standing> = {};
-	for (let i = 0; i < slugs.size; i += STANDING_BATCH) {
-		const accounts = [...slugs]
+	const givers = family && !family.asked ? [...family.slugs] : [];
+	// A person who gives runs their own account, with no admins listed.
+	for (const slug of givers) family?.admins.add(slug);
+	const asked = slugs.size ? [...new Set([...slugs, ...givers])] : [];
+	if (family && asked.length) family.asked = true;
+	for (let i = 0; i < asked.length; i += STANDING_BATCH) {
+		const accounts = asked
 			.slice(i, i + STANDING_BATCH)
 			.map(
 				(slug, n) =>
-					`f${n}: account(slug: ${JSON.stringify(slug)}, throwIfMissing: false) { slug members(role: [BACKER, ADMIN], limit: 100) { nodes { role account { slug } totalDonations { value } } } }`
+					`f${n}: account(slug: ${JSON.stringify(slug)}, throwIfMissing: false) { slug self: memberOf(account: { slug: ${JSON.stringify(slug)} }, role: [BACKER], limit: 1) { nodes { totalDonations { value } } } admins: members(role: [ADMIN], limit: 100) { nodes { account { slug } } } }`
 			);
 		const result = await ask<Record<string, Members>>({
 			query: `query Standings { ${accounts.join('\n')} }`,
@@ -265,16 +279,15 @@ export async function findOwnFunds({
 		});
 		for (const account of Object.values(result)) {
 			if (!account) continue;
-			const members = account.members.nodes;
 			standings[account.slug] = {
-				selfFunded:
-					members.find(
-						(member) => member.role === 'BACKER' && member.account?.slug === account.slug
-					)?.totalDonations.value ?? 0,
-				admins: members.flatMap((member) =>
-					member.role === 'ADMIN' && member.account ? [member.account.slug] : []
+				selfFunded: account.self.nodes[0]?.totalDonations.value ?? 0,
+				admins: account.admins.nodes.flatMap((member) =>
+					member.account ? [member.account.slug] : []
 				)
 			};
+			if (givers.includes(account.slug)) {
+				for (const admin of standings[account.slug].admins) family?.admins.add(admin);
+			}
 		}
 	}
 	return ownFunds(nodes, standings, family);

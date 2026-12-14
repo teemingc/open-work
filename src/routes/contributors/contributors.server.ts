@@ -253,7 +253,7 @@ export async function advance(progress: ScanProgress, budget: Budget): Promise<v
 	}
 }
 
-const KEY = 'contributors:scan:v8';
+const KEY = 'contributors:scan:v9';
 
 /** Where a scan under way keeps its progress between runs. */
 const progressStore = kvStore<ScanProgress>(`${KEY}:progress`);

@@ -223,12 +223,8 @@ describe('ownFunds of a fund that added money to itself', () => {
 				return {
 					f0: {
 						slug: 'amp',
-						members: {
-							nodes: [
-								{ role: 'BACKER', account: { slug: 'google' }, totalDonations: { value: 60 } },
-								{ role: 'BACKER', account: { slug: 'amp' }, totalDonations: { value: 158 } }
-							]
-						}
+						self: { nodes: [{ totalDonations: { value: 158 } }] },
+						admins: { nodes: [] }
 					}
 				} as R;
 			}
@@ -236,6 +232,50 @@ describe('ownFunds of a fund that added money to itself', () => {
 		expect(funds).toEqual([{ slug: 'amp', name: 'AMP' }]);
 		expect(asked).toHaveLength(1);
 		expect(asked[0]).toContain('account(slug: "amp"');
+	});
+
+	it('finds the collective the giver mostly paid for that one of its own admins runs', async () => {
+		const collective = (slug: string): GrantNode => ({
+			createdAt: '2025-03-01T00:00:00Z',
+			netAmount: { value: -900 },
+			oppositeAccount: {
+				slug,
+				name: slug,
+				imageUrl: null,
+				type: 'COLLECTIVE',
+				stats: { totalAmountSpent: null, totalAmountReceived: { value: 1000 } }
+			},
+			order: null
+		});
+		const admins = (slug: string, admin: string) => ({
+			slug,
+			self: { nodes: [] },
+			admins: { nodes: [{ account: { slug: admin } }] }
+		});
+		const funds = await findOwnFunds({
+			nodes: [collective('tahoe-lafs'), collective('vite')],
+			ask: async <R>() =>
+				({
+					f0: admins('tahoe-lafs', 'brian'),
+					f1: admins('vite', 'evan'),
+					f2: admins('tahoe-foundation', 'brian')
+				}) as R,
+			family: { slugs: new Set(['tahoe-foundation']), admins: new Set() }
+		});
+		expect(funds.map((fund) => fund.slug)).toEqual(['tahoe-lafs']);
+	});
+
+	it('asks who runs the giver once, however many passes look for its funds', async () => {
+		const asked: string[] = [];
+		const family = { slugs: new Set(['google']), admins: new Set<string>() };
+		const ask = async <R>({ query }: { query: string }) => {
+			asked.push(query);
+			return {} as R;
+		};
+		await findOwnFunds({ nodes: [amp], ask, family });
+		await findOwnFunds({ nodes: [amp], ask, family });
+		expect(asked[0]).toContain('account(slug: "google"');
+		expect(asked[1]).not.toContain('account(slug: "google"');
 	});
 });
 
