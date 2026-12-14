@@ -65,7 +65,6 @@
 	const granted = $derived(data.grants.reduce((sum, grant) => sum + grant.amount, 0));
 	const ownMoney = $derived(received < granted);
 	const monthly = $derived(data.commitments.reduce((sum, c) => sum + c.monthly, 0));
-	const firstGrant = $derived(data.grants[0]?.date);
 	const lastGrant = $derived(data.grants.at(-1)?.date);
 	/** Full months since it last gave. */
 	const sinceLast = $derived(lastGrant ? monthsBetween(new Date(lastGrant), now) : 0);
@@ -228,7 +227,7 @@
 	<Alert.Description>
 		<p>
 			{#if ownMoney && quiet && lastGrant}
-				Its last contribution on Open Collective was {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
+				Last contribution {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
 					new Date(lastGrant)
 				)}.
 			{:else if reduced}
@@ -236,19 +235,14 @@
 					reduced.previous - reduced.recent
 				)} less compared to {money.format(reduced.previous)} in the 12 months before.
 			{:else}
-				{#if ownMoney}
-					It directly contributes to {people
-						? 'open source projects and their maintainers'
-						: 'other collectives'} from its own funds.
-				{:else if people}
-					Almost everything it receives goes on to open source projects and their maintainers.
-				{:else}
-					Almost everything it receives goes on to other projects on Open Collective.
-				{/if}
 				{#if quiet && lastGrant}
-					Its last contribution was {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
+					Last contribution {runwayLength(sinceLast)} ago, on {dayMonthYear.format(
 						new Date(lastGrant)
 					)}.
+				{:else if ownMoney}
+					Contributes from its own funds.
+				{:else}
+					Passes on almost everything it receives.
 				{/if}
 			{/if}
 		</p>
@@ -263,7 +257,6 @@
 			<Card.Title>
 				{people ? 'Projects and maintainers it funds' : 'Collectives it funds'}
 			</Card.Title>
-			<Card.Description>Sized by the total contributed.</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<LogoPack {recipients} {linked} slug={data.slug} currency={data.currency} />
@@ -280,9 +273,7 @@
 					</Card.Description>
 				{:else}
 					<Card.Title>Contribution impact</Card.Title>
-					<Card.Description>
-						How this fund's contributions help sustain a collective.
-					</Card.Description>
+					<Card.Description>How much of each project's yearly spending it covers.</Card.Description>
 				{/if}
 			</Card.Header>
 			<Card.Content>
@@ -301,20 +292,6 @@
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Contributions over time</Card.Title>
-		<Card.Description>
-			{const span = $derived(
-				firstGrant && lastGrant
-					? `All its contributions from ${dayMonthYear.format(new Date(firstGrant))} to ${dayMonthYear.format(new Date(lastGrant))}`
-					: 'What it has contributed so far'
-			)}
-			{#if ahead.length}
-				{span}, and how long it can keep up its monthly contributions.
-			{:else if ownMoney}
-				{span}.
-			{:else}
-				What it has received and contributed so far.
-			{/if}
-		</Card.Description>
 	</Card.Header>
 	<Card.Content>
 		<GivingTimeline

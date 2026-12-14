@@ -609,8 +609,8 @@
 				<Card.Title>Contribution frequency</Card.Title>
 				<Card.Description>
 					<!-- Says the period first, as every figure below, the others' split included, covers it. -->
-					What each contributor contributed {periodPhrase(months)}, and how often.
-					<!-- On a collective the share panel says this, beside the shares it is about. -->
+					Totals {periodPhrase(months)}.
+					<!-- On a collective the share panel shows this, beside the shares it is about. -->
 					{#if topShare && backersOnly}
 						The biggest contributed {percent.format(topShare)} of the total.
 					{/if}
@@ -812,12 +812,7 @@
 
 		<!-- What share each backer, platform and everyone else gives. A fund's few backers are clear without it. -->
 		{#if !backersOnly}
-			<BackerWaffle
-				backers={income.backers[range]}
-				{money}
-				period={periodPhrase(months)}
-				{topShare}
-			/>
+			<BackerWaffle backers={income.backers[range]} {money} />
 		{/if}
 	</div>
 {/if}

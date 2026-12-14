@@ -184,7 +184,10 @@
 		class="h-auto overflow-visible bg-transparent"
 	>
 		{#if nameShown && !id}
-			<label for={inputId} class="mb-1.5 block text-sm font-medium">{name}</label>
+			<!-- Hidden from screen readers, as `label` already names the field: they read the name twice. -->
+			<label for={inputId} class="mb-1.5 block text-sm font-medium" aria-hidden="true">
+				{name}
+			</label>
 		{/if}
 		<label
 			class={[

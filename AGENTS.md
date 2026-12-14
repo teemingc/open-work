@@ -51,6 +51,10 @@ Read [DESIGN.md](DESIGN.md) before UI work. It links the design rules, tokens an
 - `<label>` elements must be associated with an input
 - when adding a toggle to hide/show elements, use `<details>` and `<summary>` instead of `<button>` and conditional logic
 
+## Helper text rules
+
+- helper text follows DESIGN.md's rule: one short sentence at most, often none, saying only what the screen does not show, never explaining colours or other visual cues
+
 ## TypeScript rules
 
 - functions with 4 or more positional arguments should use a single destructured argument instead
