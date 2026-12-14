@@ -117,6 +117,20 @@ describe('yearlyRanks', () => {
 		expect(ranks.get('a')).toEqual([2, null, 1, null, null, null]);
 		expect(ranks.get('b')).toEqual([1, 1, null, null, null, 1]);
 	});
+
+	it('places by all contributed up to each year when running', () => {
+		const { ranks } = yearlyRanks(
+			toContributors([
+				// 50 of its 100 came before the years ranked.
+				node({ slug: 'a', recent: 0, previous: 0, total: 100, years: { 2022: 50 } }),
+				node({ slug: 'b', recent: 80, previous: 0, total: 120, years: { 2024: 40, 2026: 80 } })
+			]),
+			2026,
+			true
+		);
+		expect(ranks.get('a')).toEqual([1, 1, 1, 1, 1, 2]);
+		expect(ranks.get('b')).toEqual([null, null, null, 2, 2, 1]);
+	});
 });
 
 describe('contributorsQuery', () => {

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ArrowDown, ArrowUp, Minus } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, ArrowUpDown, Minus } from '@lucide/svelte';
 	import { flip } from 'svelte/animate';
-	import { cubicOut } from 'svelte/easing';
+	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { moneyFormat } from '#lib/chart-format.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { formatLongDate, toIsoDate } from '#lib/format.js';
 	import { MIN_CONTRIBUTION, standings, yearlyRanks, type RankBy } from './contributors';
 	import { getContributors } from './contributors.remote';
@@ -25,7 +26,56 @@
 	const by: RankBy = $derived(page.url.searchParams.get('by') === 'all-time' ? 'total' : 'recent');
 	const table = $derived(standings(contributors, by));
 	const ranked = $derived(table.filter((row) => row.rank));
-	const sum = $derived(ranked.reduce((total, row) => total + row.contributor[by], 0));
+	/** A heading that sorts the table. Rank stands for the amount ranked by, the other way up. */
+	type Column = RankBy | 'recipients' | 'name' | 'rank';
+	/** The column the table is in order of, when not the amount ranked by. */
+	const sort = $derived(page.url.searchParams.get('sort'));
+	const sortedBy: Exclude<Column, 'rank'> = $derived(
+		sort === 'recipients' || sort === 'name' ? sort : by
+	);
+	/** Whether the least comes first, or A before Z, as a second click on a column's heading asks. */
+	const ascending = $derived(page.url.searchParams.get('order') === 'asc');
+	/**
+	 * The table's rows in the order asked for. Those with no place stay last whichever way the
+	 * others run, except by name, where everyone has one.
+	 */
+	const rows = $derived.by(() => {
+		if (sortedBy === 'name') {
+			const names = table.toSorted((a, b) => b.contributor.name.localeCompare(a.contributor.name));
+			return ascending ? names.toReversed() : names;
+		}
+		const placed =
+			sortedBy === 'recipients'
+				? ranked.toSorted((a, b) => b.contributor.spread[by].count - a.contributor.spread[by].count)
+				: ranked;
+		return [...(ascending ? placed.toReversed() : placed), ...table.filter((row) => !row.rank)];
+	});
+	/** What a column's heading tells a screen reader of the table's order. */
+	function sortOf(column: Column) {
+		if (column === 'rank') {
+			// The first place is the most given, so places run the other way to amounts.
+			return sortedBy !== by ? undefined : ascending ? 'descending' : 'ascending';
+		}
+		return sortedBy !== column ? undefined : ascending ? 'ascending' : 'descending';
+	}
+
+	/** The query for the page ranked by `rankBy`, its table in order of `column`. */
+	function search(rankBy: RankBy, column: Exclude<Column, 'rank'> = rankBy, least = false) {
+		const params = [
+			rankBy === 'total' && 'by=all-time',
+			(column === 'recipients' || column === 'name') && `sort=${column}`,
+			least && 'order=asc'
+		].filter(Boolean);
+		return params.length ? (`?${params.join('&')}` as const) : '';
+	}
+	/** What each ranked gave, for the share chart. */
+	const shares = $derived(
+		ranked.map(({ contributor }) => ({
+			slug: contributor.slug,
+			name: contributor.name,
+			amount: contributor[by]
+		}))
+	);
 	/**
 	 * What those with anything to rank by gave, in either ranking. The sentence for each takes the same
 	 * room, so the toggle below it stays under the pointer.
@@ -58,10 +108,17 @@
 	);
 
 	const thisYear = $derived(new Date(result?.fetchedAt ?? Date.now()).getUTCFullYear());
-	const race = $derived(yearlyRanks(contributors, thisYear));
+	/**
+	 * Ranked by all time, the chart follows each place by all given up to each year, so it ends in
+	 * the table's order rather than showing the same yearly places under either ranking.
+	 */
+	const races = $derived({
+		recent: yearlyRanks(contributors, thisYear),
+		total: yearlyRanks(contributors, thisYear, true)
+	});
+	const race = $derived(races[by]);
 
 	const money = moneyFormat('USD');
-	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
 
 	let highlighted = $state<string | null>(null);
 	/**
@@ -78,9 +135,9 @@
 	const description =
 		'The companies and people that fund open source projects on Open Collective, ranked by how much they have contributed.';
 
-	const RANK_BY: { by: RankBy; label: string; search: '' | '?by=all-time' }[] = [
-		{ by: 'recent', label: 'Past 12 months', search: '' },
-		{ by: 'total', label: 'All time', search: '?by=all-time' }
+	const RANK_BY: { by: RankBy; label: string }[] = [
+		{ by: 'recent', label: 'Past 12 months' },
+		{ by: 'total', label: 'All time' }
 	];
 </script>
 
@@ -90,6 +147,76 @@
 	<meta name="description" content={description} />
 	<meta property="og:description" content={description} />
 </svelte:head>
+
+<!--
+	An amount with room for its bold form kept under it, so the columns keep their widths when the
+	ranking makes another column bold.
+-->
+{#snippet figure(amount: string)}
+	<span
+		data-bold={amount}
+		class="inline-flex flex-col items-end after:invisible after:h-0 after:font-medium after:content-[attr(data-bold)]"
+	>
+		{amount}
+	</span>
+{/snippet}
+
+<!-- A column's heading puts the table in its order, the most first. -->
+{#snippet sorter({
+	column,
+	label,
+	short
+}: {
+	column: Column;
+	label: string;
+	/** A shorter label for phones. */
+	short?: string;
+})}
+	{const order = $derived(sortOf(column))}
+	{const of = $derived(column === 'rank' ? by : column)}
+	<!--
+		A second click on the column sorted by turns its order around. The first puts the most first,
+		or A first for names.
+	-->
+	<a
+		href={resolve(
+			`/contributors${search(
+				of === 'recent' || of === 'total' ? of : by,
+				of,
+				order ? !ascending : column === 'name'
+			)}`
+		)}
+		data-sveltekit-reset="false"
+		data-sveltekit-replacestate
+		data-sveltekit-noscroll
+		class={[
+			'relative inline-flex items-center gap-1 after:absolute after:-inset-2 hover:text-foreground',
+			order && 'text-foreground'
+		]}
+	>
+		{#if short}
+			<span aria-hidden="true" class="sm:hidden">{short}</span>
+			<span class="max-sm:sr-only">{label}</span>
+		{:else}
+			{label}
+		{/if}
+		<!--
+			A phone has no room to spare, so only an order other than the usual is marked there: the
+			most first, which is also the first place first.
+		-->
+		{#if !order}
+			<ArrowUpDown size={12} class="opacity-60 max-sm:hidden" aria-hidden="true" />
+		{:else if order === 'ascending'}
+			<ArrowUp size={12} class={[column === 'rank' && 'max-sm:hidden']} aria-hidden="true" />
+		{:else}
+			<ArrowDown
+				size={12}
+				class={[column !== 'rank' && column !== 'name' && 'max-sm:hidden']}
+				aria-hidden="true"
+			/>
+		{/if}
+	</a>
+{/snippet}
 
 <article class="flex flex-col gap-4 md:gap-6">
 	<!--
@@ -134,7 +261,7 @@
 				<h2 id="rank-by-heading" class="sr-only">Rank by</h2>
 				{#each RANK_BY as option (option.by)}
 					<a
-						href={resolve(`/contributors${option.search}`)}
+						href={resolve(`/contributors${search(option.by)}`)}
 						data-sveltekit-reset="false"
 						data-sveltekit-replacestate
 						aria-current={by === option.by ? 'page' : undefined}
@@ -158,6 +285,8 @@
 				roomFor={chartedEither}
 				years={race.years}
 				ranks={race.ranks}
+				otherRanks={races[by === 'recent' ? 'total' : 'recent'].ranks}
+				running={by === 'total'}
 				partialYear={thisYear}
 				bind:highlighted
 			/>
@@ -181,32 +310,46 @@
 					</caption>
 					<thead class="text-xs">
 						<tr>
-							<th class="py-2 pr-1 pl-3 sm:pl-4">Rank</th>
-							<th class="px-3 py-2">Contributor</th>
-							<th class="px-3 py-2 text-right whitespace-nowrap">
-								{#if by === 'recent'}
-									<!-- Short enough for one line on a phone, where the column is narrowest. -->
-									<span aria-hidden="true" class="sm:hidden">12 months</span>
-									<span class="max-sm:sr-only">Past 12 months</span>
-								{:else}
-									All time
-								{/if}
+							<!-- Only the amount says how the table is sorted, as a table has one sorted column. -->
+							<th class="py-2 pr-1 pl-3 whitespace-nowrap sm:pl-4">
+								{@render sorter({ column: 'rank', label: 'Rank' })}
 							</th>
-							<th class="hidden w-1/4 px-3 py-2 md:table-cell">Share</th>
-							<th class="hidden py-2 pr-4 pl-3 text-right sm:table-cell">
-								{by === 'recent' ? 'All time' : 'Past 12 months'}
+							<th aria-sort={sortOf('name')} class="px-3 py-2">
+								{@render sorter({ column: 'name', label: 'Contributor' })}
+							</th>
+							<th
+								aria-sort={sortOf('recent')}
+								class={[
+									'px-3 py-2 text-right whitespace-nowrap',
+									by !== 'recent' && 'max-sm:hidden'
+								]}
+							>
+								<!-- Short enough for one line on a phone, where the column is narrowest. -->
+								{@render sorter({ column: 'recent', label: 'Past 12 months', short: '12 months' })}
+							</th>
+							<th aria-sort={sortOf('recipients')} class="hidden w-1/4 px-3 py-2 md:table-cell">
+								{@render sorter({ column: 'recipients', label: 'Recipients' })}
+							</th>
+							<th
+								aria-sort={sortOf('total')}
+								class={[
+									'py-2 pr-4 pl-3 text-right whitespace-nowrap',
+									by !== 'total' && 'max-sm:hidden'
+								]}
+							>
+								{@render sorter({ column: 'total', label: 'All time' })}
 							</th>
 						</tr>
 					</thead>
 					<tbody>
 						<!-- Rows slide to their new places when the ranking changes, so you can see who moved. -->
-						{#each table as { contributor, rank, moved } (contributor.slug)}
+						{#each rows as { contributor, rank, moved } (contributor.slug)}
 							{const amount = $derived(contributor[by])}
-							{const other = $derived(by === 'recent' ? contributor.total : contributor.recent)}
+							{const recipients = $derived(contributor.spread[by].count)}
 							<tr
 								animate:flip={{
 									duration: prefersReducedMotion.current ? 0 : 250,
-									easing: cubicOut
+									easing: cubicInOut
 								}}
 								class={{
 									followed: highlighted === contributor.slug || detailed === contributor.slug
@@ -302,20 +445,46 @@
 										too, and a tap opens who it went to.
 									-->
 									{#if rank}
-										<div class="mt-1.5 md:hidden">
-											<ShareBar
-												name={contributor.name}
-												length={amount / most}
-												spread={contributor.spread[by]}
-												onOpenChange={(open) => detail(contributor.slug, open)}
-											/>
+										<!--
+											A container, so the count drops its word where the column is narrow rather than
+											widening it: at a larger text size on a narrow phone, that pushed the amounts
+											off the table's edge.
+										-->
+										<div class="@container mt-1.5 md:hidden">
+											<div class="flex items-center gap-2">
+												<div class="flex-1">
+													<ShareBar
+														name={contributor.name}
+														length={amount / most}
+														spread={contributor.spread[by]}
+														onOpenChange={(open) => detail(contributor.slug, open)}
+													/>
+												</div>
+												{#if recipients}
+													<!-- The bar's own details say how many, for screen readers. -->
+													<span
+														aria-hidden="true"
+														class="text-xs whitespace-nowrap text-muted-foreground"
+													>
+														{recipients}
+														<span class="hidden @[8rem]:inline">
+															{recipients === 1 ? 'recipient' : 'recipients'}
+														</span>
+													</span>
+												{/if}
+											</div>
 										</div>
 									{/if}
 								</th>
+								<!-- Each amount keeps its column; a phone has room for the one ranked by. -->
 								<td
-									class={['px-3 py-2.5 text-right', rank ? 'font-medium' : 'text-muted-foreground']}
+									class={[
+										'px-3 py-2.5 text-right',
+										by === 'recent' && rank ? 'font-medium' : 'text-muted-foreground',
+										by !== 'recent' && 'max-sm:hidden'
+									]}
 								>
-									{money.format(amount)}
+									{@render figure(money.format(contributor.recent))}
 								</td>
 								<td class="hidden px-3 py-2.5 md:table-cell">
 									{#if rank}
@@ -329,14 +498,20 @@
 													onOpenChange={(open) => detail(contributor.slug, open)}
 												/>
 											</div>
-											<span class="min-w-9 text-right text-muted-foreground">
-												{percent.format(amount / sum)}
+											<span aria-hidden="true" class="min-w-9 text-right text-muted-foreground">
+												{recipients || ''}
 											</span>
 										</div>
 									{/if}
 								</td>
-								<td class="hidden py-2.5 pr-4 pl-3 text-right text-muted-foreground sm:table-cell">
-									{money.format(other)}
+								<td
+									class={[
+										'py-2.5 pr-4 pl-3 text-right',
+										by === 'total' && rank ? 'font-medium' : 'text-muted-foreground',
+										by !== 'total' && 'max-sm:hidden'
+									]}
+								>
+									{@render figure(money.format(contributor.total))}
 								</td>
 							</tr>
 						{/each}
@@ -349,6 +524,30 @@
 				who gave the most.
 			</p>
 		</section>
+
+		{#if shares.length > 1}
+			<section aria-labelledby="share-heading">
+				<h2
+					id="share-heading"
+					class="border-b-[3px] border-double border-rule pb-3 font-display text-2xl font-semibold text-primary"
+				>
+					Share of the top {shares.length}
+				</h2>
+				<!-- A fixed height, kept while the chart loads, so the page does not jump. -->
+				<div class="mt-4 h-80 rounded-xl border bg-card p-2 sm:p-6 @3xl/main:h-96 portrait:h-96">
+					{#await import('./ShareMap.svelte')}
+						<Skeleton class="size-full" />
+					{:then { default: ShareMap }}
+						<!-- Fades in from its skeleton, as the other charts do. -->
+						<div class="size-full animate-in duration-200 fade-in">
+							<ShareMap rows={shares} />
+						</div>
+					{:catch}
+						<p class="p-2 text-sm text-muted-foreground">Reload the page to see the chart.</p>
+					{/await}
+				</div>
+			</section>
+		{/if}
 	{/if}
 </article>
 

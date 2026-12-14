@@ -8,6 +8,8 @@
 		roomFor,
 		years,
 		ranks,
+		otherRanks,
+		running,
 		partialYear,
 		highlighted = $bindable()
 	}: {
@@ -18,7 +20,10 @@
 		years: number[];
 		/** Each slug's place in each of `years`, `null` in years it contributed nothing. */
 		ranks: Map<string, (number | null)[]>;
-
+		/** The places under the other ranking, which room is kept for too. */
+		otherRanks: Map<string, (number | null)[]>;
+		/** Whether a place is by all given up to each year, rather than in that year alone. */
+		running: boolean;
 		/** The year still in progress, labelled as such. */
 		partialYear: number;
 		/** The slug followed, from a line here or a row in the table. */
@@ -139,9 +144,9 @@
 		let rows = Math.max(
 			1,
 			...[...contributors, ...roomFor].flatMap((contributor) =>
-				(ranks.get(contributor.slug)?.slice(shown) ?? []).filter(
-					(rank): rank is number => rank !== null && rank <= MAX_PLACE
-				)
+				[ranks, otherRanks]
+					.flatMap((either) => either.get(contributor.slug)?.slice(shown) ?? [])
+					.filter((rank): rank is number => rank !== null && rank <= MAX_PLACE)
 			)
 		);
 		const last = x(visible.length - 1);
@@ -239,6 +244,29 @@
 	}
 
 	/**
+	 * Fades out a line or name that leaves, in half the time one takes to join. Under the other
+	 * ranking every line takes another shape, so the old ones fade out as the new fade in, rather
+	 * than the chart cutting while the table's rows slide. One on its way out is not followed: a
+	 * finger sliding over the chart would otherwise find it above the line taking its place.
+	 */
+	function leave(node: Element, what: 'line' | 'name'): TransitionConfig {
+		const fade = join(node, what);
+		return {
+			...fade,
+			duration: JOIN / 2,
+			css: (t, u) => `${fade.css?.(t, u)}; pointer-events: none`
+		};
+	}
+
+	/** The lines with a name to show, each with where it sits. */
+	function named(lines: Line[]): { line: Line; at: Point }[] {
+		return lines.flatMap((line) => {
+			const at = line.rest ?? line.end;
+			return at ? [{ line, at }] : [];
+		});
+	}
+
+	/**
 	 * Fades in a logo that arrives after its name, as it does on a slow connection or for a contributor
 	 * new to the chart, rather than letting it pop into the disc. One already loaded shows at once.
 	 */
@@ -265,8 +293,8 @@
 
 <!-- Read in place of the chart, which is hidden from screen readers. -->
 <p class="sr-only">
-	Each top contributor's place by the year, from {years[0]} to {partialYear}. The table below has
-	the figures.
+	Each top contributor's place by {running ? 'all given up to each year' : 'the year'}, from {years[0]}
+	to {partialYear}. The table below has the figures.
 </p>
 <div
 	class={['race', { intro }]}
@@ -306,7 +334,7 @@
 						Where a line leaves or joins the ranking: a short way below its place, as all the way to
 						the bottom would be a spike between two years.
 					-->
-					{const below = $derived((rank: number) => Math.min(y(rank) + DIP * ROW, height - 8))}
+					{const below = (rank: number) => Math.min(y(rank) + DIP * ROW, height - 8)}
 					<!-- Stretched across the gap between two years; the stroke keeps its width. -->
 					{#snippet curve({
 						from,
@@ -339,10 +367,11 @@
 					{#each shownYears as year, i (year)}
 						<line x1="{x(i)}%" x2="{x(i)}%" y1={TOP - 4} y2={height - 8} class="grid" />
 					{/each}
-					{#each inDrawingOrder(lines) as line (line.contributor.slug)}
+					{#each inDrawingOrder(lines) as line (`${running}:${line.contributor.slug}`)}
 						{const slug = line.contributor.slug}
 						<g
 							in:join={'line'}
+							out:leave={'line'}
 							role="presentation"
 							class={['line', { followed: highlighted === slug }]}
 							data-slug={slug}
@@ -407,40 +436,42 @@
 					{/each}
 				</svg>
 
-				{#each lines as line (line.contributor.slug)}
+				<!--
+					A name stays through a change of ranking and slides to its new place, as its row does in
+					the table, so its logo is not loaded again.
+				-->
+				{#each named(lines) as { line, at } (line.contributor.slug)}
 					{const slug = line.contributor.slug}
-					{const at = $derived(line.rest ?? line.end)}
-					{#if at}
-						<span
-							in:join={'name'}
-							role="presentation"
-							class={[
-								'label',
-								{
-									current: line.current,
-									followed: highlighted === slug,
-									faded: highlighted !== null && highlighted !== slug
-								}
-							]}
-							style:left="{at.x}%"
-							style:top="{y(at.rank)}px"
-							style:--tint={line.color}
-							data-slug={slug}
-							onpointerenter={(event) => follow(event, slug)}
-							onpointerleave={unfollow}
-						>
-							<!--
+					<span
+						in:join={'name'}
+						out:leave={'name'}
+						role="presentation"
+						class={[
+							'label',
+							{
+								current: line.current,
+								followed: highlighted === slug,
+								faded: highlighted !== null && highlighted !== slug
+							}
+						]}
+						style:left="{at.x}%"
+						style:top="{y(at.rank)}px"
+						style:--tint={line.color}
+						data-slug={slug}
+						onpointerenter={(event) => follow(event, slug)}
+						onpointerleave={unfollow}
+					>
+						<!--
 								Its logo where the line reaches this year, a disc in its colour without one. Not lazy:
 								the chart opens the page, and a lazy logo waits for layout, so it lands after its name.
 							-->
-							<span class="logo">
-								{#if line.contributor.imageUrl}
-									<img src={line.contributor.imageUrl} alt="" {@attach fadeInOnLoad} />
-								{/if}
-							</span>
-							<span class="name">{line.contributor.name}</span>
+						<span class="logo">
+							{#if line.contributor.imageUrl}
+								<img src={line.contributor.imageUrl} alt="" {@attach fadeInOnLoad} />
+							{/if}
 						</span>
-					{/if}
+						<span class="name">{line.contributor.name}</span>
+					</span>
 				{/each}
 			</div>
 		</div>
@@ -678,6 +709,12 @@
 		/* A little before the reveal reaches the last column, about 820ms in at any width. */
 		.intro .label {
 			animation: appear 450ms cubic-bezier(0.33, 1, 0.68, 1) 740ms backwards;
+		}
+		/* In and out when the ranking changes, in the time its line takes to fade in under it. */
+		.label {
+			transition:
+				left 200ms cubic-bezier(0.645, 0.045, 0.355, 1),
+				top 200ms cubic-bezier(0.645, 0.045, 0.355, 1);
 		}
 	}
 	/*

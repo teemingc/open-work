@@ -615,14 +615,23 @@ export function standings(contributors: Contributor[], by: RankBy): Standing[] {
 
 /**
  * Each contributor's place in each of the `YEARS_RANKED` years to `lastYear`, `null` in years it
- * contributed nothing.
+ * contributed nothing. With `running`, its place by all it had contributed by the end of each year
+ * instead, `null` before its first contribution, so the last year's places are the all-time ones.
  */
 export function yearlyRanks(
 	contributors: Contributor[],
-	lastYear: number
+	lastYear: number,
+	running = false
 ): { years: number[]; ranks: Map<string, (number | null)[]> } {
 	const years = Array.from({ length: YEARS_RANKED }, (_, i) => firstYear(lastYear) + i);
-	const byYear = years.map((year) => places(contributors, (c) => c.years[year] ?? 0));
+	/** Everything contributed less what later years added. Under a dollar is rounding. */
+	const byEndOf = (c: Contributor, year: number) => {
+		const later = years.reduce((sum, y) => (y > year ? sum + (c.years[y] ?? 0) : sum), 0);
+		return c.total - later < 1 ? 0 : c.total - later;
+	};
+	const byYear = years.map((year) =>
+		places(contributors, (c) => (running ? byEndOf(c, year) : (c.years[year] ?? 0)))
+	);
 	return {
 		years,
 		ranks: new Map(
