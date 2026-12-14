@@ -254,6 +254,38 @@
 				</Button>
 			</div>
 		</div>
+		<div class="mt-4 flex items-start gap-2">
+			<Checkbox
+				id="month-file"
+				class="mt-0.5"
+				checked={store.settings.monthFile}
+				onCheckedChange={(monthFile) => store.setSettings({ ...store.settings, monthFile })}
+			/>
+			<div class="space-y-1">
+				<Label for="month-file" class="leading-5 font-normal">
+					Keep a summary of this month in My Drive
+				</Label>
+				<p class="text-xs text-muted-foreground">
+					For apps you connect to your Drive, such as a phone widget.
+				</p>
+			</div>
+		</div>
+		{#if store.settings.monthFile && sync.monthFileError}
+			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+				<p class="flex items-start gap-1.5 text-sm text-destructive" role="alert">
+					<CloudAlert size={16} class="mt-0.5 shrink-0" aria-hidden="true" />{sync.monthFileError}
+				</p>
+				{#if sync.monthFileNeedsSignIn}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => signInWithGoogle(resolve('/settings/data'))}
+					>
+						Sign in again
+					</Button>
+				{/if}
+			</div>
+		{/if}
 	{:else}
 		{#if sync.state === 'error'}
 			<p class="flex items-start gap-1.5 text-sm text-destructive" role="alert">

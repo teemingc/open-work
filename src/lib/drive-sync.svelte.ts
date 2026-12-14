@@ -1,5 +1,13 @@
 import { isHttpError } from '@sveltejs/kit';
-import { getDriveStatus, pullWorkLog, pushWorkLog, type DriveStatus } from './drive.remote';
+import {
+	getDriveStatus,
+	pullWorkLog,
+	pushMonthFile,
+	pushWorkLog,
+	removeMonthFile,
+	type DriveStatus
+} from './drive.remote';
+import { monthFileToday } from './month-file';
 import { parseWorkLog, type WorkLogStore } from './worklog-store.svelte';
 import { mergeWorkLogs, sameWorkLog } from './worklog-merge';
 import { emptyWorkLog } from './worklog';
@@ -52,6 +60,26 @@ function rememberLinked(linked: boolean) {
 	}
 }
 
+const MONTH_FILE_KEY = 'open-work:month-file';
+
+/** The month summary this browser last saved to Drive, or `undefined` when it saved none. */
+function savedMonthFile(): string | undefined {
+	try {
+		return localStorage.getItem(MONTH_FILE_KEY) ?? undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function rememberMonthFile(json: string | undefined) {
+	try {
+		if (json === undefined) localStorage.removeItem(MONTH_FILE_KEY);
+		else localStorage.setItem(MONTH_FILE_KEY, json);
+	} catch {
+		// storage blocked so the summary is saved again on the next sync
+	}
+}
+
 /** The Google account signed in here: `null` when none, `undefined` until known. */
 const google = $state<{ account: DriveStatus['account'] | undefined }>({ account: undefined });
 let statusRequest: Promise<DriveStatus> | undefined;
@@ -101,6 +129,10 @@ export class DriveSync {
 	expired = $state(false);
 	/** When the last sync finished, in milliseconds. */
 	lastSynced = $state<number | undefined>();
+	/** Why the month's summary file could not be saved, while the work log itself synced. */
+	monthFileError = $state<string | undefined>();
+	/** A sign-in from before the summary file existed cannot make it. */
+	monthFileNeedsSignIn = $state(false);
 
 	#store: WorkLogStore;
 	#timer: ReturnType<typeof setTimeout> | undefined;
@@ -180,8 +212,33 @@ export class DriveSync {
 				if (email) rememberSyncedAccount(email);
 				rememberLinked(true);
 			} while (this.#again);
+			await this.#syncMonthFile();
 		}).finally(() => (this.#running = undefined));
 		return this.#running;
+	}
+
+	/** A failure here leaves the work log synced. */
+	async #syncMonthFile() {
+		const saved = savedMonthFile();
+		try {
+			if (this.#store.settings.monthFile) {
+				const json = JSON.stringify(monthFileToday($state.snapshot(this.#store.data)));
+				if (json !== saved) {
+					await pushMonthFile(json);
+					rememberMonthFile(json);
+				}
+			} else if (saved !== undefined) {
+				await removeMonthFile();
+				rememberMonthFile(undefined);
+			}
+			this.monthFileError = undefined;
+			this.monthFileNeedsSignIn = false;
+		} catch (err) {
+			this.monthFileNeedsSignIn = isHttpError(err, 403);
+			this.monthFileError = isHttpError(err)
+				? err.body.message
+				: 'Could not save the summary file.';
+		}
 	}
 
 	#schedulePush() {
@@ -250,6 +307,7 @@ export function driveSync(store: WorkLogStore): DriveSync {
 export function forgetDriveSync() {
 	sync?.stop();
 	google.account = null;
+	rememberMonthFile(undefined);
 	try {
 		localStorage.removeItem(ACCOUNT_KEY);
 	} catch {

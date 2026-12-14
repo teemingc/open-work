@@ -1,7 +1,7 @@
 import { command, form, getRequestEvent, query } from '$app/server';
 import * as v from 'valibot';
 import { getAuth, googleConfigured, withDrive } from '#lib/server/auth.js';
-import { deleteWorkLog } from '#lib/server/drive.js';
+import { deleteMonthFile, deleteWorkLog, DriveError } from '#lib/server/drive.js';
 import { clearToken } from '#lib/server/session.js';
 import { DEFAULT_SETTINGS, SettingsSchema, upgradeSettings, type Settings } from '#lib/settings.js';
 import { getMe } from '#lib/opencollective.remote.js';
@@ -70,7 +70,15 @@ export const clearAllData = form(
 	async ({ deleteDrive }) => {
 		const { cookies, request } = getRequestEvent();
 		// Before anything is signed out, so a failure leaves everything as it was.
-		if (deleteDrive) await withDrive(deleteWorkLog);
+		if (deleteDrive) {
+			await withDrive(async (token) => {
+				await deleteWorkLog(token);
+				// a sign-in from before the summary file existed is refused the listing and never made one
+				await deleteMonthFile(token).catch((err) => {
+					if (!(err instanceof DriveError && err.status === 403)) throw err;
+				});
+			});
+		}
 		cookies.delete(LEGACY_COOKIE, { path: '/' });
 		cookies.delete(COLLECTIVE_COOKIE, { path: '/' });
 		clearToken(cookies);

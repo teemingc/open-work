@@ -18,6 +18,9 @@ export const SettingsSchema = v.object({
 	hourlyRate: v.pipe(v.number('Enter a number'), v.minValue(0, 'Rate cannot be negative')),
 	currency: v.pipe(v.string(), v.regex(/^[A-Z]{3}$/, 'Use a three-letter code like USD')),
 
+	/** Keep a summary of the month in My Drive, for other apps connected to the Drive to read. */
+	monthFile: v.optional(v.boolean(), false),
+
 	/**
 	 * The one collective every invoice went to, before each client had its own. Only read to give
 	 * Open Collective clients without a collective this one; see `moveCollective`.

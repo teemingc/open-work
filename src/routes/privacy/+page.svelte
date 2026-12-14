@@ -70,13 +70,20 @@
 		<ul>
 			<li>
 				<strong>What we ask for:</strong> your basic profile (name, email address and picture), to
-				show who you are signed in as, and the <code>drive.appdata</code> scope, which lets the app read
-				and write files in a folder of your Drive set aside for this app.
+				show who you are signed in as, the <code>drive.appdata</code> scope, which lets the app read
+				and write files in a folder of your Drive set aside for this app, and the
+				<code>drive.file</code> scope, which lets it make files in My Drive and open only those.
 			</li>
 			<li>
 				<strong>How it is used:</strong> the app keeps one file there, <code>work-log.json</code>,
 				holding your work log. It cannot see, open or change any other file in your Drive, and other
 				apps cannot see this one.
+			</li>
+			<li>
+				<strong>The month summary:</strong> if you turn it on in Settings, the app also keeps
+				<code>open-work-month.txt</code> in My Drive, holding this month's hours, pace, days off and earnings.
+				Other apps you connect to your Drive can read it, which is what it is for. Turning it off deletes
+				it.
 			</li>
 			<li>
 				<strong>Where it is kept:</strong> your Google session and access tokens are kept in an encrypted
@@ -132,7 +139,9 @@
 			<li>
 				To remove the Drive copy and revoke access, open
 				<a href="https://myaccount.google.com/connections">your Google account's connections</a>,
-				choose Open Work and remove its access, which also deletes its hidden app data.
+				choose Open Work and remove its access, which also deletes its hidden app data. The month
+				summary, if you turned it on, is an ordinary file in My Drive: turn it off first, or delete
+				it there.
 			</li>
 		</ul>
 

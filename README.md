@@ -39,11 +39,17 @@ Signed in with Google, the work log is also kept in your own Google Drive, in th
 
 Without the Google credentials below, sign-in is hidden and the work log stays in the browser.
 
+### Month summary file
+
+**Settings → Data → Keep a summary of this month in My Drive** also saves `open-work-month.txt` to My Drive after each sync: plain text holding JSON with the month's expected and logged hours, earnings, hours per client, and one row for each day left in the month with the pace, hours a day needed and days off as they stand if nothing more is logged. Other apps you connect to your Drive, such as a phone widget, can read it; the work log itself stays in the hidden folder. Turning the setting off deletes the file. Its shape is `MonthFile` in `src/lib/month-file.ts`.
+
+If you signed in with Google before this existed, sign in again to grant the permission it needs.
+
 ### For local development
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Drive API** under APIs & Services.
 2. Open **Google Auth Platform**. On **Audience**, choose _External_ and add yourself as a test user.
-3. On **Data access**, add the `https://www.googleapis.com/auth/drive.appdata` scope. It is non-sensitive, so it needs no security review.
+3. On **Data access**, add the `https://www.googleapis.com/auth/drive.appdata` and `https://www.googleapis.com/auth/drive.file` scopes. Both are non-sensitive, so they need no security review.
 4. On **Clients**, create an OAuth client of type _Web application_ with the authorized redirect URI `http://localhost:5317/api/auth/callback/google`.
 5. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `BETTER_AUTH_SECRET` (at least 32 random characters, for example from `openssl rand -base64 32`) in `.env`.
 

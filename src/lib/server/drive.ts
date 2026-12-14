@@ -1,12 +1,15 @@
 /**
  * The work log's copy in the user's Google Drive: one JSON file in the app data folder, which
- * only this app can see.
+ * only this app can see. And, when asked for, a small summary of the month in My Drive, where
+ * other apps the user connects to their Drive can read it.
  * @see https://developers.google.com/workspace/drive/api/guides/appdata
  */
 
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const FILE_NAME = 'work-log.json';
+/** Plain text holding JSON: apps that read Drive take `text/*` and not all take `application/json`. */
+export const MONTH_FILE_NAME = 'open-work-month.txt';
 
 export class DriveError extends Error {
 	status: number;
@@ -62,35 +65,38 @@ export async function readWorkLog(token: string, id: string): Promise<string> {
 }
 
 /** Create the file the first time, then replace its contents. */
-export async function writeWorkLog({
+async function upload({
 	token,
 	id,
-	json
+	metadata,
+	type,
+	content
 }: {
 	token: string;
 	id?: string;
-	json: string;
+	metadata: Record<string, unknown>;
+	type: string;
+	content: string;
 }): Promise<DriveFile> {
 	if (id) {
 		const response = await drive(token, `${UPLOAD}/${id}?uploadType=media&fields=id,modifiedTime`, {
 			method: 'PATCH',
-			headers: { 'content-type': 'application/json' },
-			body: json
+			headers: { 'content-type': type },
+			body: content
 		});
 		return (await response.json()) as DriveFile;
 	}
 
 	const boundary = `worklog${crypto.randomUUID()}`;
-	const metadata = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] });
 	const body = [
 		`--${boundary}`,
 		'content-type: application/json; charset=UTF-8',
 		'',
-		metadata,
+		JSON.stringify(metadata),
 		`--${boundary}`,
-		'content-type: application/json',
+		`content-type: ${type}`,
 		'',
-		json,
+		content,
 		`--${boundary}--`
 	].join('\r\n');
 	const response = await drive(token, `${UPLOAD}?uploadType=multipart&fields=id,modifiedTime`, {
@@ -99,4 +105,56 @@ export async function writeWorkLog({
 		body
 	});
 	return (await response.json()) as DriveFile;
+}
+
+export function writeWorkLog({
+	token,
+	id,
+	json
+}: {
+	token: string;
+	id?: string;
+	json: string;
+}): Promise<DriveFile> {
+	return upload({
+		token,
+		id,
+		metadata: { name: FILE_NAME, parents: ['appDataFolder'] },
+		type: 'application/json',
+		content: json
+	});
+}
+
+/** The month summaries this app made in My Drive: the only files there it is allowed to see. */
+function listMonthFiles(token: string): Promise<DriveFile[]> {
+	const url = new URL(FILES);
+	url.searchParams.set('q', `name = '${MONTH_FILE_NAME}' and trashed = false`);
+	url.searchParams.set('fields', 'files(id,modifiedTime)');
+	url.searchParams.set('orderBy', 'modifiedTime desc');
+	return drive(token, url.toString())
+		.then((response) => response.json())
+		.then((body) => (body as { files: DriveFile[] }).files);
+}
+
+export async function writeMonthFile({
+	token,
+	json
+}: {
+	token: string;
+	json: string;
+}): Promise<DriveFile> {
+	const [file] = await listMonthFiles(token);
+	return upload({
+		token,
+		id: file?.id,
+		metadata: { name: MONTH_FILE_NAME },
+		type: 'text/plain; charset=UTF-8',
+		content: json
+	});
+}
+
+export async function deleteMonthFile(token: string): Promise<void> {
+	for (const { id } of await listMonthFiles(token)) {
+		await drive(token, `${FILES}/${id}`, { method: 'DELETE' });
+	}
 }
