@@ -171,7 +171,7 @@ for (const [width, height] of VIEWPORTS) {
 }
 
 for (const [width, height] of VIEWPORTS) {
-	test(`a long day under a short one shows its newest entries at ${width} × ${height}`, async ({
+	test(`a long day under a short one runs to the card's edge at ${width} × ${height}`, async ({
 		page
 	}) => {
 		// One entry today and nine yesterday: left out for not fitting whole, yesterday left most of
@@ -202,22 +202,26 @@ for (const [width, height] of VIEWPORTS) {
 		const yesterday = page.locator('[data-day="2026-12-09"]');
 		await expect(yesterday).toBeVisible();
 		await expect(page.getByRole('link', { name: 'View full work log' })).toBeVisible();
-		// Every entry that shows is whole, and no room for another is left under the last.
-		const { room, ends } = await yesterday.evaluate((day) => {
+		// The list runs to the card's edge and fades there, and the link counts the entries cut by it.
+		const { room, fade, rows } = await yesterday.evaluate((day) => {
 			const list = day.parentElement!;
 			const top = list.getBoundingClientRect().top;
 			return {
 				room: list.clientHeight,
-				ends: [...day.querySelectorAll(':scope > ul > li')].map((row) => ({
-					shown: getComputedStyle(row).visibility === 'visible',
+				fade: list.style.maskImage,
+				rows: [...day.querySelectorAll(':scope > ul > li')].map((row) => ({
+					start: row.getBoundingClientRect().top - top,
 					end: row.getBoundingClientRect().bottom - top
 				}))
 			};
 		});
-		const shown = ends.filter((row) => row.shown);
-		expect(shown.length).toBeGreaterThan(0);
-		expect(shown.length).toBeLessThan(ends.length);
-		expect(shown.at(-1)!.end).toBeLessThanOrEqual(room + 0.5);
-		expect(ends[shown.length].end).toBeGreaterThan(room);
+		const cut = rows.filter((row) => row.end > room + 0.5);
+		expect(cut.length).toBeGreaterThan(0);
+		expect(cut.length).toBeLessThan(rows.length);
+		expect(cut[0].start).toBeLessThanOrEqual(room + 1);
+		expect(fade).toContain('linear-gradient');
+		await expect(page.getByRole('link', { name: 'View full work log' })).toContainText(
+			`${cut.length} more entr`
+		);
 	});
 }

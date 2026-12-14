@@ -317,7 +317,7 @@
 		{/if}
 		<!--
 			The days logged. Beside the form they take its height and no more, so the column ends level
-			with the form: the card shows the days that fit, with the rest a link away, and the charts
+			with the form: the card shows the days that fit and fades at its edge, with the rest a link away, and the charts
 			stay a short scroll away. Where the page is one column the card has a height of its own, the
 			same in every month: as tall as its newest two days, it was 640px in one month and 495px in
 			the next, and the charts under it moved by the difference when the month changed.
@@ -349,13 +349,20 @@
 								</Button>
 							{/if}
 						{/snippet}
-						{#snippet footer(when)}
+						{#snippet footer(when, more)}
 							<CardFooterLink
 								href="{resolve('/worklog')}?month={month}"
 								onclick={showAllDays}
 								class={when}
 							>
-								View full work log
+								<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+									View full work log
+									{#if more > 0}
+										<span class="font-normal text-muted-foreground tabular-nums">
+											{more} more {more === 1 ? 'entry' : 'entries'}
+										</span>
+									{/if}
+								</span>
 							</CardFooterLink>
 						{/snippet}
 					</DayList>

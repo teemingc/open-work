@@ -18,6 +18,7 @@ The way on to the rest of what a card shows, such as View full work log. Written
 | Row   | The card's full width and down to its bottom edge, 56px tall, with a `border-t` above       |
 | Link  | The whole row. Label at the start, lucide `ChevronRight` (16px, muted) at the end           |
 | Label | `text-sm font-medium`, in the text colour                                                   |
+| Count | Optional, after the label: how much the card leaves out, like "14 more entries", muted      |
 | Sides | The card's padding, or `--footer-inset` on a card that pads its rows differently            |
 | Hover | The row tints `bg-muted/50`. The label is not underlined, as the pointer may be far from it |
 

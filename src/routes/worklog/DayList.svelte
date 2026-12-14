@@ -56,10 +56,10 @@
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
-		 * Under the days while some are left out or cut short, like a way to the rest of the month. A
-		 * card footer link, given the classes that say when it shows.
+		 * Under the days while some are cut, like a way to the rest of the month. A card footer link,
+		 * given the classes that say when it shows and how many entries it leads to.
 		 */
-		footer?: Snippet<[string]>;
+		footer?: Snippet<[string, number]>;
 		/**
 		 * Without the card around it or its title, for a drawer or panel that already frames and
 		 * names the list. The header then shows only while entries are ticked, for moving them.
@@ -147,20 +147,13 @@
 	});
 
 	/**
-	 * How many of the newest days show in the height the list is given, where it is given one: beside
-	 * the form the card ends level with it, and on a page of one column it has a height of its own.
-	 * Every day fits a list left to its own height, as in a drawer or panel.
+	 * Where the list stops in the height it is given, beside the form or on a page of one column:
+	 * the last day with its heading in view, how many of its entries can be used, how many entries
+	 * are cut or out of view, and the height of the fade over the cut one. Unset where every day fits.
 	 */
-	let fits = $state(Infinity);
-	/**
-	 * How many entries of the last of those days show, where the day does not fit whole. The day
-	 * starts in the room left under the ones above it and its other entries are a link away: left out
-	 * for being too long, yesterday's nine entries left 300px of the card empty under today's one, as
-	 * if nothing had been logged before today.
-	 */
-	let entriesFit = $state(Infinity);
+	let cut = $state<{ day: number; entries: number; more: number; fade: number }>();
 
-	/** Counts what fits, again whenever the list, a day in it or the room for them changes. */
+	/** Finds where the list is cut, again whenever the list, a day in it or the room for them changes. */
 	function countFitting(list: HTMLOListElement) {
 		// Read so the count is taken again as days come and go.
 		void days;
@@ -168,20 +161,34 @@
 		function count() {
 			const top = list.getBoundingClientRect().top;
 			const end = (element: HTMLElement) => element.getBoundingClientRect().bottom - top;
-			// The footer shows only while days are left out, so its height is room the days could have.
+			// The footer shows only while days are cut, so its height is room the days could have.
 			const footer = list.parentElement?.querySelector<HTMLElement>('[data-slot="card-footer"]');
 			const room = list.clientHeight + 0.5;
 			if (rows.every((row) => end(row) <= room + (footer?.offsetHeight ?? 0))) {
-				fits = entriesFit = Infinity;
+				cut = undefined;
 				return;
 			}
-			const whole = rows.findIndex((row) => end(row) > room);
-			const entries = [...rows[whole].querySelectorAll<HTMLElement>(':scope > ul > li')];
-			const part = entries.filter((entry) => end(entry) <= room).length;
-			// Never nothing: an entry too long for the room is cut short rather than left out.
-			entriesFit = whole === 0 ? Math.max(1, part) : part;
-			fits = entriesFit > 0 ? whole + 1 : whole;
-			if (entriesFit === 0) entriesFit = Infinity;
+			// Each day's heading, then its entries, in the order they are read.
+			const pieces = rows.flatMap((row, day) =>
+				[...row.querySelectorAll<HTMLElement>(':scope > div, :scope > ul > li')].map(
+					(element, index) => ({ element, day, entry: index - 1 })
+				)
+			);
+			const first = pieces.findIndex((piece) => end(piece.element) > room);
+			if (first === -1) {
+				cut = undefined;
+				return;
+			}
+			const { element, day, entry } = pieces[first];
+			const start = end(element) - element.offsetHeight;
+			// A cut entry stays in use while its first line, with its handle and menu, is in view.
+			const inUse = entry !== -1 && start + 36 <= room ? 1 : 0;
+			cut = {
+				day: entry === -1 ? day - 1 : day,
+				entries: entry === -1 ? Infinity : entry + inUse,
+				more: pieces.slice(first).filter((piece) => piece.entry !== -1).length,
+				fade: Math.min(96, Math.max(40, room - start))
+			};
 		}
 		const observer = new ResizeObserver(count);
 		observer.observe(list);
@@ -189,11 +196,10 @@
 		return () => observer.disconnect();
 	}
 
-	/** Left out past what fits, without being taken out, so it is still there to measure. */
-	const leftOut = (index: number) => (index >= fits ? 'invisible' : '');
-	/** The same for an entry of a day, the last of which may show only its newest ones. */
-	const entryLeftOut = (day: number, entry: number) =>
-		day === fits - 1 && entry >= entriesFit ? 'invisible' : '';
+	/** A day under the cut shows through the fade or not at all, so nothing in it can be used. */
+	const dayCut = (index: number) => cut !== undefined && index > cut.day;
+	/** The same for the entries of the last day in view whose first line is cut or out of view. */
+	const entryCut = (day: number, entry: number) => day === cut?.day && entry >= cut.entries;
 
 	const shown = $derived(new Set(days.flatMap((day) => day.entries.map((entry) => entry.id))));
 	/** Ticked entries in this month; others stay ticked for when you come back to theirs. */
@@ -415,15 +421,19 @@
 			}}
 		>
 			<!--
-				Given less height than its days need, as beside the form, it shows the entries that fit
-				whole and hides the rest without taking them out, so they can be measured when the room
-				changes.
+				Given less height than its days need, as beside the form, the list is cut at the card's
+				edge and fades into the link to the rest: with the entry that did not fit whole left out,
+				one long entry left most of the card empty, as if nothing had been logged before it.
+				Clipped rather than hidden, so tabbing to a link in the cut part of an entry cannot scroll it.
 				While an entry is dragged it scrolls: the days with nothing logged open between the others
 				as it passes, and pushed those under them out of a list that could not follow.
 			-->
 			<ol
 				{@attach countFitting}
-				class={['min-h-0 flex-1', dragging ? 'overflow-y-auto' : 'overflow-hidden']}
+				class={['min-h-0 flex-1', dragging ? 'overflow-y-auto' : 'overflow-clip']}
+				style:mask-image={cut && !dragging
+					? `linear-gradient(to bottom, black calc(100% - ${cut.fade}px), transparent)`
+					: undefined}
 			>
 				{#if gaps['']}
 					{@render gap('', gaps[''])}
@@ -431,15 +441,15 @@
 				{#each days as day, index (day.date)}
 					<DayDrop
 						date={day.date}
-						disabled={!draggingEntry || day.date === draggingEntry.date || index >= fits}
+						disabled={!draggingEntry || day.date === draggingEntry.date || dayCut(index)}
 					>
 						{#snippet children(dropZone)}
 							<li
 								{@attach dropZone.attach}
 								data-day={day.date}
+								inert={dayCut(index)}
 								class={[
 									'relative border-b transition-colors last:border-b-0',
-									leftOut(index),
 									dropZone.isDropTarget &&
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
 								]}
@@ -502,8 +512,8 @@
 														? formatMoney(entry.rate, client.currency)
 														: undefined}
 													pastMidnight={startsPastMidnight({ day: day.worked, entry })}
+													inert={entryCut(index, entryIndex)}
 													class={[
-														entryLeftOut(index, entryIndex),
 														entry.id === justAdded && 'just-added',
 														drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
 														drag.isDragging &&
@@ -551,20 +561,20 @@
 						{/snippet}
 					</DayDrop>
 					{#if gaps[day.date]}
-						{@render gap(day.date, gaps[day.date]!, leftOut(index))}
+						{@render gap(day.date, gaps[day.date]!, dayCut(index) ? 'invisible' : '')}
 					{/if}
 				{/each}
 			</ol>
 		</DragDropProvider>
 	{/if}
 	<!--
-		Shown only while days are left out. The card pads no bottom for the row to reach past, and its
+		Shown only while days are cut. The card pads no bottom for the row to reach past, and its
 		rows are inset less than a card's content.
 	-->
 	{@render footer?.(
-		// `fits` is a count only while a day is left out or cut short, and is kept from the month before
-		// while there are no days to count.
-		cn('mb-0 [--footer-inset:--spacing(4)]', (fits === Infinity || days.length === 0) && 'hidden')
+		// Kept from the month before while there are no days to measure.
+		cn('mb-0 [--footer-inset:--spacing(4)]', (!cut || days.length === 0) && 'hidden'),
+		cut?.more ?? 0
 	)}
 </Card.Root>
 
