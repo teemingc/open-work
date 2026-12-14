@@ -8,6 +8,9 @@ import { DriveError } from '#lib/server/drive.js';
 /** Lets the app keep one file in the app's own folder of the user's Drive, which no other app can reach. */
 export const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
+/** Lets the app make files in My Drive and open only those: here, the month's summary. */
+export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
 /** Whether Google sign-in is set up on this server. */
 export function googleConfigured(): boolean {
 	return !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && BETTER_AUTH_SECRET);
@@ -27,7 +30,7 @@ function createAuth(origin: string) {
 			google: {
 				clientId: GOOGLE_CLIENT_ID,
 				clientSecret: GOOGLE_CLIENT_SECRET,
-				scope: [DRIVE_APPDATA_SCOPE],
+				scope: [DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE],
 				// A refresh token, so the Drive copy keeps syncing after the hour an access token lasts.
 				accessType: 'offline',
 				prompt: 'select_account consent'

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DriveError, deleteWorkLog } from './drive';
+import { DriveError, deleteMonthFile, deleteWorkLog, writeMonthFile } from './drive';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -45,5 +45,49 @@ describe('deleteWorkLog', () => {
 	it('throws when Drive refuses', async () => {
 		stubDrive(['a'], 403);
 		await expect(deleteWorkLog('token')).rejects.toEqual(new DriveError('Nope', 403));
+	});
+});
+
+describe('writeMonthFile', () => {
+	it('makes a plain text file in My Drive the first time', async () => {
+		const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+			Response.json(init?.method ? { id: 'new', modifiedTime: 'now' } : { files: [] })
+		);
+		vi.stubGlobal('fetch', fetch);
+		await writeMonthFile({ token: 'token', json: '{"month":"2026-12"}' });
+
+		const [listUrl] = fetch.mock.calls[0];
+		expect(new URL(listUrl).searchParams.get('spaces')).toBeNull();
+		expect(new URL(listUrl).searchParams.get('q')).toContain("name = 'open-work-month.txt'");
+		const [url, init] = fetch.mock.calls[1];
+		expect(url).toContain('uploadType=multipart');
+		expect(init?.method).toBe('POST');
+		expect(init?.body).toContain('{"name":"open-work-month.txt"}');
+		expect(init?.body).toContain('content-type: text/plain; charset=UTF-8');
+		expect(init?.body).not.toContain('appDataFolder');
+	});
+
+	it('replaces the one already there', async () => {
+		const fetch = stubDrive(['a']);
+		fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+			Response.json(
+				init?.method
+					? { id: 'a', modifiedTime: 'now' }
+					: { files: [{ id: 'a', modifiedTime: 'then' }] }
+			)
+		);
+		await writeMonthFile({ token: 'token', json: '{}' });
+		const [url, init] = fetch.mock.calls[1];
+		expect(url).toContain('/upload/drive/v3/files/a?uploadType=media');
+		expect(init?.method).toBe('PATCH');
+	});
+});
+
+describe('deleteMonthFile', () => {
+	it('deletes every summary in My Drive', async () => {
+		const fetch = stubDrive(['a']);
+		await deleteMonthFile('token');
+		const deleted = fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+		expect(deleted.map(([url]) => url)).toEqual(['https://www.googleapis.com/drive/v3/files/a']);
 	});
 });

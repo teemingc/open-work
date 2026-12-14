@@ -1,7 +1,15 @@
 import { command, getRequestEvent } from '$app/server';
 import * as v from 'valibot';
 import { getAuth, googleConfigured, withDrive } from '#lib/server/auth.js';
-import { findWorkLog, readWorkLog, writeWorkLog } from '#lib/server/drive.js';
+import { error } from '@sveltejs/kit';
+import {
+	deleteMonthFile,
+	DriveError,
+	findWorkLog,
+	readWorkLog,
+	writeMonthFile,
+	writeWorkLog
+} from '#lib/server/drive.js';
 
 export interface DriveStatus {
 	/** Google sign-in is set up on this server. */
@@ -50,4 +58,27 @@ export const pushWorkLog = command(
 			await writeWorkLog({ token, id: file?.id, json });
 			return { conflict: false };
 		})
+);
+
+/** Drive answers 403 to a sign-in from before the app asked to make files in My Drive. */
+function withMonthFile(work: (token: string) => Promise<unknown>): Promise<void> {
+	return withDrive(async (token) => {
+		try {
+			await work(token);
+		} catch (err) {
+			if (err instanceof DriveError && err.status === 403) {
+				error(403, 'Sign in with Google again to allow the summary file.');
+			}
+			throw err;
+		}
+	});
+}
+
+export const pushMonthFile = command(
+	v.pipe(v.string(), v.maxLength(50_000, 'The month summary is too big to save.')),
+	(json): Promise<void> => withMonthFile((token) => writeMonthFile({ token, json }))
+);
+
+export const removeMonthFile = command((): Promise<void> =>
+	withMonthFile((token) => deleteMonthFile(token))
 );
