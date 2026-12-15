@@ -2,9 +2,8 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { HOUR_SHADES, hourSteps } from '#lib/hour-shades.js';
+	import { HEAT_STOPS, heatShade } from '#lib/heat.js';
 	import { dayHabits, type YearSummary } from '#lib/worklog.js';
-	import { scaleThreshold } from 'd3-scale';
 
 	let {
 		summary,
@@ -82,8 +81,8 @@
 
 	/**
 	 * Every day of the months counted with its hours. A working day gone by with nothing logged is
-	 * a zero, drawn as an empty square, and a day that expected none, or is still to come, has no
-	 * figure and is drawn greyed, so a gap in the work is told from a weekend.
+	 * a zero, the furthest a day gets under its target, and a day that expected none, or is still to
+	 * come, has no figure and is drawn greyed, so a gap in the work is told from a weekend.
 	 */
 	const days = $derived(
 		summary.months
@@ -91,6 +90,7 @@
 			.map((day) => ({
 				date: parseIsoDate(day.date),
 				hours: day.logged > 0 ? day.logged : day.kind === 'work' && day.date <= today ? 0 : null,
+				workday: day.kind === 'work',
 				name: day.name,
 				ahead: day.date > today
 			}))
@@ -123,8 +123,8 @@
 </script>
 
 <!--
-	The year as a calendar, a square for each day and a column for each week, darker the more hours
-	the day has. It shows what the months' bars cannot: which weeks ran long, where the gaps were,
+	The year as a calendar, a square for each day and a column for each week, in the work log's
+	colours for the day's hours against its target. It shows what the months' bars cannot: which weeks ran long, where the gaps were,
 	and whether weekends were worked. Each row is exactly as tall as its seven squares, so nothing is
 	left empty under it.
 -->
@@ -145,21 +145,33 @@
 			{#if cell > 0}
 				{#each rows as row (row.key)}
 					<LazyChart class="h-(--row)">
-						{#snippet children({ Chart, Layer, LayerChart, Calendar, TooltipRoot })}
+						{#snippet children({ Chart, Layer, LayerChart, Calendar, Rect, TooltipRoot })}
 							<Chart.Container config={{}} class="aspect-auto h-(--row) w-full">
-								<LayerChart
-									data={days}
-									x="date"
-									c="hours"
-									cScale={scaleThreshold<number, string>().unknown('var(--muted)')}
-									cDomain={hourSteps(hoursPerDay)}
-									cRange={HOUR_SHADES}
-									padding={{ top: LABELS }}
-								>
+								<LayerChart data={days} x="date" padding={{ top: LABELS }}>
 									{#snippet children({ context })}
 										{const day = $derived(context.tooltip.data as (typeof days)[number] | null)}
 										<Layer>
-											<Calendar start={row.start} end={row.end} cellSize={cell} tooltip monthPath />
+											<!-- Each square is drawn here, not by Calendar, for the work log's fill. -->
+											<Calendar start={row.start} end={row.end} cellSize={cell} monthPath>
+												{#snippet children({ cells, cellSize })}
+													{#each cells as square (square.data.date.getTime())}
+														{@const { hours, workday } = square.data as (typeof days)[number]}
+														<Rect
+															x={square.x}
+															y={square.y}
+															width={cellSize[0]}
+															height={cellSize[1]}
+															fill={hours == null
+																? 'var(--muted)'
+																: heatShade({ hours, hoursPerDay, workday })}
+															class="stroke-border"
+															onpointermove={(event: PointerEvent) =>
+																context.tooltip.show(event, square.data)}
+															onpointerleave={() => context.tooltip.hide()}
+														/>
+													{/each}
+												{/snippet}
+											</Calendar>
 										</Layer>
 										<TooltipRoot variant="none">
 											{#if day}
@@ -190,17 +202,13 @@
 		<!-- The key the squares need, now the description tells what the year's days add up to. -->
 		<ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 			<li class="flex items-center gap-1.5">
-				<span class="size-3 border bg-card" aria-hidden="true"></span>
-				Nothing logged
-			</li>
-			<li class="flex items-center gap-1.5">
-				Less
+				On target
 				<span class="flex" aria-hidden="true">
-					{#each HOUR_SHADES.slice(1) as shade (shade)}
-						<span class="size-3 border border-l-0 first:border-l" style:background={shade}></span>
+					{#each HEAT_STOPS as stop (stop)}
+						<span class="size-3 border border-l-0 first:border-l" style:background={stop}></span>
 					{/each}
 				</span>
-				More, to {formatHours(hoursPerDay * 1.25)} h
+				Far from it
 			</li>
 			<li class="flex items-center gap-1.5">
 				<span class="size-3 border bg-muted" aria-hidden="true"></span>

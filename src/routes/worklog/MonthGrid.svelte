@@ -2,6 +2,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
+	import { heatShade } from '#lib/heat.js';
 	import type { MonthSummary } from '#lib/worklog.js';
 
 	let {
@@ -24,31 +25,8 @@
 		return { short: weekday.format(date), long: weekdayLong.format(date) };
 	});
 
-	/**
-	 * The colours a square's fill runs through by how far the day's hours are from its target, short
-	 * of it or over it alike: green on the target, yellow a third of the target off, orange two thirds
-	 * off, and red with nothing logged or twice the target. They are the same in both themes, and all
-	 * take the one dark ink, so no square's figure depends on a pale tint over the card behind it.
-	 */
-	const STOPS = ['var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
 	/** The ink on a coloured square, and the ink of today's date on a disc of that ink. */
 	const ON_HEAT = { ink: 'fill-(--heat-ink)', onInk: 'fill-background dark:fill-foreground' };
-	/**
-	 * A day's fill: the two colours its distance from the target falls between, mixed by how far it is
-	 * from one to the other, so every half hour shifts the shade and no two days share a band. A
-	 * weekend or holiday has no target, so its hours run from yellow to red at a full day's target and
-	 * are never green.
-	 */
-	function shade(hours: number, workday: boolean) {
-		const ofTarget = (part: number) => (hoursPerDay > 0 ? Math.min(1, part / hoursPerDay) : 0);
-		const at = workday
-			? ofTarget(Math.abs(hours - hoursPerDay)) * (STOPS.length - 1)
-			: 1 + ofTarget(hours) * (STOPS.length - 2);
-		const from = Math.min(Math.floor(at), STOPS.length - 2);
-		const share = Math.round((at - from) * 100);
-		return `color-mix(in oklch, ${STOPS[from + 1]} ${share}%, ${STOPS[from]})`;
-	}
-
 	/** The widest a square gets, so a card the page's whole width does not draw a month a screen tall. */
 	const WIDEST = 56;
 
@@ -259,7 +237,9 @@
 																		y={square.y}
 																		width={cellSize}
 																		height={cellSize}
-																		fill={hours === null ? 'var(--muted)' : shade(hours, workday)}
+																		fill={hours === null
+																			? 'var(--muted)'
+																			: heatShade({ hours, hoursPerDay, workday })}
 																		class="touch-pan-y stroke-border"
 																		onpointerdown={(event: PointerEvent) => {
 																			if (event.pointerType === 'mouse') return;
