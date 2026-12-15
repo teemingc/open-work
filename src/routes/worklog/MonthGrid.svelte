@@ -3,7 +3,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { heatShade, onTarget } from '#lib/heat.js';
+	import { dayStatus, heatShade, onTarget } from '#lib/heat.js';
 	import type { MonthSummary } from '#lib/worklog.js';
 
 	let {
@@ -56,17 +56,7 @@
 				workday,
 				off,
 				isToday: day.date === today,
-				status: hours
-					? !workday
-						? `${formatHours(hours)} h on ${day.kind === 'weekend' ? 'a weekend' : (day.name ?? 'a holiday')}`
-						: hours === hoursPerDay
-							? `${formatHours(hours)} h, on target`
-							: `${formatHours(hours)} h, ${formatHours(Math.abs(hours - hoursPerDay))} h ${hours > hoursPerDay ? 'over' : 'under'} the target`
-					: off
-						? (day.name ?? 'Day off')
-						: hours === 0
-							? 'Nothing logged'
-							: 'Still to come'
+				status: dayStatus({ hours, hoursPerDay, kind: day.kind, name: day.name })
 			};
 		})
 	);

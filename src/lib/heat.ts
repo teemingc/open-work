@@ -1,3 +1,6 @@
+import { formatHours } from './format';
+import type { DayKind } from './worklog';
+
 const MISS = Array.from({ length: 9 }, (_, index) => `var(--heat-miss-${index + 1})`);
 
 /**
@@ -38,4 +41,31 @@ export function heatShade({ hours, hoursPerDay, workday }: Day) {
 	const from = Math.min(Math.floor(at), stops.length - 2);
 	const share = Math.round((at - from) * 100);
 	return `color-mix(in oklch, ${stops[from + 1]} ${share}%, ${stops[from]})`;
+}
+
+/**
+ * What a square stands for in words, with why it has its colour: how far a working day's hours are
+ * from its target, or that the hours fell on a day off. `hours` is null on a day that expected none
+ * and has none, and on one still to come.
+ */
+export function dayStatus({
+	hours,
+	hoursPerDay,
+	kind,
+	name
+}: {
+	hours: number | null;
+	hoursPerDay: number;
+	kind: DayKind;
+	name?: string;
+}) {
+	if (hours) {
+		if (kind !== 'work') {
+			return `${formatHours(hours)} h on ${kind === 'weekend' ? 'a weekend' : (name ?? 'a holiday')}`;
+		}
+		if (hours === hoursPerDay) return `${formatHours(hours)} h, on target`;
+		return `${formatHours(hours)} h, ${formatHours(Math.abs(hours - hoursPerDay))} h ${hours > hoursPerDay ? 'over' : 'under'} the target`;
+	}
+	if (kind !== 'work') return name ?? 'Day off';
+	return hours === 0 ? 'Nothing logged' : 'Still to come';
 }

@@ -3,7 +3,7 @@
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { HEAT, heatShade, onTarget } from '#lib/heat.js';
+	import { dayStatus, HEAT, heatShade, onTarget } from '#lib/heat.js';
 	import { dayHabits, type YearSummary } from '#lib/worklog.js';
 
 	let {
@@ -88,14 +88,24 @@
 	const days = $derived(
 		summary.months
 			.flatMap((month) => month.days)
-			.map((day) => ({
-				date: parseIsoDate(day.date),
-				hours: day.logged > 0 ? day.logged : day.kind === 'work' && day.date <= today ? 0 : null,
-				workday: day.kind === 'work',
-				name: day.name,
-				ahead: day.date > today
-			}))
+			.map((day) => {
+				const hours =
+					day.logged > 0 ? day.logged : day.kind === 'work' && day.date <= today ? 0 : null;
+				return {
+					date: parseIsoDate(day.date),
+					hours,
+					workday: day.kind === 'work',
+					status: dayStatus({ hours, hoursPerDay, kind: day.kind, name: day.name })
+				};
+			})
 	);
+
+	/**
+	 * A finger has no hover, so a touch shows a day's tooltip and leaves it up until the next touch
+	 * lands somewhere else. The last touch on a square is kept to tell it from one anywhere else, with
+	 * what hides the tooltip it brought up.
+	 */
+	let touched: { event: PointerEvent; hide: () => void } | undefined;
 
 	/** How wide the card gives the calendar. */
 	let width = $state(0);
@@ -132,6 +142,15 @@
 	const STAR = 8;
 	const star = $derived(Math.floor(cell * 0.6));
 </script>
+
+<svelte:document
+	onpointerdown={(event) => {
+		if (touched && touched.event !== event) {
+			touched.hide();
+			touched = undefined;
+		}
+	}}
+/>
 
 <!--
 	The year as a calendar, a square for each day and a column for each week, in the work log's
@@ -175,10 +194,26 @@
 															fill={hours == null
 																? 'var(--muted)'
 																: heatShade({ hours, hoursPerDay, workday })}
-															class="stroke-border"
+															class="touch-pan-y stroke-border"
+															onpointerdown={(event: PointerEvent) => {
+																if (event.pointerType === 'mouse') return;
+																// A touch is held by the square it lands on. Let go, the squares it is
+																// dragged across each get it in turn.
+																const held = event.currentTarget as Element;
+																if (held.hasPointerCapture(event.pointerId)) {
+																	held.releasePointerCapture(event.pointerId);
+																}
+																touched = { event, hide: () => context.tooltip.hide() };
+																context.tooltip.show(event, square.data);
+															}}
 															onpointermove={(event: PointerEvent) =>
 																context.tooltip.show(event, square.data)}
-															onpointerleave={() => context.tooltip.hide()}
+															onpointerleave={(event: PointerEvent) => {
+																// Lifting a finger leaves the square too, and would take the tooltip
+																// away as soon as a tap brought it up.
+																if (event.pointerType === 'mouse') context.tooltip.hide();
+															}}
+															onpointercancel={() => context.tooltip.hide()}
 														/>
 														{#if star >= STAR && hours != null && onTarget( { hours, hoursPerDay, workday } )}
 															<Star
@@ -199,13 +234,7 @@
 												>
 													<span class="font-medium">{longDate.format(day.date)}</span>
 													<span class="text-muted-foreground tabular-nums">
-														{#if day.hours}
-															{formatHours(day.hours)} h
-														{:else if day.ahead}
-															Still to come
-														{:else}
-															{day.name ?? (day.hours === 0 ? 'Nothing logged' : 'Day off')}
-														{/if}
+														{day.status}
 													</span>
 												</div>
 											{/if}
