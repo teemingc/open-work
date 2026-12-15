@@ -287,7 +287,7 @@
 																			x={square.x + 4}
 																			y={square.y + 4}
 																			size={cellSize >= 52 ? 12 : 10}
-																			class="pointer-events-none fill-(--heat-ink) stroke-(--heat-ink)"
+																			class="pointer-events-none fill-(--heat-star) stroke-(--heat-star)"
 																		/>
 																	{/if}
 																	{#if isToday}

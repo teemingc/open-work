@@ -185,7 +185,7 @@
 																x={square.x + (cellSize[0] - star) / 2}
 																y={square.y + (cellSize[1] - star) / 2}
 																size={star}
-																class="pointer-events-none fill-(--heat-ink) stroke-(--heat-ink)"
+																class="pointer-events-none fill-(--heat-star) stroke-(--heat-star)"
 															/>
 														{/if}
 													{/each}
@@ -221,24 +221,29 @@
 		<!-- The key the squares need, now the description tells what the year's days add up to. -->
 		<ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 			<li class="flex items-center gap-1.5">
-				<Star class="size-3 fill-current" aria-hidden="true" />
-				<span class="size-3 border" style:background={HEAT.target} aria-hidden="true"></span>
+				<span
+					class="grid size-3 place-items-center border"
+					style:background={HEAT.target}
+					aria-hidden="true"
+				>
+					<Star class="size-2 fill-(--heat-star) stroke-(--heat-star)" />
+				</span>
 				On target, {count(stars, 'day')}
 			</li>
 			<li class="flex items-center gap-1.5">
-				<span class="flex" aria-hidden="true">
-					{#each HEAT.miss as stop (stop)}
-						<span class="size-3 border border-l-0 first:border-l" style:background={stop}></span>
-					{/each}
-				</span>
+				<span
+					class="h-3 w-24 border"
+					style:background="linear-gradient(to right in oklch, {HEAT.miss.join(', ')})"
+					aria-hidden="true"
+				></span>
 				Short of the target or over it
 			</li>
 			<li class="flex items-center gap-1.5">
-				<span class="flex" aria-hidden="true">
-					{#each HEAT.off as stop (stop)}
-						<span class="size-3 border border-l-0 first:border-l" style:background={stop}></span>
-					{/each}
-				</span>
+				<span
+					class="h-3 w-8 border"
+					style:background="linear-gradient(to right in oklch, {HEAT.off.join(', ')})"
+					aria-hidden="true"
+				></span>
 				Day off worked
 			</li>
 			<li class="flex items-center gap-1.5">

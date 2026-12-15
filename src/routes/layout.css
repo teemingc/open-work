@@ -183,18 +183,23 @@
 	--ring-done-to: oklch(0.82 0.22 135);
 	/*
 	 * The colours a heatmap's fills are mixed from, all between green and red. Green is kept for a
-	 * working day on its target. A day off it, short or over, runs from lime through yellow, amber and
-	 * orange to red the further it is. The same in both themes, each light enough that the dark ink
-	 * reads on it at 4.5:1 or better, as does any mix of two neighbours. The green is lighter than the
-	 * red, so the two ends are told apart without telling red from green.
+	 * working day on its target, with a star in a deeper green. A day off it, short or over, runs
+	 * through the hues from lime to red the further it is, in stops close enough that a mix of two
+	 * neighbours keeps their brightness. The same in both themes, each light enough that the dark ink
+	 * reads on it at 4.5:1 or better. The green is lighter than the red, so the two ends are told apart
+	 * without telling red from green.
 	 */
 	--heat-target: oklch(0.8 0.19 148);
-	--heat-miss-1: oklch(0.88 0.19 120);
-	--heat-miss-2: oklch(0.89 0.17 108);
-	--heat-miss-3: oklch(0.88 0.16 96);
-	--heat-miss-4: oklch(0.82 0.16 78);
-	--heat-miss-5: oklch(0.76 0.16 55);
-	--heat-miss-6: oklch(0.65 0.19 24);
+	--heat-star: oklch(0.5 0.12 150);
+	--heat-miss-1: oklch(0.86 0.19 132);
+	--heat-miss-2: oklch(0.88 0.19 120);
+	--heat-miss-3: oklch(0.89 0.17 108);
+	--heat-miss-4: oklch(0.88 0.16 96);
+	--heat-miss-5: oklch(0.84 0.16 84);
+	--heat-miss-6: oklch(0.8 0.16 70);
+	--heat-miss-7: oklch(0.74 0.17 50);
+	--heat-miss-8: oklch(0.69 0.18 37);
+	--heat-miss-9: oklch(0.65 0.19 24);
 	--heat-ink: #0f172a;
 	--chart-balance: #0c2764;
 	/* Compared collectives take their logo's colour within these lightnesses, so it reads on the
