@@ -1,12 +1,16 @@
 import { toIsoDate } from './format';
 import {
+	completeDeductions,
 	daysOffBudget,
 	monthDates,
 	monthNet,
 	monthOf,
 	monthPace,
+	monthProjection,
 	summarizeMonth,
 	summarizeYear,
+	takeHome,
+	type ClientTotal,
 	type DayKind,
 	type WorkLogData
 } from './worklog';
@@ -18,6 +22,39 @@ export interface MonthFileLoggedDay {
 	/** Hours expected on this day: none on a weekend or a holiday. */
 	expected: number;
 	logged: number;
+	/** Hours per client name, on a day with hours. */
+	clients?: Record<string, number>;
+}
+
+/** One month of the year. */
+export interface MonthFileMonth {
+	month: string;
+	expected: number;
+	logged: number;
+	/** Hours per client name. */
+	clients: Record<string, number>;
+	/** After deductions, when the clients' currencies add up to one sum. */
+	earned?: { amount: number; currency: string };
+}
+
+/** A client's year, in the client's own currency. */
+export interface MonthFileClient {
+	name: string;
+	hours: number;
+	amount: number;
+	currency: string;
+	color?: string;
+}
+
+/** Pay in your home currency so far, and where the month could end. */
+export interface MonthFileTakeHome {
+	currency: string;
+	/** The gross pay the month could end between. */
+	low: number;
+	high: number;
+	gross: { soFar: number; projected: number };
+	deductions: { name: string; soFar: number; projected: number }[];
+	net: { soFar: number; projected: number };
 }
 
 /** What the month comes to if nothing more is logged before this day. */
@@ -46,13 +83,72 @@ export interface MonthFile {
 	earned?: { amount: number; currency: string };
 	/** Earnings per currency, before deductions. */
 	amounts: Record<string, number>;
-	clients: { name: string; hours: number; target?: number }[];
+	clients: { name: string; hours: number; target?: number; color?: string }[];
 	/** From today to the month's last day, so a reader takes the row for its own today. */
 	days: MonthFileDay[];
 	/** Every day of the month, from the 1st, with the hours logged on it. */
 	loggedDays: MonthFileLoggedDay[];
-	/** The year's hours on the date of the first row of `days`. */
-	year: { expected: number; expectedSoFar: number; logged: number };
+	/** The year on the date of the first row of `days`, from the first month logged. */
+	year: {
+		expected: number;
+		expectedSoFar: number;
+		logged: number;
+		months: MonthFileMonth[];
+		clients: MonthFileClient[];
+	};
+	/** Left out when the clients' currencies cannot be added up. */
+	takeHome?: MonthFileTakeHome;
+}
+
+function hoursByName(clients: ClientTotal[]): Record<string, number> {
+	const hours: Record<string, number> = {};
+	for (const total of clients) {
+		if (total.hours > 0) hours[total.client.name] = (hours[total.client.name] ?? 0) + total.hours;
+	}
+	return hours;
+}
+
+function yearClients(months: { clients: ClientTotal[] }[]): MonthFileClient[] {
+	const byId = new Map<string, MonthFileClient>();
+	for (const { clients } of months) {
+		for (const { client, hours, amount } of clients) {
+			const total = byId.get(client.id) ?? {
+				name: client.name,
+				hours: 0,
+				amount: 0,
+				currency: client.currency,
+				color: client.color
+			};
+			total.hours = Math.round((total.hours + hours) * 100) / 100;
+			total.amount = Math.round((total.amount + amount) * 100) / 100;
+			byId.set(client.id, total);
+		}
+	}
+	return [...byId.values()].filter((total) => total.hours > 0);
+}
+
+function monthTakeHome({
+	data,
+	projection
+}: {
+	data: WorkLogData;
+	projection: NonNullable<ReturnType<typeof monthProjection>>;
+}): MonthFileTakeHome {
+	const deductions = completeDeductions(data.deductions);
+	const soFar = takeHome({ gross: projection.earned, deductions });
+	const projected = takeHome({ gross: projection.average, deductions });
+	return {
+		currency: projection.currency,
+		low: projection.low,
+		high: projection.high,
+		gross: { soFar: projection.earned, projected: projection.average },
+		deductions: soFar.lines.map(({ deduction, amount }, index) => ({
+			name: deduction.name,
+			soFar: amount,
+			projected: projected.lines[index].amount
+		})),
+		net: { soFar: soFar.net, projected: projected.net }
+	};
 }
 
 export function monthFile({ data, today }: { data: WorkLogData; today: string }): MonthFile {
@@ -74,6 +170,8 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 			};
 		});
 	const year = summarizeYear({ data, year: Number(month.slice(0, 4)), today });
+	const names = new Map(data.clients.map((client) => [client.id, client.name]));
+	const projection = monthProjection({ data, summary, today });
 	return {
 		version: 1,
 		month,
@@ -84,16 +182,36 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 		clients: summary.clients.map(({ client, hours, target }) => ({
 			name: client.name,
 			hours,
-			target
+			target,
+			color: client.color
 		})),
 		days,
-		loggedDays: summary.days.map(({ date, kind, expected, logged }) => ({
+		loggedDays: summary.days.map(({ date, kind, expected, logged, byClient }) => ({
 			date,
 			kind,
 			expected,
-			logged
+			logged,
+			clients:
+				logged > 0
+					? Object.fromEntries(
+							Object.entries(byClient).map(([id, hours]) => [names.get(id) ?? id, hours])
+						)
+					: undefined
 		})),
-		year: { expected: year.expected, expectedSoFar: year.expectedSoFar, logged: year.logged }
+		year: {
+			expected: year.expected,
+			expectedSoFar: year.expectedSoFar,
+			logged: year.logged,
+			months: year.months.map((each) => ({
+				month: each.month,
+				expected: each.expected,
+				logged: each.logged,
+				clients: hoursByName(each.clients),
+				earned: monthNet({ data, amounts: each.amounts })
+			})),
+			clients: yearClients(year.months)
+		},
+		takeHome: projection && monthTakeHome({ data, projection })
 	};
 }
 
