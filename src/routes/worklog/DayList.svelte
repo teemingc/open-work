@@ -579,8 +579,11 @@
 </Card.Root>
 
 {#snippet editForm()}
-	<!-- Not dragged with the drawer: the form's time bar is dragged itself. -->
-	<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-vaul-no-drag>
+	<!--
+		Not dragged with the drawer: the form's time bar is dragged itself. The form fills the drawer
+		and scrolls its items alone; the whole form scrolls only where even two items do not fit.
+	-->
+	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4" data-vaul-no-drag>
 		{#if editingEntry}
 			<EntryForm
 				clients={clientChoices({
@@ -590,6 +593,7 @@
 				colorOf={(client) => clientColorIn(store.data.clients, client)}
 				{organization}
 				entry={editingEntry}
+				fill
 				entries={store.data.entries}
 				tasks={taskNames(store.data)}
 				onhidetask={(text) => store.hideTask(text)}

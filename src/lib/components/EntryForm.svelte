@@ -69,7 +69,8 @@
 		clientId,
 		onsave,
 		oncancel,
-		onhidetask
+		onhidetask,
+		fill = false
 	}: {
 		clients: Client[];
 		/** A client's colour, to mark one with no logo in the list of clients. */
@@ -91,6 +92,11 @@
 		oncancel?: () => void;
 		/** Removes a task name from the suggestions. */
 		onhidetask: (text: string) => void;
+		/**
+		 * The form is no taller than the room it is given, as in a drawer, and its list of items
+		 * scrolls, so the fields above it and the buttons below it stay in view.
+		 */
+		fill?: boolean;
 	} = $props();
 
 	/** The current hour, or the end of today's last entry if that is later. */
@@ -171,6 +177,7 @@
 	function showExisting(index: number) {
 		const row = itemList?.children[index];
 		if (!row) return;
+		if (fill) row.scrollIntoView({ block: 'nearest' });
 		const seen = window.visualViewport;
 		const top = seen?.offsetTop ?? 0;
 		const height = seen?.height ?? window.innerHeight;
@@ -283,9 +290,9 @@
 </script>
 
 <!-- The form's own width sets its columns, wherever it is placed. -->
-<div class="@container">
+<div class={['@container', fill && 'flex min-h-0 flex-col']}>
 	<form
-		class="grid grid-cols-2 gap-3 @2xl:grid-cols-4"
+		class={['grid grid-cols-2 gap-3 @2xl:grid-cols-4', fill && 'min-h-0']}
 		onsubmit={(event) => {
 			event.preventDefault();
 			save();
@@ -304,7 +311,11 @@
 				bind:value={() => rowDate, (value) => (pickedDate = value)}
 			/>
 		</div>
-		<div class="col-span-2 space-y-1.5 @sm:col-span-1">
+		<!--
+			In a drawer that fills an installed iPhone Duo's screen, the client is beside the clock and
+			no longer scrolls clear of it, so it ends short of the clock.
+		-->
+		<div class={['col-span-2 space-y-1.5 @sm:col-span-1', fill && 'mr-(--bar-inset-right)']}>
 			<Label for="{id}-client">Client</Label>
 			<Select.Root type="single" bind:value={rowClient}>
 				<Select.Trigger id="{id}-client" class="w-full">
@@ -418,7 +429,15 @@
 			<!-- One item a row, so a long list reads down one edge rather than wherever each tag fits. -->
 			<ul
 				bind:this={itemList}
-				class="col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4"
+				class={[
+					'col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4',
+					// Never squeezed below two rows and part of a third, which shows there is more. On a
+					// screen too short for the rest of the form, the list keeps its height and the whole
+					// form scrolls instead, as a list scrolling inside a scrolling form is hard to move.
+					fill &&
+						items.length > 2 &&
+						'[@media(min-height:41rem)]:min-h-24 [@media(min-height:41rem)]:overflow-y-auto [@media(min-height:41rem)]:overscroll-contain'
+				]}
 			>
 				{#each items as item, index (refKey(item))}
 					<li class="flex min-w-0 items-center justify-between gap-2 py-1 pr-1 pl-3 text-sm">
