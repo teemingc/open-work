@@ -6,8 +6,19 @@ import {
 	monthOf,
 	monthPace,
 	summarizeMonth,
+	summarizeYear,
+	type DayKind,
 	type WorkLogData
 } from './worklog';
+
+/** One day of the month as it was logged. */
+export interface MonthFileLoggedDay {
+	date: string;
+	kind: DayKind;
+	/** Hours expected on this day: none on a weekend or a holiday. */
+	expected: number;
+	logged: number;
+}
 
 /** What the month comes to if nothing more is logged before this day. */
 export interface MonthFileDay {
@@ -38,6 +49,10 @@ export interface MonthFile {
 	clients: { name: string; hours: number; target?: number }[];
 	/** From today to the month's last day, so a reader takes the row for its own today. */
 	days: MonthFileDay[];
+	/** Every day of the month, from the 1st, with the hours logged on it. */
+	loggedDays: MonthFileLoggedDay[];
+	/** The year's hours on the date of the first row of `days`. */
+	year: { expected: number; expectedSoFar: number; logged: number };
 }
 
 export function monthFile({ data, today }: { data: WorkLogData; today: string }): MonthFile {
@@ -58,6 +73,7 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 				daysOffLeft: daysOffBudget({ data, year: Number(month.slice(0, 4)), today: date })?.left
 			};
 		});
+	const year = summarizeYear({ data, year: Number(month.slice(0, 4)), today });
 	return {
 		version: 1,
 		month,
@@ -70,7 +86,14 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 			hours,
 			target
 		})),
-		days
+		days,
+		loggedDays: summary.days.map(({ date, kind, expected, logged }) => ({
+			date,
+			kind,
+			expected,
+			logged
+		})),
+		year: { expected: year.expected, expectedSoFar: year.expectedSoFar, logged: year.logged }
 	};
 }
 

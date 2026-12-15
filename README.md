@@ -41,7 +41,7 @@ Without the Google credentials below, sign-in is hidden and the work log stays i
 
 ### Month summary file
 
-**Settings → Data → Keep a summary of this month in My Drive** also saves `open-work-month.txt` to My Drive after each sync: plain text holding JSON with the month's expected and logged hours, earnings, hours per client, and one row for each day left in the month with the pace, hours a day needed and days off as they stand if nothing more is logged. Other apps you connect to your Drive, such as a phone widget, can read it; the work log itself stays in the hidden folder. Turning the setting off deletes the file. Its shape is `MonthFile` in `src/lib/month-file.ts`.
+**Settings → Data → Keep a summary of this month in My Drive** also saves `open-work-month.txt` to My Drive after each sync: plain text holding JSON with the month's expected and logged hours, earnings, hours per client, one row for each day left in the month with the pace, hours a day needed and days off as they stand if nothing more is logged, the hours logged on each day of the month, and the year's expected and logged hours. Other apps you connect to your Drive, such as a phone widget, can read it; the work log itself stays in the hidden folder. Turning the setting off deletes the file. Its shape is `MonthFile` in `src/lib/month-file.ts`.
 
 If you signed in with Google before this existed, sign in again to grant the permission it needs.
 

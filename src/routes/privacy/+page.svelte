@@ -81,9 +81,9 @@
 			</li>
 			<li>
 				<strong>The month summary:</strong> if you turn it on in Settings, the app also keeps
-				<code>open-work-month.txt</code> in My Drive, holding this month's hours, pace, days off and earnings.
-				Other apps you connect to your Drive can read it, which is what it is for. Turning it off deletes
-				it.
+				<code>open-work-month.txt</code> in My Drive, holding this month's hours, pace, days off and earnings,
+				and the year's hours. Other apps you connect to your Drive can read it, which is what it is for.
+				Turning it off deletes it.
 			</li>
 			<li>
 				<strong>Where it is kept:</strong> your Google session and access tokens are kept in an encrypted

@@ -34,4 +34,17 @@ describe('monthFile', () => {
 		expect(days[1]).toMatchObject({ expectedSoFar: 96, pace: -80, workingDaysLeft: 12 });
 		expect(days.at(-1)).toMatchObject({ expectedSoFar: 184, workingDaysLeft: 1 });
 	});
+
+	it('lists every day of the month with the hours logged on it', () => {
+		const { loggedDays } = monthFile({ data: log(), today: '2026-12-15' });
+		expect(loggedDays).toHaveLength(31);
+		expect(loggedDays[0]).toEqual({ date: '2026-12-01', kind: 'work', expected: 8, logged: 8 });
+		expect(loggedDays[2]).toEqual({ date: '2026-12-03', kind: 'work', expected: 8, logged: 0 });
+		expect(loggedDays[4]).toEqual({ date: '2026-12-05', kind: 'weekend', expected: 0, logged: 0 });
+	});
+
+	it('counts the year from December, the first month logged', () => {
+		const { year } = monthFile({ data: log(), today: '2026-12-15' });
+		expect(year).toEqual({ expected: 184, expectedSoFar: 88, logged: 16 });
+	});
 });
