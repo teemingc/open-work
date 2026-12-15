@@ -132,12 +132,6 @@
 	/** The side of a square: the widest that fits the longest row, so every row's squares match. */
 	const cell = $derived(Math.floor(width / Math.max(...rows.map((row) => row.weeks))));
 
-	/** The days that earned a star. */
-	const stars = $derived(
-		days.filter(({ hours, workday }) => hours !== null && onTarget({ hours, hoursPerDay, workday }))
-			.length
-	);
-
 	/** A star any smaller than this is a blot, so squares too small for it go without. */
 	const STAR = 8;
 	const star = $derived(Math.floor(cell * 0.6));
@@ -247,38 +241,20 @@
 				{/each}
 			{/if}
 		</div>
-		<!-- The key the squares need, now the description tells what the year's days add up to. -->
-		<ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-			<li class="flex items-center gap-1.5">
-				<span
-					class="grid size-3 place-items-center border"
-					style:background={HEAT.target}
-					aria-hidden="true"
-				>
-					<Star class="size-2 fill-(--heat-star) stroke-(--heat-star)" />
-				</span>
-				On target, {count(stars, 'day')}
-			</li>
-			<li class="flex items-center gap-1.5">
-				<span
-					class="h-3 w-24 border"
-					style:background="linear-gradient(to right in oklch, {HEAT.miss.join(', ')})"
-					aria-hidden="true"
-				></span>
-				Short of the target or over it
-			</li>
-			<li class="flex items-center gap-1.5">
-				<span
-					class="h-3 w-8 border"
-					style:background="linear-gradient(to right in oklch, {HEAT.off.join(', ')})"
-					aria-hidden="true"
-				></span>
-				Day off worked
-			</li>
-			<li class="flex items-center gap-1.5">
-				<span class="size-3 border bg-muted" aria-hidden="true"></span>
-				Day off or still to come
-			</li>
-		</ul>
+		<!--
+			One key, from the green of a day on its target to the red of one far from it. A touch or the
+			pointer on a square says what its day was.
+		-->
+		<p class="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+			On target
+			<span
+				class="h-3 w-24 border"
+				style:background="linear-gradient(to right in oklch, {[HEAT.target, ...HEAT.miss].join(
+					', '
+				)})"
+				aria-hidden="true"
+			></span>
+			Far from it
+		</p>
 	</Card.Content>
 </Card.Root>
