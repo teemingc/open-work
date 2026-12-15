@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { Star } from '@lucide/svelte';
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { HEAT_STOPS, heatShade } from '#lib/heat.js';
+	import { HEAT, heatShade, onTarget } from '#lib/heat.js';
 	import { dayHabits, type YearSummary } from '#lib/worklog.js';
 
 	let {
@@ -120,11 +121,21 @@
 
 	/** The side of a square: the widest that fits the longest row, so every row's squares match. */
 	const cell = $derived(Math.floor(width / Math.max(...rows.map((row) => row.weeks))));
+
+	/** The days that earned a star. */
+	const stars = $derived(
+		days.filter(({ hours, workday }) => hours !== null && onTarget({ hours, hoursPerDay, workday }))
+			.length
+	);
+
+	/** A star any smaller than this is a blot, so squares too small for it go without. */
+	const STAR = 8;
+	const star = $derived(Math.floor(cell * 0.6));
 </script>
 
 <!--
 	The year as a calendar, a square for each day and a column for each week, in the work log's
-	colours for the day's hours against its target. It shows what the months' bars cannot: which weeks ran long, where the gaps were,
+	colours for the day's hours against its target, with a star on each day that met it. It shows what the months' bars cannot: which weeks ran long, where the gaps were,
 	and whether weekends were worked. Each row is exactly as tall as its seven squares, so nothing is
 	left empty under it.
 -->
@@ -169,6 +180,14 @@
 																context.tooltip.show(event, square.data)}
 															onpointerleave={() => context.tooltip.hide()}
 														/>
+														{#if star >= STAR && hours != null && onTarget( { hours, hoursPerDay, workday } )}
+															<Star
+																x={square.x + (cellSize[0] - star) / 2}
+																y={square.y + (cellSize[1] - star) / 2}
+																size={star}
+																class="pointer-events-none fill-(--heat-ink) stroke-(--heat-ink)"
+															/>
+														{/if}
 													{/each}
 												{/snippet}
 											</Calendar>
@@ -202,13 +221,25 @@
 		<!-- The key the squares need, now the description tells what the year's days add up to. -->
 		<ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 			<li class="flex items-center gap-1.5">
-				On target
+				<Star class="size-3 fill-current" aria-hidden="true" />
+				<span class="size-3 border" style:background={HEAT.target} aria-hidden="true"></span>
+				On target, {count(stars, 'day')}
+			</li>
+			<li class="flex items-center gap-1.5">
 				<span class="flex" aria-hidden="true">
-					{#each HEAT_STOPS as stop (stop)}
+					{#each HEAT.miss as stop (stop)}
 						<span class="size-3 border border-l-0 first:border-l" style:background={stop}></span>
 					{/each}
 				</span>
-				Far from it
+				Short of the target or over it
+			</li>
+			<li class="flex items-center gap-1.5">
+				<span class="flex" aria-hidden="true">
+					{#each HEAT.off as stop (stop)}
+						<span class="size-3 border border-l-0 first:border-l" style:background={stop}></span>
+					{/each}
+				</span>
+				Day off worked
 			</li>
 			<li class="flex items-center gap-1.5">
 				<span class="size-3 border bg-muted" aria-hidden="true"></span>

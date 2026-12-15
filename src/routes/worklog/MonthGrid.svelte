@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { Star } from '@lucide/svelte';
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import { heatShade } from '#lib/heat.js';
+	import { heatShade, onTarget } from '#lib/heat.js';
 	import type { MonthSummary } from '#lib/worklog.js';
 
 	let {
@@ -280,6 +281,15 @@
 																		A working day with nothing logged shows its zero, which its column's average counts,
 																		in a lighter weight so a month of them does not outweigh the days worked.
 																	-->
+																	{#if hours !== null && onTarget({ hours, hoursPerDay, workday })}
+																		<!-- The day's award for meeting its target, across from its date. -->
+																		<Star
+																			x={square.x + 4}
+																			y={square.y + 4}
+																			size={cellSize >= 52 ? 12 : 10}
+																			class="pointer-events-none fill-(--heat-ink) stroke-(--heat-ink)"
+																		/>
+																	{/if}
 																	{#if isToday}
 																		<!--
 																			Today's date stands in a disc of the square's ink, and takes the colour that
