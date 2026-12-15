@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './layout.css';
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
@@ -26,6 +27,28 @@
 			tapped.blur();
 		}
 	}
+
+	/**
+	 * Brings the field being typed in back into view as the on-screen keyboard takes its room. The
+	 * page shrinks to the room above the keyboard (interactive-widget in app.html) after the field
+	 * is focused, and Safari does not then scroll to it: in the work log's edit drawer, 300px tall
+	 * above an iPhone Duo's keyboard, the item field and everything below it were cut off.
+	 */
+	onMount(() => {
+		const seen = window.visualViewport;
+		if (!seen) return;
+		let height = seen.height;
+		function reveal() {
+			const shrank = seen!.height < height;
+			height = seen!.height;
+			const field = document.activeElement;
+			if (shrank && field?.matches('input, textarea, select, [role="spinbutton"]')) {
+				field.scrollIntoView({ block: 'center' });
+			}
+		}
+		seen.addEventListener('resize', reveal);
+		return () => seen.removeEventListener('resize', reveal);
+	});
 
 	// A collective's card shows its figures, so it is drawn again when they change. The page waits
 	// on the same stats, so this asks Open Collective for nothing more.
