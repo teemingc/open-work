@@ -472,6 +472,10 @@
 			clear of the control: at the end of the page it lay over Privacy and GitHub.
 		*/
 		:global {
+			/* At the screen's foot the grid of months opens upwards, so the caret points up. */
+			.month-control [data-month-caret] {
+				rotate: 180deg;
+			}
 			#main:has(.month-control) + footer {
 				/* The body already keeps the home indicator's room below it. */
 				padding-bottom: 4rem;

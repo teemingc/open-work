@@ -86,7 +86,8 @@
 						<span class="sm:hidden">{short}</span>
 						<span class="max-sm:hidden">{label}</span>
 					{/if}
-					<ChevronDown class="text-muted-foreground" aria-hidden="true" />
+					<!-- Turned to point up by the work log where the control floats at the screen's foot. -->
+					<ChevronDown class="text-muted-foreground" data-month-caret aria-hidden="true" />
 				</Button>
 			{/snippet}
 		</Popover.Trigger>
