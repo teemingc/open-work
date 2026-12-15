@@ -23,7 +23,9 @@ describe('monthFile', () => {
 		expect(file.expected).toBe(184);
 		expect(file.logged).toBe(16);
 		expect(file.amounts).toEqual({ USD: 800 });
-		expect(file.clients).toEqual([{ name: 'Svelte', hours: 16, target: undefined }]);
+		expect(file.clients).toEqual([
+			{ name: 'Svelte', hours: 16, target: undefined, color: undefined }
+		]);
 	});
 
 	it('falls a day further behind on each row from today to the month end', () => {
@@ -38,13 +40,57 @@ describe('monthFile', () => {
 	it('lists every day of the month with the hours logged on it', () => {
 		const { loggedDays } = monthFile({ data: log(), today: '2026-12-15' });
 		expect(loggedDays).toHaveLength(31);
-		expect(loggedDays[0]).toEqual({ date: '2026-12-01', kind: 'work', expected: 8, logged: 8 });
-		expect(loggedDays[2]).toEqual({ date: '2026-12-03', kind: 'work', expected: 8, logged: 0 });
-		expect(loggedDays[4]).toEqual({ date: '2026-12-05', kind: 'weekend', expected: 0, logged: 0 });
+		expect(loggedDays[0]).toEqual({
+			date: '2026-12-01',
+			kind: 'work',
+			expected: 8,
+			logged: 8,
+			clients: { Svelte: 8 }
+		});
+		expect(loggedDays[2]).toMatchObject({ date: '2026-12-03', kind: 'work', logged: 0 });
+		expect(loggedDays[2].clients).toBeUndefined();
+		expect(loggedDays[4]).toMatchObject({ date: '2026-12-05', kind: 'weekend', expected: 0 });
 	});
 
 	it('counts the year from December, the first month logged', () => {
 		const { year } = monthFile({ data: log(), today: '2026-12-15' });
-		expect(year).toEqual({ expected: 184, expectedSoFar: 88, logged: 16 });
+		expect(year).toMatchObject({ expected: 184, expectedSoFar: 88, logged: 16 });
+		expect(year.months).toEqual([
+			{
+				month: '2026-12',
+				expected: 184,
+				logged: 16,
+				clients: { Svelte: 16 },
+				earned: { amount: 800, currency: 'USD' }
+			}
+		]);
+		expect(year.clients).toEqual([
+			{ name: 'Svelte', hours: 16, amount: 800, currency: 'USD', color: undefined }
+		]);
+	});
+
+	it('takes each deduction from the pay so far and from where the month could end', () => {
+		const data: WorkLogData = {
+			...log(),
+			deductions: [
+				{
+					id: 'd',
+					updatedAt: '',
+					name: 'Income tax',
+					kind: 'percent',
+					rate: 10,
+					base: 'gross',
+					order: 0
+				}
+			]
+		};
+		const { takeHome } = monthFile({ data, today: '2026-12-15' });
+		expect(takeHome).toMatchObject({
+			currency: 'USD',
+			gross: { soFar: 800 },
+			deductions: [{ name: 'Income tax', soFar: 80 }],
+			net: { soFar: 720 }
+		});
+		expect(takeHome!.net.projected).toBeGreaterThan(720);
 	});
 });
