@@ -301,7 +301,11 @@
 				Standings
 			</h2>
 
-			<div class="mt-4 overflow-x-auto rounded-xl border bg-card text-sm">
+			<!--
+				Scrolled sideways only: the last row's share bar has a tap area that reaches below the
+				table, which let a finger scroll the table up and down by those few pixels.
+			-->
+			<div class="mt-4 overflow-x-auto overflow-y-hidden rounded-xl border bg-card text-sm">
 				<table class="ledger">
 					<caption class="sr-only">
 						Contributions by contributor, ranked by {by === 'recent'

@@ -434,9 +434,11 @@
 					// Never squeezed below two rows and part of a third, which shows there is more. On a
 					// screen too short for the rest of the form, the list keeps its height and the whole
 					// form scrolls instead, as a list scrolling inside a scrolling form is hard to move.
+					// The remove buttons' tap areas reach 4px past the rows, so the list is padded below
+					// and cut at its sides, or it scrolled both ways by that much with every row in view.
 					fill &&
 						items.length > 2 &&
-						'[@media(min-height:41rem)]:min-h-24 [@media(min-height:41rem)]:overflow-y-auto [@media(min-height:41rem)]:overscroll-contain'
+						'[@media(min-height:41rem)]:min-h-24 [@media(min-height:41rem)]:overflow-x-hidden [@media(min-height:41rem)]:overflow-y-auto [@media(min-height:41rem)]:overscroll-contain [@media(min-height:41rem)]:pb-1'
 				]}
 			>
 				{#each items as item, index (refKey(item))}
