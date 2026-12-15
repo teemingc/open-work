@@ -475,8 +475,11 @@
 		The search comes first, as a tool for the whole page, so the collective's name has the whole
 		line and leads straight into what is shown about it.
 	-->
-	<!-- The comparison starts from this collective, with room to add the ones to hold it against. -->
-	<div class="flex items-end gap-2">
+	<!--
+		The comparison starts from this collective, with room to add the ones to hold it against. The
+		row ends short of an installed iPhone Duo's clock, which is beside it at the top of the page.
+	-->
+	<div class="flex items-end gap-2 pr-(--bar-inset-right)">
 		<CollectiveSearch name="Find another collective" slug={data.slug} />
 		<Button variant="outline" href={resolve(`/compare?c=${data.slug}`)} class="shrink-0">
 			<ArrowLeftRight />

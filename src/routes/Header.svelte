@@ -167,6 +167,7 @@
 <!--
 	The header is a card inset by the page gutter, like the cards on the page, so nothing runs to the
 	screen's edges, where a phone's rounded corners and Safari's floating controls would cut it off.
+	Beside the clock of an installed iPhone Duo it stops short of it (--bar-inset-right, layout.css).
 	It stays at the top while you scroll, over a fade of the page in the gap above it. In Work, its
 	Work row is a second piece flush below it, so the two read as one card; wider than a phone, it is
 	only as wide as its tabs, hanging below the header's right end. Only the Work row
@@ -175,7 +176,7 @@
 -->
 <header
 	class={[
-		'z-40 mx-auto w-full max-w-6xl px-4 pt-2 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw]',
+		'z-40 mx-auto w-full max-w-6xl pt-2 pr-[calc(1rem+var(--bar-inset-right))] pl-4 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw]',
 		!arrived && `sticky top-0 ${FADE}`
 	]}
 	{@attach watchStuck}
@@ -232,13 +233,15 @@
 		the header's bottom border, so that page is not pushed down while it is still showing.
 	-->
 	{#if showWorkRow && !arrived && inWork}
-		{@render workRow('absolute inset-x-0 top-full -mt-px px-4 lg:px-6 min-[88rem]:px-[6.5vw]')}
+		{@render workRow(
+			'absolute inset-x-0 top-full -mt-px pr-[calc(1rem+var(--bar-inset-right))] pl-4 lg:px-6 min-[88rem]:px-[6.5vw]'
+		)}
 	{/if}
 </header>
 
 {#if showWorkRow && arrived}
 	{@render workRow(
-		'sticky top-2 z-40 mx-auto w-full max-w-6xl px-4 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw] [@media(max-height:30rem)]:static'
+		'sticky top-2 z-40 mx-auto w-full max-w-6xl pr-[calc(1rem+var(--bar-inset-right))] pl-4 lg:px-6 min-[88rem]:max-w-[calc(90rem+13vw)] min-[88rem]:px-[6.5vw] [@media(max-height:30rem)]:static'
 	)}
 {/if}
 
