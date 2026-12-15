@@ -130,9 +130,7 @@
 
 		A phone on its side has an inset at both sides for its notch, so an inset at the right alone
 		is what marks the clock's column: with any at the left, the page keeps clear of both as
-		before. The screen's shape cannot tell them apart, as the page shrinks to the room above the
-		on-screen keyboard, which is wider than it is tall, and the page then narrowed again
-		whenever a field was focused.
+		before.
 	*/
 	--page-inset-right: env(safe-area-inset-right);
 	--bar-inset-right: 0px;
