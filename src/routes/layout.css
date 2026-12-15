@@ -127,12 +127,18 @@
 		Installed on an iPhone Duo held upright, the clock's column at the right is the right inset,
 		83px of a 458px screen, though the clock fills only its top 150px. There the bars beside the
 		clock keep clear of it and the page below takes the full width.
+
+		A phone on its side has an inset at both sides for its notch, so an inset at the right alone
+		is what marks the clock's column: with any at the left, the page keeps clear of both as
+		before. The screen's shape cannot tell them apart, as the page shrinks to the room above the
+		on-screen keyboard, which is wider than it is tall, and the page then narrowed again
+		whenever a field was focused.
 	*/
 	--page-inset-right: env(safe-area-inset-right);
 	--bar-inset-right: 0px;
-	@media (display-mode: standalone) and (orientation: portrait) and (width < 64rem) {
-		--page-inset-right: 0px;
-		--bar-inset-right: env(safe-area-inset-right);
+	@media (display-mode: standalone) and (width < 64rem) {
+		--page-inset-right: min(env(safe-area-inset-right), env(safe-area-inset-left) * 1000);
+		--bar-inset-right: max(0px, env(safe-area-inset-right) - env(safe-area-inset-left) * 1000);
 	}
 	/*
 		How far down that clock reaches: 10rem where there is any such inset, and nothing elsewhere.
