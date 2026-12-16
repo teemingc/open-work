@@ -87,19 +87,21 @@
 	);
 
 	/**
-	 * The stretches with no hours expected, weekends and holidays, as bands behind the lines, so a
-	 * flat run of the expected line has its reason drawn under it. A band starts at the working day
-	 * before, where the line goes flat, and ends on the last day off.
+	 * The stretches with no hours expected, weekends and holidays, as bands behind both charts, so a
+	 * flat run of the expected line, or days without bars, have their reason drawn under them. The
+	 * pace chart's band starts at the working day before, where the line goes flat; the days' chart
+	 * has a column for each day, so its band covers only the days off.
 	 */
 	const daysOff = $derived.by(() => {
-		const bands: { from: Date; to: Date }[] = [];
+		const bands: { before: string; from: string; to: string }[] = [];
 		summary.days.forEach((day, index, days) => {
 			if (day.kind === 'work' || (index > 0 && days[index - 1].kind !== 'work')) return;
 			let end = index;
 			while (days[end + 1] && days[end + 1].kind !== 'work') end++;
 			bands.push({
-				from: parseIsoDate(days[Math.max(0, index - 1)].date),
-				to: parseIsoDate(days[end].date)
+				before: days[Math.max(0, index - 1)].date,
+				from: day.date,
+				to: days[end].date
 			});
 		});
 		return bands;
@@ -124,11 +126,12 @@
 	});
 
 	/**
-	 * The month's public holidays, a replacement day among them, as hatched bands on the pace chart,
-	 * so a holiday reads apart from a weekend and how far off the next one is is a distance to see.
-	 * A band runs from the day before, where the expected line goes flat, like the bands of days off.
-	 * The dates and names are listed under the chart, in the bands' order, where a name as long as
-	 * "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead of running off the plot.
+	 * The month's public holidays, a replacement day among them, as hatched bands on both charts, so
+	 * a holiday reads apart from a weekend and how far off the next one is is a distance to see. On
+	 * the pace chart a band runs from the day before, where the expected line goes flat, like the
+	 * bands of days off, and the dates and names are listed under the chart, in the bands' order,
+	 * where a name as long as "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead of running
+	 * off the plot.
 	 */
 	const holidays = $derived(
 		summary.days.flatMap((holiday, index, days) =>
@@ -149,6 +152,16 @@
 	 * out in the chart with its date over it, the way a legend's entry picks out its series.
 	 */
 	let pointedHoliday = $state<string>();
+
+	/** A holiday's hatching: quieter once it has passed, and solid while its row is pointed at. */
+	const hatching = ({ passed, pointed = false }: { passed: boolean; pointed?: boolean }) => ({
+		size: 5,
+		lines: {
+			rotate: 45,
+			color: pointed || !passed ? 'var(--primary)' : 'var(--muted-foreground)',
+			opacity: pointed ? 1 : passed ? 0.35 : 0.5
+		}
+	});
 
 	/** Only clients with time this month get a series. */
 	const shownClients = $derived(
@@ -286,8 +299,11 @@
 							}}
 						>
 							{#snippet belowMarks()}
-								{#each daysOff as band (band.from.getTime())}
-									<AnnotationRange x={[band.from, band.to]} class="fill-muted/60" />
+								{#each daysOff as band (band.from)}
+									<AnnotationRange
+										x={[parseIsoDate(band.before), parseIsoDate(band.to)]}
+										class="fill-muted/60"
+									/>
 								{/each}
 								<!--
 									Between the two lines: green where the hours logged lead, red where they trail.
@@ -308,15 +324,7 @@
 									{@const pointed = pointedHoliday === holiday.date}
 									<AnnotationRange
 										x={[holiday.from, holiday.at]}
-										pattern={{
-											size: 5,
-											lines: {
-												rotate: 45,
-												color:
-													pointed || !holiday.passed ? 'var(--primary)' : 'var(--muted-foreground)',
-												opacity: pointed ? 1 : holiday.passed ? 0.35 : 0.5
-											}
-										}}
+										pattern={hatching({ passed: holiday.passed, pointed })}
 										label={pointed ? dayMonth.format(holiday.at) : undefined}
 										labelPlacement="top"
 										labelYOffset={2}
@@ -425,7 +433,7 @@
 			class="grid gap-6 px-2 pt-4 sm:px-6 sm:pt-6 @3xl/card:grid-cols-[minmax(0,1fr)_18rem] @3xl/card:items-start @3xl/card:gap-8"
 		>
 			<LazyChart class="h-64">
-				{#snippet children({ BarChart, Chart, legendMotion })}
+				{#snippet children({ BarChart, AnnotationRange, Chart, legendMotion })}
 					<Chart.Container config={dailyConfig} class="aspect-auto h-64 w-full">
 						<BarChart
 							padding={chartPadding({ left: 44 })}
@@ -484,6 +492,14 @@
 								}
 							}}
 						>
+							{#snippet belowMarks()}
+								{#each daysOff as band (band.from)}
+									<AnnotationRange x={[band.from, band.to]} class="fill-muted/60" />
+								{/each}
+								{#each holidays as { date, passed } (date)}
+									<AnnotationRange x={[date, date]} pattern={hatching({ passed })} />
+								{/each}
+							{/snippet}
 							{#snippet tooltip()}
 								<Chart.Tooltip
 									labelFormatter={(date: string) => weekdayDayMonth.format(parseIsoDate(date))}
