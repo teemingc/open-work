@@ -1,0 +1,135 @@
+{
+	"version": 1,
+	"updatedAt": "2026-12-10T12:00:00",
+	"hoursPerDay": 8,
+	"replaceHolidays": true,
+	"deductions": [],
+	"invoices": [],
+	"hiddenTasks": [],
+	"deleted": [],
+	"settings": {
+		"organization": "",
+		"repositories": [],
+		"hourlyRate": 0,
+		"currency": "USD",
+		"collectiveSlug": ""
+	},
+	"clients": [
+		{
+			"id": "c1",
+			"updatedAt": "2026-12-10T12:00:00",
+			"name": "Svelte",
+			"rate": 40,
+			"currency": "USD",
+			"openCollective": false
+		},
+		{
+			"id": "c2",
+			"updatedAt": "2026-12-10T12:00:00",
+			"name": "Zenos",
+			"rate": 50,
+			"currency": "USD",
+			"openCollective": false
+		}
+	],
+	"holidays": [
+		{
+			"date": "2026-12-11",
+			"name": "Example Founders Day",
+			"updatedAt": "2026-12-10T12:00:00"
+		},
+		{
+			"date": "2026-12-25",
+			"name": "Christmas Day",
+			"updatedAt": "2026-12-10T12:00:00"
+		}
+	],
+	"entries": [
+		{
+			"id": "2026-12-02-16:00",
+			"updatedAt": "2026-12-10T12:00:00",
+			"date": "2026-12-02",
+			"clientId": "c1",
+			"start": "16:00",
+			"end": "18:00",
+			"items": [
+				{
+					"kind": "task",
+					"text": "Review"
+				}
+			]
+		},
+		{
+			"id": "2026-12-02-13:00",
+			"updatedAt": "2026-12-10T12:00:00",
+			"date": "2026-12-02",
+			"clientId": "c2",
+			"start": "13:00",
+			"end": "15:30",
+			"items": [
+				{
+					"kind": "task",
+					"text": "Planning"
+				}
+			]
+		},
+		{
+			"id": "2026-12-02-09:00",
+			"updatedAt": "2026-12-10T12:00:00",
+			"date": "2026-12-02",
+			"clientId": "c1",
+			"start": "09:00",
+			"end": "12:00",
+			"items": [
+				{
+					"kind": "task",
+					"text": "Triage"
+				},
+				{
+					"kind": "task",
+					"text": "Review"
+				},
+				{
+					"kind": "task",
+					"text": "Docs"
+				},
+				{
+					"kind": "task",
+					"text": "Call"
+				},
+				{
+					"kind": "task",
+					"text": "Release"
+				}
+			]
+		},
+		{
+			"id": "2026-12-01-09:30",
+			"updatedAt": "2026-12-10T12:00:00",
+			"date": "2026-12-01",
+			"clientId": "c1",
+			"start": "09:30",
+			"end": "17:00",
+			"items": [
+				{
+					"kind": "task",
+					"text": "Meeting"
+				}
+			]
+		},
+		{
+			"id": "2026-11-03-09:30",
+			"updatedAt": "2026-12-10T12:00:00",
+			"date": "2026-11-03",
+			"clientId": "c1",
+			"start": "09:30",
+			"end": "17:00",
+			"items": [
+				{
+					"kind": "task",
+					"text": "Meeting"
+				}
+			]
+		}
+	]
+}
