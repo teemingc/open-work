@@ -391,12 +391,12 @@
 
 	<!--
 		The hours each day take the width their thirty bars need, with each client's share beside the
-		chart. The same days by day of the week are a card of their own, beside the bars only where
-		that leaves their card the 768px that sets the split beside the chart, and under them otherwise.
+		chart. The same days by week are a card of their own, beside the bars only where
+		that leaves their card the 720px that sets the split beside the chart, and under them otherwise.
 	-->
 	{#if hasLog}
 		<div
-			class="grid min-w-0 grid-cols-1 gap-4 md:gap-6 @[68.5rem]/main:grid-cols-[minmax(0,1fr)_19rem]"
+			class="grid min-w-0 grid-cols-1 gap-4 md:gap-6 @[68.5rem]/main:grid-cols-[minmax(0,1fr)_21.5rem]"
 		>
 			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} {listed} />
 			<MonthGrid {summary} hoursPerDay={store.data.hoursPerDay} {today} />

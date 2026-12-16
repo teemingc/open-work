@@ -430,7 +430,7 @@
 			a narrower one runs the sheet the card's whole width under them.
 		-->
 		<Card.Content
-			class="grid gap-6 px-2 pt-4 sm:px-6 sm:pt-6 @3xl/card:grid-cols-[minmax(0,1fr)_18rem] @3xl/card:items-start @3xl/card:gap-8"
+			class="grid gap-6 px-2 pt-4 sm:px-6 sm:pt-6 @[45rem]/card:grid-cols-[minmax(0,1fr)_18rem] @[45rem]/card:items-start @[45rem]/card:gap-8"
 		>
 			<LazyChart class="h-64">
 				{#snippet children({ BarChart, AnnotationRange, Chart, legendMotion })}

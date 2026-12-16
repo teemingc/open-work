@@ -127,7 +127,7 @@ for (const [width, height] of VIEWPORTS) {
 		await page.goto('/privacy');
 		await seed(page);
 		await page.goto('/worklog?month=2026-12');
-		await expect(page.getByRole('heading', { name: 'By weekday' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Hours each week' })).toBeVisible();
 
 		const december = await cards(page);
 		expect(Object.keys(december)).toEqual([
@@ -137,13 +137,13 @@ for (const [width, height] of VIEWPORTS) {
 			'Pace',
 			'Take-home',
 			'Hours each day',
-			'By weekday'
+			'Hours each week'
 		]);
 
 		// Down the page, where a shorter month once pulled the window back up. A window too short for
 		// the month control to float has it in the title's row, and is scrolled back there to reach it.
 		const previous = page.getByRole('link', { name: 'Previous month' });
-		await page.getByRole('heading', { name: 'By weekday' }).scrollIntoViewIfNeeded();
+		await page.getByRole('heading', { name: 'Hours each week' }).scrollIntoViewIfNeeded();
 		await previous.scrollIntoViewIfNeeded();
 		const scrolled = await page.evaluate(() => scrollY);
 
