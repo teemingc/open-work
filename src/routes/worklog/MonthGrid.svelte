@@ -50,12 +50,11 @@
 		summary.days.map((day) => {
 			const hours =
 				day.logged > 0 ? day.logged : day.kind === 'work' && day.date <= today ? 0 : null;
-			const workday = day.kind === 'work';
-			const off = !workday && day.logged === 0;
+			const off = day.kind !== 'work' && day.logged === 0;
 			return {
 				date: parseIsoDate(day.date),
 				hours,
-				workday,
+				kind: day.kind,
 				off,
 				isToday: day.date === today,
 				status: dayStatus({ hours, hoursPerDay, kind: day.kind, name: day.name })
@@ -242,7 +241,7 @@
 																>
 																	{#snippet children({ cells, cellSize })}
 																		{#each cells as square (square.date.getTime())}
-																			{@const { hours, workday, off, isToday } =
+																			{@const { hours, kind, off, isToday } =
 																				square.data as (typeof days)[number]}
 																			{@const week = square.y / cellSize}
 																			{@const top = Math.round((week * height) / weeks)}
@@ -271,7 +270,7 @@
 																				{...box}
 																				fill={hours === null
 																					? 'var(--muted)'
-																					: heatShade({ hours, hoursPerDay, workday })}
+																					: heatShade({ hours, hoursPerDay, kind })}
 																				class="touch-pan-y stroke-transparent stroke-2"
 																				onpointerdown={(event: PointerEvent) => {
 																					if (event.pointerType === 'mouse') return;
@@ -305,7 +304,7 @@
 																		A working day with nothing logged shows its zero, which its column's average counts,
 																		in a lighter weight so a month of them does not outweigh the days worked.
 																	-->
-																			{#if hours !== null && onTarget( { hours, hoursPerDay, workday } )}
+																			{#if hours !== null && onTarget({ hours, hoursPerDay, kind })}
 																				<!-- The day's award for meeting its target, across from its date. -->
 																				<Star
 																					x={square.x + 4}

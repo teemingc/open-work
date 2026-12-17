@@ -1928,7 +1928,7 @@ export interface DayTally {
 
 /**
  * What a year's days say that its totals do not, over the days gone by: the pace taken apart, as
- * `long` and `off` less `empty` and `short` is the year's pace, and how much rest there was.
+ * `long`, `weekend` and `holiday` less `empty` and `short` is the year's pace, and how much rest there was.
  */
 export interface DayHabits {
 	/** Working days with nothing logged, and the hours they expected. */
@@ -1937,8 +1937,10 @@ export interface DayHabits {
 	short: DayTally;
 	/** Working days logged over what they expected, and the hours over. */
 	long: DayTally;
-	/** Weekend days and holidays with hours, and their hours. */
-	off: DayTally;
+	/** Weekend days with hours, a holiday on a weekend among them, and their hours. */
+	weekend: DayTally;
+	/** Public holidays on weekdays with hours, and their hours. */
+	holiday: DayTally;
 	/** The longest run of days in a row with hours, and the earliest when runs tie. */
 	streak?: { days: number; from: string; to: string };
 	/** Weekends gone by, and those with hours on the Saturday or the Sunday. */
@@ -1955,7 +1957,8 @@ export function dayHabits({ summary, today }: { summary: YearSummary; today: str
 	const empty = { days: 0, hours: 0 };
 	const short = { days: 0, hours: 0 };
 	const long = { days: 0, hours: 0 };
-	const off = { days: 0, hours: 0 };
+	const weekend = { days: 0, hours: 0 };
+	const holiday = { days: 0, hours: 0 };
 	const add = (tally: DayTally, hours: number) => {
 		tally.days += 1;
 		tally.hours = round2(tally.hours + hours);
@@ -1970,7 +1973,7 @@ export function dayHabits({ summary, today }: { summary: YearSummary; today: str
 	for (const day of summary.months.flatMap((month) => month.days)) {
 		if (day.date > today) break;
 		if (day.kind !== 'work') {
-			if (day.logged > 0) add(off, day.logged);
+			if (day.logged > 0) add(day.kind === 'weekend' ? weekend : holiday, day.logged);
 		} else if (day.logged === 0) {
 			if (day.expected > 0) add(empty, day.expected);
 		} else if (day.logged < day.expected) {
@@ -2017,7 +2020,8 @@ export function dayHabits({ summary, today }: { summary: YearSummary; today: str
 		empty,
 		short,
 		long,
-		off,
+		weekend,
+		holiday,
 		streak,
 		lightest,
 		weekends: {

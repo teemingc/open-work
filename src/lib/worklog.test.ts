@@ -1120,15 +1120,20 @@ describe('year', () => {
 			empty: { days: 5, hours: 40 },
 			short: { days: 3, hours: 12 },
 			long: { days: 0, hours: 0 },
-			off: { days: 0, hours: 0 },
+			weekend: { days: 0, hours: 0 },
+			holiday: { days: 0, hours: 0 },
 			streak: { days: 1, from: '2026-10-01', to: '2026-10-01' },
 			weekends: { worked: 0, total: 2 },
 			// Nothing on a Tuesday, a Wednesday or a Friday, and Tuesday comes first.
 			lightest: { weekday: 2, average: 0 }
 		});
-		expect(habits.long.hours + habits.off.hours - habits.empty.hours - habits.short.hours).toBe(
-			year.pace
-		);
+		expect(
+			habits.long.hours +
+				habits.weekend.hours +
+				habits.holiday.hours -
+				habits.empty.hours -
+				habits.short.hours
+		).toBe(year.pace);
 	});
 
 	it('names no lightest weekday before each has had a working day', () => {
@@ -1150,9 +1155,26 @@ describe('year', () => {
 		expect(dayHabits({ summary, today: '2026-10-12' })).toMatchObject({
 			empty: { days: 4, hours: 32 },
 			long: { days: 1, hours: 2 },
-			off: { days: 2, hours: 5.5 },
+			weekend: { days: 2, hours: 5.5 },
 			streak: { days: 5, from: '2026-10-08', to: '2026-10-12' },
 			weekends: { worked: 1, total: 2 }
+		});
+	});
+
+	it('counts a holiday worked apart from a weekend, unless it falls on one', () => {
+		const worked = {
+			...data,
+			replaceHolidays: false,
+			holidays: [
+				{ date: '2026-10-09', name: 'Friday' },
+				{ date: '2026-10-10', name: 'Saturday' }
+			],
+			entries: [entry({ date: '2026-10-09', hours: 6 }), entry({ date: '2026-10-10', hours: 4 })]
+		};
+		const summary = summarizeYear({ data: worked, year: 2026, today: '2026-10-12' });
+		expect(dayHabits({ summary, today: '2026-10-12' })).toMatchObject({
+			weekend: { days: 1, hours: 4 },
+			holiday: { days: 1, hours: 6 }
 		});
 	});
 

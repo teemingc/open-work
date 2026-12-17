@@ -38,15 +38,15 @@
 
 	/**
 	 * The weekday that runs lightest, or when the weekdays tell nothing apart, the one thing that
-	 * did most to make the pace: behind, the empty days or the short ones,
-	 * whichever left more hours unworked, and ahead the long days or the days off worked.
+	 * did most to make the pace: behind, the empty days or the short ones, whichever left more hours
+	 * unworked, and ahead the long days, the weekend days worked or the holidays worked.
 	 */
 	const cause = $derived.by(() => {
-		const { empty, short, long, off, lightest } = habits;
+		const { empty, short, long, weekend, holiday, lightest } = habits;
 		if (lightest) {
 			return `${WEEKDAYS[lightest.weekday]} are the lightest day, ${formatHours(lightest.average)} h on average.`;
 		}
-		if (empty.hours + short.hours + long.hours + off.hours === 0) {
+		if (empty.hours + short.hours + long.hours + weekend.hours + holiday.hours === 0) {
 			return 'Every working day has exactly its hours.';
 		}
 		if (summary.pace < 0) {
@@ -54,9 +54,12 @@
 				? `${count(empty.days, 'working day')} ${empty.days === 1 ? 'has' : 'have'} nothing logged.`
 				: `${count(short.days, 'working day')} fell short of ${short.days === 1 ? 'its' : 'their'} hours.`;
 		}
-		return long.hours >= off.hours
-			? `${count(long.days, 'working day')} ran over ${long.days === 1 ? 'its' : 'their'} hours.`
-			: `${count(off.days, 'day')} off ${off.days === 1 ? 'was' : 'were'} worked.`;
+		if (long.hours >= Math.max(weekend.hours, holiday.hours)) {
+			return `${count(long.days, 'working day')} ran over ${long.days === 1 ? 'its' : 'their'} hours.`;
+		}
+		return weekend.hours >= holiday.hours
+			? `${count(weekend.days, 'weekend day')} ${weekend.days === 1 ? 'was' : 'were'} worked.`
+			: `${count(holiday.days, 'public holiday')} ${holiday.days === 1 ? 'was' : 'were'} worked.`;
 	});
 
 	/** How much rest there was: the longest run without a day off, or the weekends worked. */
@@ -94,7 +97,7 @@
 				return {
 					date: parseIsoDate(day.date),
 					hours,
-					workday: day.kind === 'work',
+					kind: day.kind,
 					status: dayStatus({ hours, hoursPerDay, kind: day.kind, name: day.name })
 				};
 			})
@@ -179,7 +182,7 @@
 											<Calendar start={row.start} end={row.end} cellSize={cell} monthPath>
 												{#snippet children({ cells, cellSize })}
 													{#each cells as square (square.data.date.getTime())}
-														{@const { hours, workday } = square.data as (typeof days)[number]}
+														{@const { hours, kind } = square.data as (typeof days)[number]}
 														<Rect
 															x={square.x}
 															y={square.y}
@@ -187,7 +190,7 @@
 															height={cellSize[1]}
 															fill={hours == null
 																? 'var(--muted)'
-																: heatShade({ hours, hoursPerDay, workday })}
+																: heatShade({ hours, hoursPerDay, kind })}
 															class="touch-pan-y stroke-border"
 															onpointerdown={(event: PointerEvent) => {
 																if (event.pointerType === 'mouse') return;
@@ -209,7 +212,7 @@
 															}}
 															onpointercancel={() => context.tooltip.hide()}
 														/>
-														{#if star >= STAR && hours != null && onTarget( { hours, hoursPerDay, workday } )}
+														{#if star >= STAR && hours != null && onTarget( { hours, hoursPerDay, kind } )}
 															<Star
 																x={square.x + (cellSize[0] - star) / 2}
 																y={square.y + (cellSize[1] - star) / 2}
