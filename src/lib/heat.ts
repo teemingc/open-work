@@ -7,9 +7,9 @@ const MISS = Array.from({ length: 9 }, (_, index) => `var(--heat-miss-${index + 
  * The colours a heatmap square's fill takes, all between green and red. A working day is green on
  * its target and leaves it by degrees, short of it or over it alike: half an hour off is still a
  * green going yellow, and the hues run on through lime, yellow, amber and orange to red with
- * nothing logged or twice the target. A public holiday worked is green up to the target, as none of
- * it was expected, and leaves it only over it. A weekend worked starts at orange and is red at a
- * full day's target. They are the same in both themes, and all take the one dark ink.
+ * nothing logged or twice the target. A weekend worked starts at orange and is red at a full day's
+ * target. They are the same in both themes, and all take the one dark ink. A public holiday worked
+ * takes none of them, as it has no target to be near or far from.
  */
 export const HEAT = { target: 'var(--heat-target)', miss: MISS, weekend: MISS.slice(-3) };
 
@@ -33,14 +33,13 @@ const SPREAD = 0.7;
  * seventh of the way from green to red, two hours off over a third and four hours off over half.
  */
 export function heatShade({ hours, hoursPerDay, kind }: Day) {
+	if (kind === 'holiday') return 'var(--muted)';
 	const weekend = kind === 'weekend';
 	const stops = weekend ? HEAT.weekend : [HEAT.target, ...HEAT.miss];
-	const off = {
-		work: Math.abs(hours - hoursPerDay),
-		holiday: Math.max(0, hours - hoursPerDay),
-		weekend: hours
-	}[kind];
-	const part = hoursPerDay > 0 ? Math.min(1, off / hoursPerDay) : 0;
+	const part =
+		hoursPerDay > 0
+			? Math.min(1, (weekend ? hours : Math.abs(hours - hoursPerDay)) / hoursPerDay)
+			: 0;
 	const at = (weekend ? part : part ** SPREAD) * (stops.length - 1);
 	const from = Math.min(Math.floor(at), stops.length - 2);
 	const share = Math.round((at - from) * 100);

@@ -26,8 +26,6 @@
 		return { short: weekday.format(date), long: weekdayLong.format(date) };
 	});
 
-	/** The ink on a coloured square, and the ink of today's date on a disc of that ink. */
-	const ON_HEAT = { ink: 'fill-(--heat-ink)', onInk: 'fill-background dark:fill-foreground' };
 	/** The widest a square gets, so a card the page's whole width does not draw a month a screen tall. */
 	const WIDEST = 56;
 
@@ -255,17 +253,14 @@
 																			}}
 																			<!--
 																	Each fill has the ink that reads on it. The date of a day still to come is
-																	muted; a day off keeps the dark ink, which its hatching needs.
+																	muted; a day off keeps the dark ink, which its hatching or its hours need.
 																-->
-																			{@const { ink, onInk } =
-																				hours === null
-																					? {
-																							ink: off
-																								? 'fill-foreground'
-																								: 'fill-muted-foreground',
-																							onInk: 'fill-background'
-																						}
-																					: ON_HEAT}
+																			{@const coloured = hours !== null && kind !== 'holiday'}
+																			{@const ink = coloured
+																				? 'fill-(--heat-ink)'
+																				: off || hours !== null
+																					? 'fill-foreground'
+																					: 'fill-muted-foreground'}
 																			<Rect
 																				{...box}
 																				fill={hours === null
@@ -304,59 +299,60 @@
 																		A working day with nothing logged shows its zero, which its column's average counts,
 																		in a lighter weight so a month of them does not outweigh the days worked.
 																	-->
+																			{@const large = cellSize >= 52}
+																			<!-- How far in from its corner a date or a star is centred: near enough to clear the hours. -->
+																			{@const inset = large ? 11 : 6.75}
+																			{@const size = large ? 12 : 10}
 																			{#if hours !== null && onTarget({ hours, hoursPerDay, kind })}
 																				<!-- The day's award for meeting its target, across from its date. -->
 																				<Star
-																					x={square.x + 4}
-																					y={top + 4}
-																					size={cellSize >= 52 ? 12 : 10}
+																					x={square.x + inset - size / 2}
+																					y={top + inset - size / 2}
+																					{size}
 																					class="pointer-events-none fill-(--heat-star) stroke-(--heat-star)"
 																				/>
 																			{/if}
+																			<!--
+																		Today's date stands in a white disc, or a grey one on a grey square, where white does not show.
+																		The figures' heights are given because the chart centres text as if it were 16px, which set
+																		a date 4px low, against the hours in a small square.
+																	-->
 																			{#if isToday}
-																				<!--
-																			Today's date stands in a disc of the square's ink, and takes the colour that
-																			reads on that.
-																			The figures' heights are given because the chart centres text as if it were 16px,
-																			which set this date 2px low in its disc.
-																		-->
 																				<Circle
-																					cx={square.x + cellSize - 11}
-																					cy={top + 11}
-																					r={8}
-																					class="pointer-events-none {ink}"
-																				/>
-																				<Text
-																					x={square.x + cellSize - 11}
-																					y={top + 11}
-																					value={square.date.getDate()}
-																					textAnchor="middle"
-																					verticalAnchor="middle"
-																					capHeight="7.1px"
-																					class="pointer-events-none text-[min(0.625rem,var(--cell)*0.28)]! font-semibold tabular-nums {onInk}"
-																				/>
-																			{:else}
-																				<Text
-																					x={square.x + cellSize - 4}
-																					y={top + 4}
-																					value={square.date.getDate()}
-																					textAnchor="end"
-																					verticalAnchor="start"
-																					class="pointer-events-none text-[min(0.625rem,var(--cell)*0.28)]! tabular-nums {ink}"
+																					cx={square.x + cellSize - inset}
+																					cy={top + inset}
+																					r={large ? 8 : 5.75}
+																					class="pointer-events-none {coloured
+																						? 'fill-white'
+																						: 'fill-muted-foreground'}"
 																				/>
 																			{/if}
+																			<Text
+																				x={square.x + cellSize - (isToday ? inset : 4)}
+																				y={top + inset}
+																				value={square.date.getDate()}
+																				textAnchor={isToday ? 'middle' : 'end'}
+																				verticalAnchor="middle"
+																				capHeight="7.1px"
+																				class="pointer-events-none tabular-nums {isToday
+																					? 'font-semibold'
+																					: ''} {isToday && !coloured
+																					? 'fill-background'
+																					: ink} {isToday && !large
+																					? 'text-[min(0.625rem,var(--cell)*0.23)]!'
+																					: 'text-[min(0.625rem,var(--cell)*0.28)]!'}"
+																			/>
 																			{#if hours !== null}
 																				<Text
 																					x={square.x + cellSize / 2}
-																					y={top +
-																						(box.height + GAP) * (cellSize >= 52 ? 0.58 : 0.67)}
+																					y={box.y + box.height / 2}
 																					value={formatHours(hours)}
 																					textAnchor="middle"
 																					verticalAnchor="middle"
-																					capHeight={cellSize >= 52 ? '11.36px' : '9.94px'}
+																					capHeight={large ? '11.36px' : '9.94px'}
 																					class="pointer-events-none tabular-nums {ink} {hours
 																						? 'font-semibold'
-																						: ''} {cellSize >= 52
+																						: ''} {large
 																						? 'text-[min(1rem,var(--cell)*0.39)]!'
 																						: 'text-[min(0.875rem,var(--cell)*0.39)]!'}"
 																				/>
