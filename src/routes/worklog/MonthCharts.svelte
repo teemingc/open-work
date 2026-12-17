@@ -4,7 +4,7 @@
 	import type { ChartConfig } from '#lib/components/ui/chart/chart-utils.js';
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import type { Client, ClientTotal, MonthSummary } from '#lib/worklog.js';
+	import type { Client, MonthSummary } from '#lib/worklog.js';
 	import { scaleBand, scaleTime } from 'd3-scale';
 	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -18,7 +18,7 @@
 		clients,
 		today,
 		note,
-		listed = []
+		split = false
 	}: {
 		/** Which of the month's two charts: its pace, or its hours each day. */
 		chart: 'pace' | 'daily';
@@ -28,10 +28,10 @@
 		/** Under the pace chart's title: what the rest of the month asks of each day, or how it went. */
 		note?: string;
 		/**
-		 * The clients the days' chart lists under it in every month, whether or not the month has
-		 * their hours: those still worked for, and those archived with time anywhere in the log.
+		 * Whether the days' chart has the split between clients under it: in every month or in none, so
+		 * the card is as tall in a month with one client's hours.
 		 */
-		listed?: Client[];
+		split?: boolean;
 	} = $props();
 
 	/**
@@ -183,19 +183,6 @@
 		}))
 	);
 	const dayLabel = (date: string) => String(parseIsoDate(date).getDate());
-
-	/**
-	 * Each client's share of the month under the days' chart: the clients with time in it, then the
-	 * others listed at none, so the key has as many figures in a month one client had no hours in,
-	 * and is as tall. Left out, the card was a row of figures shorter in such a month, and had no
-	 * key at all in a month only one client had hours in.
-	 */
-	const shares = $derived<ClientTotal[]>([
-		...summary.clients,
-		...listed
-			.filter((client) => !summary.clients.some((total) => total.client.id === client.id))
-			.map((client) => ({ client, hours: 0, amount: 0, rate: 0, mixedRates: false }))
-	]);
 
 	/** The hours a working day is aiming for, drawn across the days as the line their bars are read against. */
 	const dailyTarget = $derived(summary.expected / Math.max(1, summary.workingDays));
@@ -430,7 +417,11 @@
 			a narrower one runs the sheet the card's whole width under them.
 		-->
 		<Card.Content
-			class="grid gap-6 px-2 pt-4 sm:px-6 sm:pt-6 @[45rem]/card:grid-cols-[minmax(0,1fr)_18rem] @[45rem]/card:items-start @[45rem]/card:gap-8"
+			class={[
+				'grid gap-6 px-2 pt-4 sm:px-6 sm:pt-6',
+				split &&
+					'@[45rem]/card:grid-cols-[minmax(0,1fr)_18rem] @[45rem]/card:items-start @[45rem]/card:gap-8'
+			]}
 		>
 			<LazyChart class="h-64">
 				{#snippet children({ BarChart, AnnotationRange, Chart, legendMotion })}
@@ -511,9 +502,11 @@
 				{/snippet}
 			</LazyChart>
 			<!-- Each client's share stands as the chart's key, so the chart draws none of its own. -->
-			<div class="px-2 sm:px-0">
-				<ClientBars totals={shares} {clients} class="max-w-none" />
-			</div>
+			{#if split}
+				<div class="px-2 sm:px-0">
+					<ClientBars totals={summary.clients} {clients} class="max-w-none" />
+				</div>
+			{/if}
 		</Card.Content>
 	</Card.Root>
 {/if}

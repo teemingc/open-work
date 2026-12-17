@@ -82,11 +82,11 @@
 	 */
 	const hasLog = $derived(loggedFor.size > 0);
 	/**
-	 * The clients the days' chart lists under it in every month: those still worked for, and those
-	 * archived whose time is in the log, so the list is as long in a month without their hours.
+	 * Whether the days' chart splits its hours between clients: with more than one still worked for,
+	 * or archived with time in the log, whatever the month, so its card is as tall in each.
 	 */
-	const listed = $derived(
-		store.data.clients.filter((client) => !client.archived || loggedFor.has(client.id))
+	const split = $derived(
+		store.data.clients.filter((client) => !client.archived || loggedFor.has(client.id)).length > 1
 	);
 	const githubClient = $derived(clients.find((client) => client.openCollective) ?? clients[0]);
 
@@ -398,7 +398,7 @@
 		<div
 			class="grid min-w-0 grid-cols-1 gap-4 md:gap-6 @[68.5rem]/main:grid-cols-[minmax(0,1fr)_21.5rem]"
 		>
-			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} {listed} />
+			<MonthCharts chart="daily" {summary} clients={store.data.clients} {today} {split} />
 			<MonthGrid {summary} hoursPerDay={store.data.hoursPerDay} {today} />
 		</div>
 	{/if}

@@ -85,72 +85,69 @@
 	The colours are the chart's key too. Given the hours expected, the hundred squares are those
 	hours, and the ones not worked stay empty at the end with a figure of their own, so the sheet
 	agrees with a list of months drawn against the same hours. With one client there is nothing to
-	compare.
+	compare, so a page with one leaves the sheet out.
 -->
-{#if totals.length > 1}
-	<!-- No wider than keeps the squares square and the two ends within a glance of each other. -->
-	<div class={cn('flex max-w-md flex-col gap-3 tabular-nums', className)}>
-		<!-- The figures below say everything the sheet shows. -->
-		<!-- Fades in as the charts beside it do, so a card arrives as one thing. -->
-		<div
-			class={cn(
-				'grid aspect-[4/1] w-full animate-in grid-flow-col grid-rows-5 gap-0.5 duration-300 fade-in',
-				sheetClass
-			)}
-			aria-hidden="true"
-		>
-			{#each sheet as color, index (index)}
-				<span
-					class={['rounded-[2px]', color ? 'bg-(--client)' : 'bg-rule/15']}
-					style:--client={color}
-				></span>
-			{:else}
-				{#each { length: CELLS }, index (index)}
-					<span class="rounded-[2px] bg-muted"></span>
-				{/each}
+<!-- No wider than keeps the squares square and the two ends within a glance of each other. -->
+<div class={cn('flex max-w-md flex-col gap-3 tabular-nums', className)}>
+	<!-- The figures below say everything the sheet shows. -->
+	<!-- Fades in as the charts beside it do, so a card arrives as one thing. -->
+	<div
+		class={cn(
+			'grid aspect-[4/1] w-full animate-in grid-flow-col grid-rows-5 gap-0.5 duration-300 fade-in',
+			sheetClass
+		)}
+		aria-hidden="true"
+	>
+		{#each sheet as color, index (index)}
+			<span class={['rounded-[2px]', color ? 'bg-(--client)' : 'bg-rule/15']} style:--client={color}
+			></span>
+		{:else}
+			{#each { length: CELLS }, index (index)}
+				<span class="rounded-[2px] bg-muted"></span>
 			{/each}
-		</div>
-
-		<!--
-			Up to three groups span the row: the first from its left edge, the last to its right, each
-			as wide as its own figures, which keep one left edge within the group.
-		-->
-		<ul
-			class={[
-				'gap-x-6 gap-y-4',
-				figures <= 3
-					? 'flex flex-wrap justify-between'
-					: 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]'
-			]}
-		>
-			{#each shares as { client, hours, amount, color, cells } (client.id)}
-				<li class="flex min-w-0 flex-col">
-					<span class="font-display text-3xl leading-none font-medium">
-						{cells}<span class="text-lg text-muted-foreground">%</span>
-					</span>
-					<span class="mt-1.5 flex min-w-0 text-sm">
-						<ClientName {client} {color} class="font-medium" />
-					</span>
-					<span class="text-sm text-muted-foreground">
-						{formatHours(hours)} h
-					</span>
-					<span class="text-sm text-muted-foreground">
-						{formatMoney(amount, client.currency)}
-					</span>
-				</li>
-			{/each}
-			{#if short > 0}
-				<li class="flex min-w-0 flex-col">
-					<span class="font-display text-3xl leading-none font-medium text-muted-foreground">
-						{empty}<span class="text-lg">%</span>
-					</span>
-					<span class="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
-						<span class="size-2.5 shrink-0 rounded-[2px] bg-rule/15" aria-hidden="true"></span>
-						<span class="font-medium whitespace-nowrap">Not worked</span>
-					</span>
-					<span class="text-sm text-muted-foreground">{formatHours(short)} h</span>
-				</li>
-			{/if}
-		</ul>
+		{/each}
 	</div>
-{/if}
+
+	<!--
+		Up to three groups span the row: the first from its left edge, the last to its right, each
+		as wide as its own figures, which keep one left edge within the group. The list keeps a row's
+		height with no hours to split, so a card is as tall in an empty month.
+	-->
+	<ul
+		class={[
+			'min-h-25 gap-x-6 gap-y-4',
+			figures <= 3
+				? 'flex flex-wrap justify-between'
+				: 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]'
+		]}
+	>
+		{#each shares as { client, hours, amount, color, cells } (client.id)}
+			<li class="flex min-w-0 flex-col">
+				<span class="font-display text-3xl leading-none font-medium">
+					{cells}<span class="text-lg text-muted-foreground">%</span>
+				</span>
+				<span class="mt-1.5 flex min-w-0 text-sm">
+					<ClientName {client} {color} class="font-medium" />
+				</span>
+				<span class="text-sm text-muted-foreground">
+					{formatHours(hours)} h
+				</span>
+				<span class="text-sm text-muted-foreground">
+					{formatMoney(amount, client.currency)}
+				</span>
+			</li>
+		{/each}
+		{#if short > 0}
+			<li class="flex min-w-0 flex-col">
+				<span class="font-display text-3xl leading-none font-medium text-muted-foreground">
+					{empty}<span class="text-lg">%</span>
+				</span>
+				<span class="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
+					<span class="size-2.5 shrink-0 rounded-[2px] bg-rule/15" aria-hidden="true"></span>
+					<span class="font-medium whitespace-nowrap">Not worked</span>
+				</span>
+				<span class="text-sm text-muted-foreground">{formatHours(short)} h</span>
+			</li>
+		{/if}
+	</ul>
+</div>
