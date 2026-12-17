@@ -26,13 +26,11 @@
 	const by: RankBy = $derived(page.url.searchParams.get('by') === 'all-time' ? 'total' : 'recent');
 	const table = $derived(standings(contributors, by));
 	const ranked = $derived(table.filter((row) => row.rank));
-	/** A heading that sorts the table. Rank stands for the amount ranked by, the other way up. */
-	type Column = RankBy | 'recipients' | 'name' | 'rank';
+	/** A heading that sorts the table. */
+	type Column = RankBy | 'recipients' | 'name';
 	/** The column the table is in order of, when not the amount ranked by. */
 	const sort = $derived(page.url.searchParams.get('sort'));
-	const sortedBy: Exclude<Column, 'rank'> = $derived(
-		sort === 'recipients' || sort === 'name' ? sort : by
-	);
+	const sortedBy: Column = $derived(sort === 'recipients' || sort === 'name' ? sort : by);
 	/** Whether the least comes first, or A before Z, as a second click on a column's heading asks. */
 	const ascending = $derived(page.url.searchParams.get('order') === 'asc');
 	/**
@@ -52,15 +50,11 @@
 	});
 	/** What a column's heading tells a screen reader of the table's order. */
 	function sortOf(column: Column) {
-		if (column === 'rank') {
-			// The first place is the most given, so places run the other way to amounts.
-			return sortedBy !== by ? undefined : ascending ? 'descending' : 'ascending';
-		}
 		return sortedBy !== column ? undefined : ascending ? 'ascending' : 'descending';
 	}
 
 	/** The query for the page ranked by `rankBy`, its table in order of `column`. */
-	function search(rankBy: RankBy, column: Exclude<Column, 'rank'> = rankBy, least = false) {
+	function search(rankBy: RankBy, column: Column = rankBy, least = false) {
 		const params = [
 			rankBy === 'total' && 'by=all-time',
 			(column === 'recipients' || column === 'name') && `sort=${column}`,
@@ -162,18 +156,8 @@
 {/snippet}
 
 <!-- A column's heading puts the table in its order, the most first. -->
-{#snippet sorter({
-	column,
-	label,
-	short
-}: {
-	column: Column;
-	label: string;
-	/** A shorter label for phones. */
-	short?: string;
-})}
+{#snippet sorter({ column, label }: { column: Column; label: string })}
 	{const order = $derived(sortOf(column))}
-	{const of = $derived(column === 'rank' ? by : column)}
 	<!--
 		A second click on the column sorted by turns its order around. The first puts the most first,
 		or A first for names.
@@ -181,39 +165,29 @@
 	<a
 		href={resolve(
 			`/contributors${search(
-				of === 'recent' || of === 'total' ? of : by,
-				of,
+				column === 'recent' || column === 'total' ? column : by,
+				column,
 				order ? !ascending : column === 'name'
 			)}`
 		)}
 		data-sveltekit-reset="false"
 		data-sveltekit-replacestate
-		data-sveltekit-noscroll
 		class={[
 			'relative inline-flex items-center gap-1 after:absolute after:-inset-2 hover:text-foreground',
 			order && 'text-foreground'
 		]}
 	>
-		{#if short}
-			<span aria-hidden="true" class="sm:hidden">{short}</span>
-			<span class="max-sm:sr-only">{label}</span>
-		{:else}
-			{label}
-		{/if}
+		{label}
 		<!--
 			A phone has no room to spare, so only an order other than the usual is marked there: the
-			most first, which is also the first place first.
+			most first.
 		-->
 		{#if !order}
 			<ArrowUpDown size={12} class="opacity-60 max-sm:hidden" aria-hidden="true" />
 		{:else if order === 'ascending'}
-			<ArrowUp size={12} class={[column === 'rank' && 'max-sm:hidden']} aria-hidden="true" />
+			<ArrowUp size={12} aria-hidden="true" />
 		{:else}
-			<ArrowDown
-				size={12}
-				class={[column !== 'rank' && column !== 'name' && 'max-sm:hidden']}
-				aria-hidden="true"
-			/>
+			<ArrowDown size={12} class={[column !== 'name' && 'max-sm:hidden']} aria-hidden="true" />
 		{/if}
 	</a>
 {/snippet}
@@ -314,10 +288,8 @@
 					</caption>
 					<thead class="text-xs">
 						<tr>
-							<!-- Only the amount says how the table is sorted, as a table has one sorted column. -->
-							<th class="py-2 pr-1 pl-3 whitespace-nowrap sm:pl-4">
-								{@render sorter({ column: 'rank', label: 'Rank' })}
-							</th>
+							<!-- Not a sorter: the amount ranked by sorts the same rows, and one heading is marked. -->
+							<th class="py-2 pr-1 pl-3 whitespace-nowrap sm:pl-4">Rank</th>
 							<th aria-sort={sortOf('name')} class="px-3 py-2">
 								{@render sorter({ column: 'name', label: 'Contributor' })}
 							</th>
@@ -328,8 +300,7 @@
 									by !== 'recent' && 'max-sm:hidden'
 								]}
 							>
-								<!-- Short enough for one line on a phone, where the column is narrowest. -->
-								{@render sorter({ column: 'recent', label: 'Past 12 months', short: '12 months' })}
+								{@render sorter({ column: 'recent', label: 'Past 12 months' })}
 							</th>
 							<th aria-sort={sortOf('recipients')} class="hidden w-1/4 px-3 py-2 md:table-cell">
 								{@render sorter({ column: 'recipients', label: 'Recipients' })}
