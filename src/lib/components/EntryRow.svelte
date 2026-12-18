@@ -150,14 +150,22 @@
 			{#if group.refs[0].kind === 'task'}
 				<li class="flex min-w-0"><WorkItem ref={group.refs[0]} {organization} /></li>
 			{:else}
-				<!-- The repository heads its items, one a line, so "PR" and its number never part. -->
-				<li class="min-w-0 space-y-1 @lg/entries:space-y-0.5">
+				<!-- The repository heads its items, one a line, each joined to it by a branch like a file tree's. -->
+				<li class="min-w-0 [--gap:--spacing(1)] @lg/entries:[--gap:--spacing(0.5)]">
 					<span class="block wrap-break-word text-muted-foreground">
 						{refCells({ ref: group.refs[0], organization })[0]}
 					</span>
-					<ul class="min-w-0 space-y-1 @lg/entries:space-y-0.5">
+					<ul class="ml-1.5 min-w-0">
 						{#each group.refs as item (refKey(item))}
-							<li class="flex min-w-0">
+							<li
+								class={[
+									'relative flex min-w-0 pt-(--gap) pl-4',
+									// The branch turns in to the middle of the item's first line.
+									'before:absolute before:top-0 before:left-0 before:h-[calc(var(--gap)+0.5lh)] before:w-2.5 before:rounded-bl-sm before:border-b before:border-l before:border-input',
+									// The trunk carries on down to the next item.
+									'not-last:after:absolute not-last:after:inset-y-0 not-last:after:left-0 not-last:after:border-l not-last:after:border-input'
+								]}
+							>
 								<WorkItem ref={item} {organization} repository={false} />
 							</li>
 						{/each}
