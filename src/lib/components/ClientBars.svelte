@@ -71,9 +71,6 @@
 		...shares.flatMap(({ color, cells }) => Array<string | undefined>(cells).fill(color)),
 		...Array<string | undefined>(empty).fill(undefined)
 	]);
-
-	/** The figures under the sheet: one for each client, and one for the hours short. */
-	const figures = $derived(shares.length + (short > 0 ? 1 : 0));
 </script>
 
 <!--
@@ -109,18 +106,11 @@
 	</div>
 
 	<!--
-		Up to three groups span the row: the first from its left edge, the last to its right, each
-		as wide as its own figures, which keep one left edge within the group. The list keeps a row's
-		height with no hours to split, so a card is as tall in an empty month.
+		The groups stand in columns of one width, so each starts at a set place under the sheet: pushed
+		to the sheet's two ends, the last started wherever its own figures happened to. The list keeps
+		a row's height with no hours to split, so a card is as tall in an empty month.
 	-->
-	<ul
-		class={[
-			'min-h-25 gap-x-6 gap-y-4',
-			figures <= 3
-				? 'flex flex-wrap justify-between'
-				: 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]'
-		]}
-	>
+	<ul class="grid min-h-25 grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-4 gap-y-4">
 		{#each shares as { client, hours, amount, color, cells } (client.id)}
 			<li class="flex min-w-0 flex-col">
 				<span class="font-display text-3xl leading-none font-medium">

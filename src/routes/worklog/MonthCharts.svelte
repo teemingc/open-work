@@ -163,11 +163,15 @@
 		}
 	});
 
-	/** Only clients with time this month get a series. */
+	/**
+	 * The clients with time this month, which are the ones the chart and its split show. One with a
+	 * target share and no hours was listed at 0%.
+	 */
+	const worked = $derived(summary.clients.filter((total) => total.hours > 0));
 	const shownClients = $derived(
 		clients
 			.map((client, index) => ({ client, color: clientColor(client, index) }))
-			.filter(({ client }) => summary.clients.some((total) => total.client.id === client.id))
+			.filter(({ client }) => worked.some((total) => total.client.id === client.id))
 	);
 	const dailyConfig = $derived(
 		Object.fromEntries(
@@ -503,8 +507,9 @@
 			</LazyChart>
 			<!-- Each client's share stands as the chart's key, so the chart draws none of its own. -->
 			{#if split}
-				<div class="px-2 sm:px-0">
-					<ClientBars totals={summary.clients} {clients} class="max-w-none" />
+				<!-- Beside the chart, the sheet starts level with the top of the plot. -->
+				<div class="px-2 sm:px-0 @[45rem]/card:pt-4.5">
+					<ClientBars totals={worked} {clients} class="max-w-none" />
 				</div>
 			{/if}
 		</Card.Content>
