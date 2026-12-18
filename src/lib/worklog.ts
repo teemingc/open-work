@@ -480,6 +480,32 @@ export function refCells({
 	}
 }
 
+type RepositoryRef = Exclude<WorkRef, { kind: 'task' }>;
+
+/**
+ * An entry's items with each repository named once: a task as it is, and a repository with
+ * everything worked on in it. Repositories and tasks keep the order they were first logged in.
+ */
+export function workGroups(items: WorkRef[]): ((WorkRef & { kind: 'task' }) | RepositoryRef[])[] {
+	const groups: ReturnType<typeof workGroups> = [];
+	const byRepository = new Map<string, RepositoryRef[]>();
+	for (const item of items) {
+		if (item.kind === 'task') {
+			groups.push(item);
+			continue;
+		}
+		const key = `${item.owner}/${item.repo}`.toLowerCase();
+		const group = byRepository.get(key);
+		if (group) group.push(item);
+		else {
+			const started = [item];
+			byRepository.set(key, started);
+			groups.push(started);
+		}
+	}
+	return groups;
+}
+
 /** What was worked on, in a few words: "kit PR #17292", or a task as written. */
 export function workLabel({ ref, organization }: { ref: WorkRef; organization?: string }): string {
 	if (ref.kind === 'task') return ref.text;

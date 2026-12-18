@@ -61,7 +61,8 @@ import {
 	type Invoice,
 	type WorkLogData,
 	type WorkLogEntry,
-	type WorkRef
+	type WorkRef,
+	workGroups
 } from './worklog';
 
 const organization = 'sveltejs';
@@ -1301,5 +1302,17 @@ describe('invoice notes', () => {
 		expect(invoicingNotes({ invoicing, client: { invoiceNotes: 'Tax number IG1' } })).toBe(
 			'Thank you.\nTax number IG1'
 		);
+	});
+});
+
+describe('workGroups', () => {
+	it('names a repository once, with everything worked on in it', () => {
+		const pr = (repo: string, number: number) =>
+			({ kind: 'pr', owner: 'sveltejs', repo, number }) as const;
+		const issue = { kind: 'issue', owner: 'sveltejs', repo: 'svelte', number: 12820 } as const;
+		const meeting = { kind: 'task', text: 'Meeting' } as const;
+		expect(
+			workGroups([pr('svelte', 19548), issue, meeting, pr('kit', 17933), pr('svelte', 18771)])
+		).toEqual([[pr('svelte', 19548), issue, pr('svelte', 18771)], meeting, [pr('kit', 17933)]]);
 	});
 });

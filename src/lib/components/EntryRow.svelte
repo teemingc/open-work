@@ -10,8 +10,9 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import WorkItem from '#lib/components/WorkItem.svelte';
+	import RepositoryWork from '#lib/components/RepositoryWork.svelte';
 	import { addDays, formatHours, formatTimeRange, parseIsoDate } from '#lib/format.js';
-	import { entryHours, refKey, type WorkLogEntry } from '#lib/worklog.js';
+	import { entryHours, refKey, workGroups, type WorkLogEntry } from '#lib/worklog.js';
 	import { CalendarArrowUp, Ellipsis, Moon, Pencil, Trash2 } from '@lucide/svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import type { Snippet } from 'svelte';
@@ -140,8 +141,14 @@
 				: '@max-[20rem]/entries:col-span-2'
 		]}
 	>
-		{#each entry.items as item (refKey(item))}
-			<li class="flex min-w-0"><WorkItem ref={item} {organization} /></li>
+		{#each workGroups(entry.items) as group (refKey(Array.isArray(group) ? group[0] : group))}
+			<li class="flex min-w-0">
+				{#if Array.isArray(group)}
+					<RepositoryWork refs={group} {organization} />
+				{:else}
+					<WorkItem ref={group} {organization} />
+				{/if}
+			</li>
 		{/each}
 	</ul>
 
