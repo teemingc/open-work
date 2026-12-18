@@ -11,7 +11,13 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import WorkItem from '#lib/components/WorkItem.svelte';
 	import { addDays, formatHours, formatTimeRange, parseIsoDate } from '#lib/format.js';
-	import { entryHours, refKey, type WorkLogEntry } from '#lib/worklog.js';
+	import {
+		entryHours,
+		groupByRepository,
+		refCells,
+		refKey,
+		type WorkLogEntry
+	} from '#lib/worklog.js';
 	import { CalendarArrowUp, Ellipsis, Moon, Pencil, Trash2 } from '@lucide/svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import type { Snippet } from 'svelte';
@@ -140,8 +146,24 @@
 				: '@max-[20rem]/entries:col-span-2'
 		]}
 	>
-		{#each entry.items as item (refKey(item))}
-			<li class="flex min-w-0"><WorkItem ref={item} {organization} /></li>
+		{#each groupByRepository(entry.items) as group (group.key)}
+			{#if group.refs[0].kind === 'task'}
+				<li class="flex min-w-0"><WorkItem ref={group.refs[0]} {organization} /></li>
+			{:else}
+				<!-- The items drop under the repository together when they do not all fit beside it. -->
+				<li class="flex min-w-0 flex-wrap gap-x-2">
+					<span class="min-w-0 wrap-break-word text-muted-foreground">
+						{refCells({ ref: group.refs[0], organization })[0]}
+					</span>
+					<ul class="flex min-w-0 flex-wrap gap-x-3">
+						{#each group.refs as item (refKey(item))}
+							<li class="flex min-w-0">
+								<WorkItem ref={item} {organization} repository={false} />
+							</li>
+						{/each}
+					</ul>
+				</li>
+			{/if}
 		{/each}
 	</ul>
 

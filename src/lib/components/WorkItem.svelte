@@ -2,7 +2,16 @@
 	import { refCells, refUrl, type WorkRef } from '#lib/worklog.js';
 	import { CalendarClock, CircleDot, GitPullRequest, ShieldAlert } from '@lucide/svelte';
 
-	let { ref, organization }: { ref: WorkRef; organization?: string } = $props();
+	let {
+		ref,
+		organization,
+		repository: showRepository = true
+	}: {
+		ref: WorkRef;
+		organization?: string;
+		/** False where the repository is named once for several items. */
+		repository?: boolean;
+	} = $props();
 
 	const ICONS = {
 		pr: GitPullRequest,
@@ -25,7 +34,7 @@
 		<!-- Wraps rather than truncating, so the whole reference shows. Positioned, so the link's hidden
 			text cannot widen the page. -->
 		<span class="relative min-w-0 wrap-break-word">
-			<span class="text-muted-foreground">{repository}</span>
+			{#if showRepository}<span class="text-muted-foreground">{repository}</span>{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- external site -->
 			<a href={url} target="_blank" rel="noreferrer" class="hover:underline">
 				{item}<span class="sr-only"> (opens in a new tab)</span>

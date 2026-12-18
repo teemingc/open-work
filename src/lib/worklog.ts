@@ -498,6 +498,18 @@ export function refKey(ref: WorkRef): string {
 	}
 }
 
+/** An entry's work with each repository once, in the order first worked on. A task stands alone. */
+export function groupByRepository(refs: WorkRef[]): { key: string; refs: WorkRef[] }[] {
+	const groups = new Map<string, WorkRef[]>();
+	for (const ref of refs) {
+		const key = ref.kind === 'task' ? refKey(ref) : `${ref.owner}/${ref.repo}`.toLowerCase();
+		const group = groups.get(key);
+		if (group) group.push(ref);
+		else groups.set(key, [ref]);
+	}
+	return Array.from(groups, ([key, refs]) => ({ key, refs }));
+}
+
 /* ---------------------------------- Hours ---------------------------------- */
 
 function minutes(time: string): number {

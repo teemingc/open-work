@@ -43,6 +43,7 @@ import {
 	parseRef,
 	rateOn,
 	refUrl,
+	groupByRepository,
 	summarizeMonth,
 	dayHabits,
 	summarizeYear,
@@ -116,6 +117,24 @@ describe('parseRef', () => {
 	it('rejects GitHub paths it cannot use, and empty input', () => {
 		expect(parseRef({ input: 'kit/pull/abc', organization })).toBeUndefined();
 		expect(parseRef({ input: '   ', organization })).toBeUndefined();
+	});
+});
+
+describe('groupByRepository', () => {
+	it('names a repository once, and keeps tasks apart', () => {
+		const pr = (repo: string, number: number): WorkRef => ({
+			kind: 'pr',
+			owner: 'sveltejs',
+			repo,
+			number
+		});
+		const task: WorkRef = { kind: 'task', text: 'Maintainers meeting' };
+		const groups = groupByRepository([pr('kit', 1), pr('svelte', 2), task, pr('Kit', 3)]);
+		expect(groups.map((group) => group.refs)).toEqual([
+			[pr('kit', 1), pr('Kit', 3)],
+			[pr('svelte', 2)],
+			[task]
+		]);
 	});
 });
 
