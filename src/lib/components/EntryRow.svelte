@@ -130,7 +130,8 @@
 
 	<ul
 		class={[
-			'min-w-0 space-y-1 leading-5 @lg/entries:col-span-1 @lg/entries:col-start-2 @lg/entries:row-span-3 @lg/entries:row-start-1 @lg/entries:space-y-0.5',
+			// A grid of its own, so the numbers of every repository in the entry start at one edge.
+			'grid min-w-0 grid-cols-[fit-content(70%)_minmax(0,1fr)] content-start gap-x-2.5 gap-y-1 leading-5 @lg/entries:col-span-1 @lg/entries:col-start-2 @lg/entries:row-span-3 @lg/entries:row-start-1 @lg/entries:gap-y-0.5',
 			time && client ? 'row-start-3' : time || client || rate ? 'row-start-2' : 'row-start-1',
 			// On the rate's line, the work keeps to its left.
 			!(time && client) && rate ? 'col-span-1' : 'col-span-3',
@@ -142,13 +143,13 @@
 		]}
 	>
 		{#each workGroups(entry.items) as group (refKey(Array.isArray(group) ? group[0] : group))}
-			<li class="flex min-w-0">
-				{#if Array.isArray(group)}
+			{#if Array.isArray(group)}
+				<li class="col-span-2 grid min-w-0 grid-cols-subgrid">
 					<RepositoryWork refs={group} {organization} />
-				{:else}
-					<WorkItem ref={group} {organization} />
-				{/if}
-			</li>
+				</li>
+			{:else}
+				<li class="col-span-2 flex min-w-0"><WorkItem ref={group} {organization} /></li>
+			{/if}
 		{/each}
 	</ul>
 

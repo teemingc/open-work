@@ -18,23 +18,19 @@
 </script>
 
 <!--
-	A ledger line: the repository at the left, a dotted leader, and its numbers at the right, beside
-	the entry's hours. Each kind of work has a line of numbers behind its icon, and numbers that do
-	not fit the line carry on under it, still at the right.
+	Two cells of the entry's grid: the repository, then its numbers straight after the longest
+	repository name in the entry, so the numbers of every repository start at one edge. Each kind
+	of work has a line of numbers behind its icon.
 -->
-<span class="flex min-w-0 flex-1 items-baseline gap-x-2">
-	<span class="max-w-[60%] min-w-0 shrink-0 wrap-break-word text-muted-foreground">
-		{repository}
-	</span>
-	<span
-		class="min-w-3 flex-1 -translate-y-1 border-b border-dotted border-muted-foreground/50"
-		aria-hidden="true"
-	></span>
-	<span class="flex min-w-0 flex-col items-end">
-		{#each kinds as [kind, items] (kind)}
-			{const Icon = $derived(ICONS[kind])}
-			<span class="flex flex-wrap items-center justify-end gap-x-2.5 tabular-nums">
-				<Icon size={14} class="-mr-1 text-muted-foreground" aria-hidden="true" />
+<span class="min-w-0 wrap-break-word text-muted-foreground">{repository}</span>
+<span class="flex min-w-0 flex-col">
+	{#each kinds as [kind, items] (kind)}
+		{const Icon = $derived(ICONS[kind])}
+		<span class="flex min-w-0 items-start gap-1.5">
+			<span class="flex h-lh w-3.5 shrink-0 items-center justify-center">
+				<Icon size={14} class="text-muted-foreground" aria-hidden="true" />
+			</span>
+			<span class="flex min-w-0 flex-wrap gap-x-2.5 tabular-nums">
 				{#each items as ref (refKey(ref))}
 					<!-- "PR" and "#19548" of "PR #19548": the icon says the first, which screen readers still read. -->
 					{const [name, label] = $derived(refCells({ ref, organization })[1].split(' '))}
@@ -52,6 +48,6 @@
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/each}
 			</span>
-		{/each}
-	</span>
+		</span>
+	{/each}
 </span>
