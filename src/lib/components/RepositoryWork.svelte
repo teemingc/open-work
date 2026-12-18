@@ -19,19 +19,16 @@
 </script>
 
 <!--
-	Two cells of the entry's grid: the repository once, then everything worked on in it, straight
-	after the longest repository name in the entry. Each has its icon and a column of one width, as
-	many columns as the room allows: one on a phone, so each is on a line of its own, and several in
-	a wide list, where they line up as a table.
+	Two cells of the entry's grid: the repository once, then a line for each thing worked on in it,
+	straight after the longest repository name in the entry, so they all start at one edge.
 -->
 <span class="min-w-0 wrap-break-word text-muted-foreground">{repository}</span>
-<span class="grid min-w-0 grid-cols-[repeat(auto-fill,5rem)] gap-x-3 gap-y-1 @lg/entries:gap-y-0.5">
+<span class="flex min-w-0 flex-col gap-y-1 @lg/entries:gap-y-0.5">
 	{#each sorted as ref (refKey(ref))}
 		{const Icon = $derived(ICONS[ref.kind])}
 		<!-- "PR" and "#19548" of "PR #19548": the icon says the first, which screen readers still read. -->
 		{const [name, label] = $derived(refCells({ ref, organization })[1].split(' '))}
-		<!-- An advisory's id is as long as three numbers, and takes a line. -->
-		<span class={['flex min-w-0 items-start gap-1.5', ref.kind === 'advisory' && 'col-span-full']}>
+		<span class="flex min-w-0 items-start gap-1.5">
 			<span class="flex h-lh w-3.5 shrink-0 items-center justify-center">
 				<Icon size={14} class="text-muted-foreground" aria-hidden="true" />
 			</span>
