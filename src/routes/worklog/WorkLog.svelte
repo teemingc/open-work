@@ -35,8 +35,8 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as Drawer from '#lib/components/ui/drawer/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
-	import { formatHours } from '#lib/format.js';
-	import { today as currentDay } from './today.js';
+	import { formatHours, toIsoDate } from '#lib/format.js';
+	import { today as currentDay } from '#lib/today.js';
 	import DayList from './DayList.svelte';
 	import MonthCharts from './MonthCharts.svelte';
 	import MonthGrid from './MonthGrid.svelte';
@@ -53,9 +53,12 @@
 	const sync = driveSync(store);
 
 	const today = $derived(currentDay());
+	// The month the page opened in is shown when the address names none. Following the clock here
+	// swapped a month being read for an empty new one at midnight on its last day.
+	const openedIn = monthOf(toIsoDate(new Date()));
 	const month = $derived.by(() => {
 		const requested = page.url.searchParams.get('month');
-		return requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : monthOf(today);
+		return requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : openedIn;
 	});
 	const summary = $derived(summarizeMonth({ data: store.data, month, today }));
 	const current = $derived(month === monthOf(today));

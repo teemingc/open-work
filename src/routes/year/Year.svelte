@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import StatStrip, { type Stat } from '#lib/components/StatStrip.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { formatHours, formatMoney, toIsoDate } from '#lib/format.js';
+	import { formatHours, formatMoney } from '#lib/format.js';
 	import {
 		completeDeductions,
 		daysOffBudget,
@@ -11,6 +11,7 @@
 		summarizeYear,
 		yearTakeHome
 	} from '#lib/worklog.js';
+	import { today as currentDay } from '#lib/today.js';
 	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { onMount } from 'svelte';
@@ -27,11 +28,14 @@
 	// The skeleton shown while the log is read is shorter than the page.
 	onMount(restoreReloadScroll);
 
-	const today = toIsoDate(new Date());
-	const thisYear = Number(today.slice(0, 4));
+	const today = $derived(currentDay());
+	const thisYear = $derived(Number(today.slice(0, 4)));
+	// The year the page opened in is shown when the address names none. Following the clock here
+	// swapped a year being read for an empty new one at midnight on 1 January.
+	const openedIn = new Date().getFullYear();
 	const year = $derived.by(() => {
 		const requested = page.url.searchParams.get('year');
-		return requested && /^\d{4}$/.test(requested) ? Number(requested) : thisYear;
+		return requested && /^\d{4}$/.test(requested) ? Number(requested) : openedIn;
 	});
 
 	/**

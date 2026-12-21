@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { WorkLogData } from '../src/lib/worklog';
+import { seed } from './seed';
 
 const AT = '2026-12-10T12:00:00';
 
@@ -69,25 +70,6 @@ const LOG = {
 	]
 } as unknown as WorkLogData;
 
-/** Puts the log in IndexedDB, where the page that opens next reads it from. */
-function seed(page: Page, log = LOG) {
-	return page.evaluate(async (log) => {
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			const request = indexedDB.open('open-work', 1);
-			request.onupgradeneeded = () => request.result.createObjectStore('worklog');
-			request.onsuccess = () => resolve(request.result);
-			request.onerror = () => reject(request.error);
-		});
-		await new Promise<void>((resolve, reject) => {
-			const transaction = db.transaction('worklog', 'readwrite');
-			transaction.objectStore('worklog').put(log, 'log');
-			transaction.oncomplete = () => resolve();
-			transaction.onerror = () => reject(transaction.error);
-		});
-		db.close();
-	}, log);
-}
-
 /** How far down the page each of its cards starts and how tall it is, by its title. */
 function cards(page: Page) {
 	return page.evaluate(() => {
@@ -125,7 +107,7 @@ for (const [width, height] of VIEWPORTS) {
 		await page.clock.setFixedTime(new Date(AT));
 		await page.setViewportSize({ width, height });
 		await page.goto('/privacy');
-		await seed(page);
+		await seed(page, LOG);
 		await page.goto('/worklog?month=2026-12');
 		await expect(page.getByRole('heading', { name: 'Hours each week' })).toBeVisible();
 
