@@ -699,6 +699,28 @@ export function dragSpan({
 	return { from, to: from + (span.to - span.from) };
 }
 
+/** A block's end stepped half an hour earlier or later, onto the half hours, and never before its start. */
+export function nudgeEnd({
+	start,
+	end,
+	later
+}: {
+	start: string;
+	end: string;
+	later: boolean;
+}): string {
+	const day = 24 * 60;
+	const step = 30;
+	const [from, to] = [minutes(start), minutes(end)];
+	// After the start, counting on into the next morning.
+	const at = to >= from ? to : to + day;
+	const next = later
+		? (Math.floor(at / step) + 1) * step
+		: Math.max(from, (Math.ceil(at / step) - 1) * step);
+	const time = next % day;
+	return `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
+}
+
 /** The calendar day an entry was worked on, which is the day after its date when past midnight. */
 export function workedOn(entry: Pick<WorkLogEntry, 'date' | 'afterMidnight'>): string {
 	return entry.afterMidnight ? addDays(entry.date, 1) : entry.date;

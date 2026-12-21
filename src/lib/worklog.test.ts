@@ -28,6 +28,7 @@ import {
 	daySpans,
 	neighbourSpans,
 	dragSpan,
+	nudgeEnd,
 	inDayOrder,
 	overlapping,
 	startsPastMidnight,
@@ -369,6 +370,18 @@ describe('notes', () => {
 		expect(dragSpan({ span, part: 'end', minutes: 0 })).toEqual({ from: 870, to: 885 });
 		expect(dragSpan({ span, part: 'start', minutes: 2000 })).toEqual({ from: 885, to: 900 });
 		expect(dragSpan({ span, part: 'move', minutes: -5000 })).toEqual({ from: 0, to: 30 });
+	});
+
+	it('steps an end onto the half hours, no earlier than the start', () => {
+		const nudge = (start: string, end: string, later: boolean) => nudgeEnd({ start, end, later });
+		expect(nudge('09:00', '10:07', true)).toBe('10:30');
+		expect(nudge('09:00', '10:07', false)).toBe('10:00');
+		expect(nudge('09:10', '09:20', false)).toBe('09:10');
+		expect(nudge('09:00', '09:00', false)).toBe('09:00');
+		// An end runs on into the next morning, and back.
+		expect(nudge('23:00', '23:30', true)).toBe('00:00');
+		expect(nudge('23:00', '00:00', false)).toBe('23:30');
+		expect(nudge('23:40', '00:00', false)).toBe('23:40');
 	});
 
 	it('keeps a dragged end to the steps', () => {

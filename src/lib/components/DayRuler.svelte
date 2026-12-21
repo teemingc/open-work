@@ -9,6 +9,7 @@
 		type WorkLogEntry
 	} from '#lib/worklog.js';
 	import { Moon, TriangleAlert } from '@lucide/svelte';
+	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { eachMinute } from './each-minute.js';
 
@@ -19,7 +20,8 @@
 		logged,
 		beside = [],
 		block,
-		onchange
+		onchange,
+		action
 	}: {
 		/** The day the ruler shows, as YYYY-MM-DD, to mark the time on it when it is today. */
 		date?: string;
@@ -31,6 +33,8 @@
 		block?: Block;
 		/** Given the block's times as its ends are dragged, or all of it is moved, along the day. */
 		onchange?: (times: { start: string; end: string }) => void;
+		/** Controls under the ruler's hours, above its note. */
+		action?: Snippet;
 	} = $props();
 
 	const DAY = 24 * 60;
@@ -383,6 +387,10 @@ the day keeps its frame about it, a little past the strip.
 			{/if}
 		</div>
 	</div>
+	<!-- Above the note, so a note coming or going never moves the controls between two presses. -->
+	{#if action}
+		<div class="mt-3">{@render action()}</div>
+	{/if}
 	<!-- Always a line, so the form does not move as the times are typed. -->
 	<p class="min-h-lh text-sm">
 		{#if note}

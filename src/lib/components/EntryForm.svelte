@@ -46,13 +46,14 @@
 		entryHours,
 		latestEnd,
 		neighbourSpans,
+		nudgeEnd,
 		parseRef,
 		refKey,
 		type Client,
 		type WorkLogEntry,
 		type WorkRef
 	} from '#lib/worklog.js';
-	import { Plus, RefreshCw, Trash2 } from '@lucide/svelte';
+	import { Minus, Plus, RefreshCw, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { eachMinute } from './each-minute.js';
 	import SuggestInput from './SuggestInput.svelte';
@@ -370,7 +371,27 @@
 					rowStart = times.start;
 					rowEnd = times.end;
 				}}
-			/>
+			>
+				{#snippet action()}
+					<!-- Only the end: the start is already past. -->
+					<div class="grid grid-cols-2 gap-2">
+						{#each [false, true] as later (later)}
+							{@const Icon = later ? Plus : Minus}
+							<Button
+								variant="secondary"
+								size="sm"
+								class="relative min-h-7 py-0 text-xs font-bold tracking-wide text-muted-foreground [font-variation-settings:'opsz'_8] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground pointer-coarse:min-h-7"
+								disabled={!timed || (!later && rowStart === rowEnd)}
+								onclick={() => (rowEnd = nudgeEnd({ start: rowStart, end: rowEnd, later }))}
+							>
+								<Icon class="size-3" />
+								<span aria-hidden="true">30 min</span>
+								<span class="sr-only">End 30 minutes {later ? 'later' : 'earlier'}</span>
+							</Button>
+						{/each}
+					</div>
+				{/snippet}
+			</DayRuler>
 		</div>
 
 		<div class="col-span-2 space-y-1.5 @2xl:col-span-4">
