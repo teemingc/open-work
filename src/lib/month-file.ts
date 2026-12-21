@@ -66,7 +66,7 @@ export interface MonthFileDay {
 	pace: number;
 	/** Hours a working day, from this day on, that finish the month on target. */
 	neededPerDay: number;
-	/** Working days left, counting this one. */
+	/** Working days left to work, counting this one: December leaves out the days off still to take. */
 	workingDaysLeft: number;
 	/** Days off taken this month, or earned when negative. */
 	daysOff: number;
@@ -158,13 +158,17 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 		.filter((date) => date >= today)
 		.map((date): MonthFileDay => {
 			const onDate = summarizeMonth({ data, month, today: date });
-			const { pace, neededPerDay, daysOff } = monthPace({ data, summary: onDate, today: date });
+			const { pace, neededPerDay, daysOff, workingDaysLeft } = monthPace({
+				data,
+				summary: onDate,
+				today: date
+			});
 			return {
 				date,
 				expectedSoFar: onDate.expectedSoFar,
 				pace,
 				neededPerDay,
-				workingDaysLeft: onDate.workingDaysLeft,
+				workingDaysLeft,
 				daysOff,
 				daysOffLeft: daysOffBudget({ data, year: Number(month.slice(0, 4)), today: date })?.left
 			};

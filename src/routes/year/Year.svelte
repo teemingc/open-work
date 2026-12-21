@@ -7,6 +7,7 @@
 	import {
 		completeDeductions,
 		daysOffBudget,
+		yearPace,
 		monthlyAverage,
 		summarizeYear,
 		yearTakeHome
@@ -52,6 +53,8 @@
 
 	const summary = $derived(summarizeYear({ data: store.data, year, today }));
 	const daysOff = $derived(daysOffBudget({ data: store.data, year, today }));
+	/** The days off still free are taken before the year ends, so they are not days to work. */
+	const needed = $derived(yearPace({ data: store.data, summary, today }));
 	const average = $derived(monthlyAverage({ data: store.data, summary, today }));
 	const projected = $derived(
 		summary.earnings &&
@@ -115,11 +118,14 @@
 		if (year === thisYear) {
 			stats.push({
 				label: 'Needed a day',
-				value: summary.remaining > 0 ? `${formatHours(summary.neededPerDay)} h` : 'Done',
+				value: needed.remaining > 0 ? `${formatHours(needed.neededPerDay)} h` : 'Done',
 				note:
 					summary.remaining === 0
 						? 'Year target reached'
-						: `${formatHours(summary.remaining)} h over ${summary.workingDaysLeft} working ${summary.workingDaysLeft === 1 ? 'day' : 'days'}`
+						: needed.remaining === 0
+							? 'Days off cover the rest'
+							: `${formatHours(needed.remaining)} h over ${formatHours(needed.workingDaysLeft)} working ${needed.workingDaysLeft === 1 ? 'day' : 'days'}` +
+								(needed.daysOffToTake > 0 ? ' after days off' : '')
 			});
 		}
 		if (summary.earnings && projected) {

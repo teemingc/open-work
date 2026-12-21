@@ -1589,9 +1589,64 @@ function coveredShortfall({
 }
 
 /**
+ * The hours of a month still to work: what is left of it, less the hours short before today that
+ * days off cover. December also leaves out the days off still free, as they do not carry over to
+ * the next year, so they are days to take before it ends.
+ */
+function hoursToWork({
+	data,
+	summary,
+	today
+}: {
+	data: WorkLogData;
+	summary: MonthSummary;
+	today: string;
+}): { remaining: number; daysOffToTake: number } {
+	const covered = coveredShortfall({ data, summary, today });
+	const remaining = Math.max(0, round2(summary.remaining - covered));
+	if (!summary.month.endsWith('-12') || data.hoursPerDay <= 0) {
+		return { remaining, daysOffToTake: 0 };
+	}
+	const free = allowanceLeft({ data, month: summary.month, today }) - covered;
+	const toTake = Math.max(0, Math.min(free, remaining));
+	return { remaining: round2(remaining - toTake), daysOffToTake: toTake / data.hoursPerDay };
+}
+
+/**
+ * What the hours left ask of each day still to work: the working days left, less the days off to
+ * take, and less today once its hours are in, or a full day logged would still count as one to work.
+ */
+function perDay({
+	days,
+	today,
+	remaining,
+	workingDaysLeft,
+	daysOffToTake
+}: {
+	days: DaySummary[];
+	today: string;
+	remaining: number;
+	workingDaysLeft: number;
+	daysOffToTake: number;
+}): { neededPerDay: number; daysOffToTake: number; workingDaysLeft: number } {
+	const done = days.some(
+		(day) => day.date === today && day.kind === 'work' && day.logged >= day.expected
+	);
+	const left = workingDaysLeft - (done ? 1 : 0) - daysOffToTake;
+	const tenth = (value: number) => Math.round(value * 10) / 10;
+	return {
+		neededPerDay: round2(left > 0 ? remaining / Math.max(1, left) : remaining),
+		daysOffToTake: tenth(daysOffToTake),
+		workingDaysLeft: Math.max(0, tenth(left))
+	};
+}
+
+/**
  * A month's pace with the hours short that the days off allowance covers taken as days off: the
  * pace is behind only by what the allowance does not cover, and the hours a day that finish the
  * month leave out the days off already taken. Hours over count as days off earned, below zero.
+ * In December the days off still free are taken too: `daysOffToTake` of the working days left,
+ * with the hours a day over the days that remain.
  */
 export function monthPace({
 	data,
@@ -1601,31 +1656,49 @@ export function monthPace({
 	data: WorkLogData;
 	summary: MonthSummary;
 	today: string;
-}): { pace: number; daysOff: number; neededPerDay: number } {
-	const remaining = Math.max(0, summary.remaining - coveredShortfall({ data, summary, today }));
-	const neededPerDay =
-		summary.workingDaysLeft > 0 ? round2(remaining / summary.workingDaysLeft) : round2(remaining);
-	if (data.hoursPerDay <= 0) return { pace: summary.pace, daysOff: 0, neededPerDay };
+}): {
+	pace: number;
+	daysOff: number;
+	neededPerDay: number;
+	/** Hours still to work this month. */
+	remaining: number;
+	daysOffToTake: number;
+	/** Working days left, less the days off to take, and less today once its hours are in. */
+	workingDaysLeft: number;
+} {
+	const { remaining, daysOffToTake } = hoursToWork({ data, summary, today });
+	const rest = {
+		remaining,
+		...perDay({
+			days: summary.days,
+			today,
+			remaining,
+			workingDaysLeft: summary.workingDaysLeft,
+			daysOffToTake
+		})
+	};
+	if (data.hoursPerDay <= 0) return { pace: summary.pace, daysOff: 0, ...rest };
 	// Hours over are days off earned, counted as days off below none.
 	if (summary.pace >= 0)
 		return {
 			pace: summary.pace,
 			daysOff: -Math.round((summary.pace / data.hoursPerDay) * 10) / 10 || 0,
-			neededPerDay
+			...rest
 		};
 	const covered = Math.min(-summary.pace, allowanceLeft({ data, month: summary.month, today }));
 	return {
 		pace: round2(summary.pace + covered),
 		daysOff: Math.round((covered / data.hoursPerDay) * 10) / 10,
-		neededPerDay
+		...rest
 	};
 }
 
 /**
  * The month's earnings so far, and where they could end if the hours still expected are worked:
  * at each client's share of the hours (average), all at the lowest rate, or all at the highest.
- * Hours short that days off cover are not expected to be made up, and `remaining` is the hours
- * that are. In your home currency, or `undefined` when the clients' currencies cannot be added up.
+ * Hours short that days off cover are not expected to be made up, nor are December's days off
+ * still to take, and `remaining` is the hours that are. In your home currency, or `undefined`
+ * when the clients' currencies cannot be added up.
  */
 export function monthProjection({
 	data,
@@ -1661,10 +1734,7 @@ export function monthProjection({
 			high: earned.amount,
 			remaining: 0
 		};
-	const remaining = Math.max(
-		0,
-		round2(summary.remaining - coveredShortfall({ data, summary, today }))
-	);
+	const { remaining } = hoursToWork({ data, summary, today });
 	const rates = clients.map(({ rate }) => rate);
 	const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
 	// Hours each client still has toward its share, then the rest at the clients' average rate.
@@ -1929,6 +1999,41 @@ export function summarizeYear({
 		neededPerDay: workingDaysLeft > 0 ? round2(remaining / workingDaysLeft) : remaining,
 		days,
 		earnings
+	};
+}
+
+/**
+ * What the rest of a year asks of a working day once its days off are taken: the allowance comes
+ * out of the hours left, and the days off still free, which hours short before today have not
+ * used, come out of the working days left.
+ */
+export function yearPace({
+	data,
+	summary,
+	today
+}: {
+	data: WorkLogData;
+	summary: YearSummary;
+	today: string;
+}): { remaining: number; daysOffToTake: number; workingDaysLeft: number; neededPerDay: number } {
+	const allowance = Math.max(0, (data.allowance?.days ?? 0) * data.hoursPerDay);
+	const days = summary.months.flatMap((month) => month.days);
+	const short = days
+		.filter((day) => day.date < today)
+		.reduce((sum, day) => sum + day.expected - day.logged, 0);
+	const covered = Math.min(Math.max(0, short), allowance);
+	const left = Math.max(0, round2(summary.remaining - covered));
+	const toTake = Math.min(allowance - covered, left);
+	const remaining = round2(left - toTake);
+	return {
+		remaining,
+		...perDay({
+			days,
+			today,
+			remaining,
+			workingDaysLeft: summary.workingDaysLeft,
+			daysOffToTake: allowance > 0 ? toTake / data.hoursPerDay : 0
+		})
 	};
 }
 

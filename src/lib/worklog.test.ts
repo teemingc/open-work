@@ -6,10 +6,13 @@ import {
 	daysOffBudget,
 	monthNet,
 	monthlyAverage,
+	isWeekday,
+	monthDates,
 	monthPace,
 	monthProjection,
 	takeHome,
 	yearTakeHome,
+	yearPace,
 	type Deduction,
 	addMonths,
 	dropDays,
@@ -1278,8 +1281,8 @@ describe('month pace', () => {
 		};
 		// 52 hours short by the 12th is 6.5 days. The 44 short before today are not made up, so the
 		// 120 hours left take 8 a day over the 15 working days from the 12th.
-		expect(pace(10)).toEqual({ pace: 0, daysOff: 6.5, neededPerDay: 8 });
-		expect(pace(2)).toEqual({ pace: -36, daysOff: 2, neededPerDay: 9.87 });
+		expect(pace(10)).toMatchObject({ pace: 0, daysOff: 6.5, neededPerDay: 8, daysOffToTake: 0 });
+		expect(pace(2)).toMatchObject({ pace: -36, daysOff: 2, neededPerDay: 9.87 });
 
 		// 12 hours against the 8 expected by the 1st are 4 over, which earn half a day off.
 		const summary = summarizeMonth({ data, month: '2026-10', today: '2026-10-01' });
@@ -1287,6 +1290,90 @@ describe('month pace', () => {
 			pace: 4,
 			daysOff: -0.5
 		});
+	});
+});
+
+describe('December', () => {
+	// October and November are worked in full, so all 5 days off are still free in December.
+	const data: WorkLogData = {
+		...emptyWorkLog(),
+		clients: [svelte],
+		allowance: { days: 5, holidays: false },
+		entries: [
+			...monthDates('2026-10'),
+			...monthDates('2026-11'),
+			...monthDates('2026-12').filter((date) => date < '2026-12-22')
+		]
+			.filter(isWeekday)
+			.map((date) => entry({ date, hours: 8 }))
+	};
+	const today = '2026-12-22';
+	const summary = summarizeMonth({ data, month: '2026-12', today });
+
+	it('takes the days off still free out of the days left to work', () => {
+		// 8 working days are left from the 22nd: 5 are days off, and the other 3 take 8 hours each.
+		expect(monthPace({ data, summary, today })).toMatchObject({
+			daysOffToTake: 5,
+			remaining: 24,
+			neededPerDay: 8
+		});
+		expect(monthProjection({ data, summary, today })).toMatchObject({ remaining: 24 });
+	});
+
+	it('stops counting today once its hours are in, and divides by the days before rounding them', () => {
+		// The 22nd logged leaves 7 working days: 5 are days off, so two days of 8 hours are left.
+		const logged = { ...data, entries: [...data.entries, entry({ date: today, hours: 8 })] };
+		const month = summarizeMonth({ data: logged, month: '2026-12', today });
+		expect(monthPace({ data: logged, summary: month, today })).toMatchObject({
+			remaining: 16,
+			workingDaysLeft: 2,
+			neededPerDay: 8
+		});
+		const year = summarizeYear({ data: logged, year: 2026, today });
+		expect(yearPace({ data: logged, summary: year, today })).toMatchObject({
+			workingDaysLeft: 2,
+			neededPerDay: 8
+		});
+		// 3.6 hours of days off are 0.45 of a day, shown as 0.5, and the days worked still take 8.
+		const part = { ...data, allowance: { days: 0.45, holidays: false } };
+		expect(monthPace({ data: part, summary, today })).toMatchObject({
+			daysOffToTake: 0.5,
+			neededPerDay: 8
+		});
+	});
+
+	it('takes no more days off than the month has left', () => {
+		const log = { ...data, allowance: { days: 20, holidays: false } };
+		expect(monthPace({ data: log, summary, today })).toMatchObject({
+			daysOffToTake: 8,
+			remaining: 0,
+			neededPerDay: 0
+		});
+	});
+
+	it('asks the same of a day over the year as over the month', () => {
+		const year = summarizeYear({ data, year: 2026, today });
+		expect(yearPace({ data, summary: year, today })).toEqual({
+			remaining: 24,
+			daysOffToTake: 5,
+			workingDaysLeft: 3,
+			neededPerDay: 8
+		});
+		// Two days short in October use two of the five, and the other three are still to take.
+		const entries = data.entries.filter((each) => each.date > '2026-10-02');
+		const short = summarizeYear({ data: { ...data, entries }, year: 2026, today });
+		expect(yearPace({ data: { ...data, entries }, summary: short, today })).toMatchObject({
+			remaining: 40,
+			daysOffToTake: 3,
+			neededPerDay: 8
+		});
+	});
+
+	it('leaves the days off out of the year’s projected earnings once', () => {
+		const year = (days: number) =>
+			summarizeYear({ data: { ...data, allowance: { days, holidays: false } }, year: 2026, today })
+				.earnings?.projected;
+		expect(year(0)! - year(5)!).toBe(40 * svelte.rate);
 	});
 });
 
