@@ -366,10 +366,16 @@
 		the others, at the same height, so the list never moves.
 	-->
 	{#if !bare || selectedHere.length > 0}
+		<!--
+			In the card, as tall as the card's padding on either side of its title, so the title is level
+			with the form's beside it, as the footers are.
+		-->
 		<Card.Header
 			class={[
-				'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-3 [.border-b]:pb-3',
-				bare && 'sticky top-0 z-10 justify-end bg-popover'
+				'flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-3 [.border-b]:pb-3',
+				bare
+					? 'sticky top-0 z-10 min-h-14 justify-end bg-popover'
+					: 'min-h-[calc(2*var(--card-padding)+1rem)]'
 			]}
 		>
 			{#if !bare}

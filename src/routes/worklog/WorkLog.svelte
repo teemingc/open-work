@@ -199,7 +199,11 @@
 	went beside the title or under it by the room in the row, four ways between a phone and a desktop.
 -->
 {#snippet kept()}
-	<Card.Footer class="border-t">
+	<!--
+		A row as tall as the card footer link and down to the card's bottom edge as it is, so its rule
+		and text line up with View full work log in the card beside it.
+	-->
+	<Card.Footer class="-mb-(--card-padding) min-h-[calc(3.5rem+1px)] border-t py-2 [.border-t]:pt-2">
 		<DriveSyncStatus {sync} />
 	</Card.Footer>
 {/snippet}
