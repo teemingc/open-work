@@ -479,6 +479,10 @@
 			.month-control [data-month-caret] {
 				rotate: 180deg;
 			}
+			/* The update notice rests above the control rather than on it. */
+			:root:has(.month-control) {
+				--floating-control: 3.5rem;
+			}
 			#main:has(.month-control) + footer {
 				/* The body already keeps the home indicator's room below it. */
 				padding-bottom: 4rem;

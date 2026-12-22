@@ -35,6 +35,21 @@ sw.addEventListener('activate', (event) => {
 	);
 });
 
+/**
+ * Sent by Reload to update. Until then the old version's pages keep the files they were built with,
+ * so with another window open this stays waiting and says so: taking over would delete those files.
+ */
+sw.addEventListener('message', (event) => {
+	if (event.data !== 'skip-waiting') return;
+	event.waitUntil(
+		(async () => {
+			const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+			if (windows.length > 1) event.ports[0]?.postMessage('waiting');
+			else await sw.skipWaiting();
+		})()
+	);
+});
+
 /** A kept page, or the work log for any other page, since only the work log works offline. */
 async function offlinePage(pathname: string): Promise<Response> {
 	const cache = await caches.open(CACHE);

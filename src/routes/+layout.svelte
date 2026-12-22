@@ -7,6 +7,7 @@
 	import { getCollectiveStats } from '#lib/collective-stats.remote.js';
 	import Header from './Header.svelte';
 	import NavigationLoader from './NavigationLoader.svelte';
+	import UpdateNotice from './UpdateNotice.svelte';
 
 	let { children } = $props();
 
@@ -118,3 +119,5 @@
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</div>
 </footer>
+
+<UpdateNotice />
