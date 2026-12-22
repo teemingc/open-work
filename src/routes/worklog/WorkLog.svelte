@@ -454,6 +454,7 @@
 			inset-inline: 0;
 			bottom: calc(1rem + env(safe-area-inset-bottom));
 			z-index: 30;
+			anchor-name: --month-control;
 			margin-inline: auto;
 			width: fit-content;
 			/* As wide as its longest month, so the arrows stay under the pointer from month to month. */
@@ -479,9 +480,10 @@
 			.month-control [data-month-caret] {
 				rotate: 180deg;
 			}
-			/* The update notice rests above the control rather than on it. */
+			/* The update tab stands on the control: at its height where it cannot be an anchor. */
 			:root:has(.month-control) {
-				--floating-control: 3.5rem;
+				--update-tab-lift: calc(3.625rem + env(safe-area-inset-bottom));
+				--update-tab-foot: 0px;
 			}
 			#main:has(.month-control) + footer {
 				/* The body already keeps the home indicator's room below it. */

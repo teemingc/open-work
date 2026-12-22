@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { updated } from '$app/state';
-	import { fade } from 'svelte/transition';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { X } from '@lucide/svelte';
 
-	let dismissed = $state(false);
 	let updating = $state(false);
 
 	/** How long the button waits for the new service worker before reloading without it. */
@@ -50,43 +46,112 @@
 	}
 </script>
 
-{#if updated.current && !dismissed}
+{#if updated.current}
 	<!--
-		Over the page rather than in it, so what you are reading or typing does not move when it appears,
-		and above the work log's month control (--floating-control), which it otherwise covered.
+		A tab at the foot of the window, like the Work tab at the head: it stands on the screen's edge,
+		or on the work log's month control, so it covers no more of the page than its own label and
+		needs no way to dismiss it.
 	-->
-	<div
-		role="status"
-		out:fade={{ duration: 150 }}
-		class="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+var(--floating-control,0px)+env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
-	>
-		<div
-			class="pointer-events-auto flex animate-in items-center gap-2 rounded-xl border bg-card py-2.5 pr-2.5 pl-4 text-sm shadow-raised duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] fade-in-0 slide-in-from-bottom-2"
-		>
-			<span class="mr-1">A new version is available.</span>
-			<!-- Both buttons are drawn 28px tall, quiet beside the page's own, and reach 40px to the touch. -->
-			<Button
-				variant="outline"
-				size="sm"
-				class="relative min-h-7 px-2.5 py-0.5 after:absolute after:-inset-x-1 after:-inset-y-2 pointer-coarse:min-h-7"
+	<div class="update-tab">
+		<p class="sr-only" role="status">A new version is available.</p>
+		<div class="tab">
+			<button
+				type="button"
+				class="relative flex h-9 items-center rounded-t-lg px-4 text-sm font-medium text-accent-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none pointer-coarse:h-10"
 				disabled={updating}
 				onclick={update}
 			>
-				<!-- Over the label rather than beside it, so the button keeps its width and the notice its place. -->
+				<!-- Over the label rather than beside it, so the tab keeps its width. -->
 				{#if updating}<Spinner class="absolute inset-0 m-auto" />{/if}
-				<span class={[updating && 'invisible']}>Reload to update</span>
-			</Button>
-			<!-- Not once it is updating: the page would still reload after the notice had gone. -->
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="relative size-7 text-muted-foreground after:absolute after:-inset-x-1.5 after:-inset-y-2 pointer-coarse:size-7"
-				disabled={updating}
-				onclick={() => (dismissed = true)}
-			>
-				<X />
-				<span class="sr-only">Dismiss</span>
-			</Button>
+				<span class={['flex items-center gap-2', updating && 'invisible']}>
+					<!-- The dot that marks Settings when it needs you. -->
+					<span class="size-2 rounded-full bg-attention" aria-hidden="true"></span>
+					<span class="label">Reload to update</span>
+				</span>
+			</button>
 		</div>
 	</div>
 {/if}
+
+<style>
+	.update-tab {
+		position: fixed;
+		inset-inline: 0;
+		/* Under the month control, so the tab rises from behind it. */
+		z-index: 20;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+		/* Where the control cannot be an anchor, the work log gives its height. */
+		bottom: var(--update-tab-lift, 0px);
+	}
+	@supports (bottom: anchor(top)) {
+		.update-tab {
+			bottom: anchor(--month-control top, 0px);
+		}
+	}
+
+	.tab {
+		position: relative;
+		pointer-events: auto;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		background: var(--color-accent);
+		/* On the screen's edge the tab runs down behind the home indicator. */
+		padding-bottom: var(--update-tab-foot, env(safe-area-inset-bottom));
+		animation: rise 250ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+	}
+
+	/* Curves where the tab meets what it stands on, as under the header's Work tab. */
+	.tab::before,
+	.tab::after {
+		content: '';
+		position: absolute;
+		bottom: 0;
+		width: 0.5rem;
+		height: 0.5rem;
+	}
+	.tab::before {
+		left: -0.5rem;
+		background: radial-gradient(
+			circle at 0 0,
+			transparent 0.5rem,
+			var(--color-accent) calc(0.5rem + 0.5px)
+		);
+	}
+	.tab::after {
+		right: -0.5rem;
+		background: radial-gradient(
+			circle at 100% 0,
+			transparent 0.5rem,
+			var(--color-accent) calc(0.5rem + 0.5px)
+		);
+	}
+
+	@media (hover: hover) {
+		button:hover .label {
+			text-decoration: underline;
+			text-underline-offset: 3px;
+		}
+	}
+
+	@keyframes rise {
+		from {
+			translate: 0 100%;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tab {
+			animation-name: appear;
+		}
+		@keyframes appear {
+			from {
+				opacity: 0;
+			}
+		}
+	}
+
+	/* The footer's links scroll clear of the tab, which otherwise lay over Privacy and GitHub. */
+	:global(:root:has(.update-tab) #main + footer) {
+		margin-bottom: 2.5rem;
+	}
+</style>
