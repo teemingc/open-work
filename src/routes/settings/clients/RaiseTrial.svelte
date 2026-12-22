@@ -103,7 +103,7 @@
 	{#if since}<span>Since {formatDMY(since.from)}</span>{/if}
 	<button
 		type="button"
-		class="relative inline-flex items-center gap-0.5 rounded-sm font-medium text-foreground underline-offset-4 transition-[scale] duration-150 outline-none after:absolute after:-inset-2 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:active:scale-[0.97]"
+		class="relative inline-flex items-center gap-0.5 rounded-sm font-medium text-foreground underline-offset-4 transition-[scale] duration-150 ease-[cubic-bezier(0.25,0.46,0.45,0.94)] outline-none after:absolute after:-inset-2 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:active:scale-[0.97]"
 		onclick={start}
 	>
 		Rates <ChevronRight size={14} />

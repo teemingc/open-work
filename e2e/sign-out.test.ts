@@ -31,8 +31,11 @@ async function signInToGoogle(page: Page, { pullFails = false } = {}) {
 }
 
 test('there is nothing to sign out of until you sign in', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Main' })).toBeAttached();
+	await page.route('**/_app/remote/*/getDriveStatus', (route) =>
+		route.fulfill(remoteResult({ available: true, account: null }))
+	);
+	await page.goto('/settings/data');
+	await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 });
 
@@ -40,7 +43,7 @@ test('signing out saves to Drive first, clears this browser and offers to sign o
 	page
 }) => {
 	const calls = await signInToGoogle(page);
-	await page.goto('/');
+	await page.goto('/settings/data');
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText('The copy in Google Drive stays.');
@@ -64,7 +67,7 @@ test('signing out saves to Drive first, clears this browser and offers to sign o
 
 test('when Drive cannot be reached, nothing is cleared until you say so', async ({ page }) => {
 	const calls = await signInToGoogle(page, { pullFails: true });
-	await page.goto('/');
+	await page.goto('/settings/data');
 	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('button', { name: 'Sign out and clear' }).click();

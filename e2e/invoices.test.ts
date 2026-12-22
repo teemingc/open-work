@@ -120,6 +120,11 @@ test('time logged in the work log fills the invoice for that period', async ({ p
 });
 
 test('pasted holidays come off the working days', async ({ page }) => {
+	// The work log shows a month's hours once there is a client.
+	await page.goto('/settings/clients');
+	await page.getByRole('button', { name: 'Add a client' }).click();
+	await expect.poll(async () => (await savedLog(page))?.clients.length).toBe(1);
+
 	await page.goto('/settings/time-off');
 	await page.getByText('Import from CSV or paste').first().click();
 	await page
@@ -132,13 +137,13 @@ test('pasted holidays come off the working days', async ({ page }) => {
 
 	await page.goto('/worklog?month=2026-07');
 	// 23 weekdays in July 2026, less the holiday, at 8 h each.
-	await expect(page.getByText('Of 176 h expected this month')).toBeVisible();
+	await expect(page.getByText('of 176 h')).toBeVisible();
 });
 
-test('settings save automatically and the setup warning lists what is missing', async ({
+test('settings save automatically and the setup warning says what comes first', async ({
 	page
 }) => {
-	await expect(page.getByText('Finish setup to submit invoices')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Connect Open Collective' })).toBeVisible();
 
 	await page
 		.getByRole('navigation', { name: 'Work' })
@@ -178,6 +183,6 @@ test('settings lists what is still needed and links to each field', async ({ pag
 	await expect(needed.getByRole('link', { name: 'Connect Open Collective' })).toBeVisible();
 	await expect(needed.getByRole('link', { name: 'Choose a payout method' })).toHaveAttribute(
 		'href',
-		'#payout-method'
+		'/settings/invoicing#payout-method'
 	);
 });

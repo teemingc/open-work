@@ -51,6 +51,9 @@
 			}
 			// Choosing the client comes first; its collective is asked for once it is chosen.
 			if (draft.needsClient) return [];
+			// Without a client, the missing rate already asks for one in the same words, and the list
+			// below cannot show the same line twice.
+			if (!draft.client && missing.includes('hourly rate')) return [];
 			return [
 				{
 					text: draft.client

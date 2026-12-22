@@ -162,7 +162,7 @@
 
 	onMount(restoreReloadScroll);
 
-	const { neededPerDay } = $derived(monthPace({ data: store.data, summary, today }));
+	const pace = $derived(monthPace({ data: store.data, summary, today }));
 	/**
 	 * Under the pace chart's title: what the rest of the month asks of each working day, what a
 	 * month that is over averaged on one, or the working days of one still to come. None repeats the
@@ -179,11 +179,14 @@
 		if (!current) {
 			return `${aDay(summary.logged / days)} a working day, over ${working(summary.workingDays)}`;
 		}
-		if (summary.remaining > 0 && summary.workingDaysLeft > 0) {
-			return `${formatHours(neededPerDay)} h a day, ${working(summary.workingDaysLeft)} left`;
+		if (pace.remaining > 0 && pace.workingDaysLeft > 0) {
+			return (
+				`${formatHours(pace.neededPerDay)} h a day, ${working(pace.workingDaysLeft)} left` +
+				(pace.daysOffToTake > 0 ? ' after days off' : '')
+			);
 		}
 		// Nothing is left to ask of a day: the hours are in or days off cover them, or the days are gone.
-		return summary.remaining === 0 ? "The month's hours are covered" : 'No working days left';
+		return pace.remaining === 0 ? "The month's hours are covered" : 'No working days left';
 	});
 </script>
 
@@ -196,7 +199,11 @@
 	went beside the title or under it by the room in the row, four ways between a phone and a desktop.
 -->
 {#snippet kept()}
-	<Card.Footer class="border-t">
+	<!--
+		A row as tall as the card footer link and down to the card's bottom edge as it is, so its rule
+		and text line up with View full work log in the card beside it.
+	-->
+	<Card.Footer class="-mb-(--card-padding) min-h-[calc(3.5rem+1px)] border-t py-2 [.border-t]:pt-2">
 		<DriveSyncStatus {sync} />
 	</Card.Footer>
 {/snippet}

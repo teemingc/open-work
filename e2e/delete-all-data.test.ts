@@ -26,7 +26,7 @@ test('deleting the Google Drive copy is offered only while signed in to Google',
 
 	await signInToGoogle(page);
 	await page.reload();
-	await expect(page.getByText('Signed in as someone@example.com')).toBeVisible();
+	await expect(page.getByText('someone@example.com')).toBeVisible();
 	await page.getByRole('button', { name: 'Delete all data' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Also delete the copy in Google Drive').click();
@@ -51,7 +51,7 @@ test('a failed Drive delete leaves everything as it was', async ({ page }) => {
 
 	await expect(dialog.getByRole('alert')).toHaveText('Google Drive is down.');
 	expect(deleteDrive).toBe(true);
-	await expect(page.getByText('Signed in as someone@example.com')).toBeVisible();
+	await expect(page.getByText('someone@example.com')).toBeVisible();
 });
 
 test('a sync under way finishes before the Drive copy is deleted, and syncing resumes if that fails', async ({
@@ -74,7 +74,7 @@ test('a sync under way finishes before the Drive copy is deleted, and syncing re
 		});
 	});
 	await page.goto('/settings/data');
-	await expect(page.getByText('Signed in as someone@example.com')).toBeVisible();
+	await expect(page.getByText('someone@example.com')).toBeVisible();
 	await page.getByRole('button', { name: 'Delete all data' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Also delete the copy in Google Drive').click();
