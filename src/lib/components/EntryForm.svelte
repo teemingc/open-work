@@ -94,8 +94,8 @@
 		/** Removes a task name from the suggestions. */
 		onhidetask: (text: string) => void;
 		/**
-		 * The form is no taller than the room it is given, as in a drawer, and its list of items
-		 * scrolls, so the fields above it and the buttons below it stay in view.
+		 * The form is no taller than the room it is given, as in a drawer. Its list of items scrolls,
+		 * then all of its fields where that is not enough, and its buttons stay in view below them.
 		 */
 		fill?: boolean;
 	} = $props();
@@ -170,6 +170,31 @@
 	let itemList = $state<HTMLUListElement>();
 	let lit: Animation | undefined;
 
+	/** Tints a part of the form for a moment, then fades to its own colour. */
+	function light(element: Element): Animation {
+		const tint = 'color-mix(in oklch, var(--primary) 14%, transparent)';
+		return element.animate(
+			[
+				{ backgroundColor: tint, offset: 0 },
+				{ backgroundColor: tint, offset: 0.4, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+			],
+			{ duration: 1000 }
+		);
+	}
+
+	let form = $state<HTMLFormElement>();
+	let dateInput = $state<HTMLInputElement | null>(null);
+
+	/** Puts a new entry on a day chosen elsewhere on the page, and brings the form into view. */
+	export function logOn(day: string) {
+		pickedDate = day;
+		if (!form || !dateInput) return;
+		// The form and not the date, which on a phone would open its calendar.
+		form.focus({ preventScroll: true });
+		dateInput.parentElement?.scrollIntoView({ block: 'nearest' });
+		light(dateInput);
+	}
+
 	/**
 	 * Lights the row of an item entered again, from the start each time. The tint holds before it
 	 * fades, as it is the only sign that anything happened, and the row is brought into view when it is
@@ -190,15 +215,7 @@
 		if (over > 0) window.scrollBy({ top: over, behavior: 'instant' });
 		else if (under < 0) window.scrollBy({ top: under, behavior: 'instant' });
 		lit?.cancel();
-		const tint = 'color-mix(in oklch, var(--primary) 14%, transparent)';
-		lit = row.animate(
-			[
-				{ backgroundColor: tint, offset: 0 },
-				{ backgroundColor: tint, offset: 0.4, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-				{ backgroundColor: 'transparent', offset: 1 }
-			],
-			{ duration: 1000 }
-		);
+		lit = light(row);
 		alreadyThere = true;
 		lit.onfinish = () => (alreadyThere = false);
 	}
@@ -293,201 +310,221 @@
 <!-- The form's own width sets its columns, wherever it is placed. -->
 <div class={['@container', fill && 'flex min-h-0 flex-col']}>
 	<form
-		class={['grid grid-cols-2 gap-3 @2xl:grid-cols-4', fill && 'min-h-0']}
+		bind:this={form}
+		tabindex="-1"
+		aria-label={entry ? 'Edit entry' : 'Log time'}
+		class={['flex flex-col gap-3 outline-none', fill && 'min-h-0']}
 		onsubmit={(event) => {
 			event.preventDefault();
 			save();
 		}}
 	>
-		<!--
-		Date and client each take the full width in a narrow form, where a pair of them is too narrow to
-		read, and share one row with the times in a wide one.
-	-->
-		<div class="col-span-2 space-y-1.5 @sm:col-span-1">
-			<Label for="{id}-date">Date</Label>
-			<Input
-				id="{id}-date"
-				type="date"
-				required
-				bind:value={() => rowDate, (value) => (pickedDate = value)}
-			/>
-		</div>
-		<!--
-			In a drawer that fills an installed iPhone Duo's screen, the client is beside the clock and
-			no longer scrolls clear of it, so it ends short of the clock.
-		-->
-		<div class={['col-span-2 space-y-1.5 @sm:col-span-1', fill && 'mr-(--bar-inset-right)']}>
-			<Label for="{id}-client">Client</Label>
-			<Select.Root type="single" bind:value={rowClient}>
-				<Select.Trigger id="{id}-client" class="w-full">
-					{#if client}<ClientName {client} color={colorOf?.(client)} />{:else}Choose one{/if}
-				</Select.Trigger>
-				<Select.Content>
-					{#each clients as client (client.id)}
-						<Select.Item value={client.id} label={client.name}>
-							<ClientName {client} color={colorOf?.(client)} />
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-		{#snippet sync()}
-			<!-- Shorter than the field it sits in, with the field's height to press. -->
-			<Button
-				type="button"
-				variant="ghost"
-				class="relative min-h-7 px-1.5 py-0 text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground has-[>svg]:px-1.5 pointer-coarse:min-h-7"
-				onclick={setToNow}
-			>
-				<RefreshCw />
-				<span class="sr-only">Set the start and end to the current time</span>
-			</Button>
-		{/snippet}
-		<TimeInput label="Start" bind:value={rowStart} action={behind ? sync : undefined} />
-		<TimeInput label="End" bind:value={rowEnd} />
-
-		{#if !timed}
-			<div class="space-y-1.5">
-				<Label for="{id}-hours">Or hours</Label>
-				<Input
-					id="{id}-hours"
-					type="number"
-					inputmode="decimal"
-					min="0"
-					step="0.5"
-					class="tabular-nums"
-					bind:value={rowHours}
-				/>
-			</div>
-		{/if}
-
-		<div class="col-span-2 @2xl:col-span-4">
-			<DayRuler
-				date={rowDate}
-				{logged}
-				{beside}
-				{block}
-				onchange={(times) => {
-					rowStart = times.start;
-					rowEnd = times.end;
-				}}
-			>
-				{#snippet action()}
-					<!-- Only the end: the start is already past. -->
-					<div class="grid grid-cols-2 gap-2">
-						{#each [false, true] as later (later)}
-							{@const Icon = later ? Plus : Minus}
-							<Button
-								variant="secondary"
-								size="sm"
-								class="relative min-h-7 py-0 text-xs font-bold tracking-wide text-muted-foreground [font-variation-settings:'opsz'_8] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground pointer-coarse:min-h-7"
-								disabled={!timed || (!later && rowStart === rowEnd)}
-								onclick={() => (rowEnd = nudgeEnd({ start: rowStart, end: rowEnd, later }))}
-							>
-								<Icon class="size-3" />
-								<span aria-hidden="true">30 min</span>
-								<span class="sr-only">End 30 minutes {later ? 'later' : 'earlier'}</span>
-							</Button>
-						{/each}
-					</div>
-				{/snippet}
-			</DayRuler>
-		</div>
-
-		<div class="col-span-2 space-y-1.5 @2xl:col-span-4">
-			<Label for="{id}-item">What you worked on</Label>
-			<div class="flex gap-2">
-				<SuggestInput
-					id="{id}-item"
-					bind:value={itemText}
-					suggestions={tasks.filter(
-						(task) => !items.some((item) => item.kind === 'task' && item.text === task)
-					)}
-					onpick={(task) => {
-						itemText = task;
-						addItem();
-					}}
-					onremove={onhidetask}
-					spellcheck={false}
-					aria-describedby="{id}-item-hint"
-					aria-invalid={itemText.trim() !== '' && !parsed}
-					onkeydown={(event) => {
-						// Enter adds the item; saving the entry is its own button.
-						if (event.key === 'Enter' && !event.defaultPrevented && itemText.trim()) {
-							event.preventDefault();
-							addItem();
-						}
-					}}
-				/>
-				<Button type="button" variant="outline" onclick={addItem} disabled={!parsed}>
-					<Plus /> <span class="@max-sm:sr-only">Add item</span>
-				</Button>
-			</div>
-		</div>
-
-		<!-- Always a line of text, so typing a task never takes the hint away and moves the form. -->
-		<p
-			id="{id}-item-hint"
-			class="col-span-2 min-h-lh text-xs text-muted-foreground @2xl:col-span-4"
-			aria-live="polite"
+		<!-- Scrolls out to the drawer's edges, or it cut the focus rings of the fields at its sides. -->
+		<div
+			class={[
+				'grid grid-cols-2 gap-3 @2xl:grid-cols-4',
+				fill && '-mx-4 min-h-0 overflow-y-auto px-4'
+			]}
 		>
-			{#if !timesValid}
-				<span class="text-destructive">Enter both a start and an end, or neither.</span>
-			{:else if itemText.trim() && !parsed}
-				<span class="text-destructive">
-					That GitHub URL is missing the pull request or issue number.
-				</span>
-			{:else if parsed && parsed.kind !== 'task'}
-				{describeRef(parsed)}
-			{:else}
-				<!-- The lit row says it to the eye. -->
-				{#if alreadyThere}<span class="sr-only">This entry already has that item.</span>{/if}
-				A GitHub URL, or a task like a meeting.
-			{/if}
-		</p>
-
-		{#if items.length > 0}
-			<!-- One item a row, so a long list reads down one edge rather than wherever each tag fits. -->
-			<ul
-				bind:this={itemList}
+			<!--
+			Date and client each take the full width in a narrow form, where a pair of them is too narrow to
+			read, and share one row with the times in a wide one. A drawer pairs them sooner, as stacked
+			they pushed what you worked on out of view on a folded iPhone Duo.
+		-->
+			<div class={['col-span-2 space-y-1.5 @sm:col-span-1', fill && '@xs:col-span-1']}>
+				<Label for="{id}-date">Date</Label>
+				<Input
+					bind:ref={dateInput}
+					id="{id}-date"
+					type="date"
+					required
+					bind:value={() => rowDate, (value) => (pickedDate = value)}
+				/>
+			</div>
+			<!--
+				In a drawer that fills an installed iPhone Duo's screen, the client is beside the clock and
+				no longer scrolls clear of it, so it ends short of the clock.
+			-->
+			<div
 				class={[
-					'col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4',
-					// Never squeezed below two rows and part of a third, which shows there is more. On a
-					// screen too short for the rest of the form, the list keeps its height and the whole
-					// form scrolls instead, as a list scrolling inside a scrolling form is hard to move.
-					// The remove buttons' tap areas reach 4px past the rows, so the list is padded below
-					// and cut at its sides, or it scrolled both ways by that much with every row in view.
-					fill &&
-						items.length > 2 &&
-						'[@media(min-height:41rem)]:min-h-24 [@media(min-height:41rem)]:overflow-x-hidden [@media(min-height:41rem)]:overflow-y-auto [@media(min-height:41rem)]:overscroll-contain [@media(min-height:41rem)]:pb-1'
+					'col-span-2 min-w-0 space-y-1.5 @sm:col-span-1',
+					fill && 'mr-(--bar-inset-right) @xs:col-span-1'
 				]}
 			>
-				{#each items as item, index (refKey(item))}
-					<li class="flex min-w-0 items-center justify-between gap-2 py-1 pr-1 pl-3 text-sm">
-						<WorkItem ref={item} {organization} />
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							class="relative size-6 after:absolute after:-inset-2 pointer-coarse:size-6"
-							onclick={() => items.splice(index, 1)}
-						>
-							<Trash2 size={12} />
-							<span class="sr-only">Remove {describeRef(item)}</span>
-						</Button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+				<Label for="{id}-client">Client</Label>
+				<Select.Root type="single" bind:value={rowClient}>
+					<Select.Trigger id="{id}-client" class="w-full">
+						{#if client}<ClientName {client} color={colorOf?.(client)} />{:else}Choose one{/if}
+					</Select.Trigger>
+					<Select.Content>
+						{#each clients as client (client.id)}
+							<Select.Item value={client.id} label={client.name}>
+								<ClientName {client} color={colorOf?.(client)} />
+							</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</div>
+			{#snippet sync()}
+				<!-- Shorter than the field it sits in, with the field's height to press. -->
+				<Button
+					type="button"
+					variant="ghost"
+					class="relative min-h-7 px-1.5 py-0 text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground has-[>svg]:px-1.5 pointer-coarse:min-h-7"
+					onclick={setToNow}
+				>
+					<RefreshCw />
+					<span class="sr-only">Set the start and end to the current time</span>
+				</Button>
+			{/snippet}
+			<TimeInput label="Start" bind:value={rowStart} action={behind ? sync : undefined} />
+			<TimeInput label="End" bind:value={rowEnd} />
+
+			{#if !timed}
+				<div class="space-y-1.5">
+					<Label for="{id}-hours">Or hours</Label>
+					<Input
+						id="{id}-hours"
+						type="number"
+						inputmode="decimal"
+						min="0"
+						step="0.5"
+						class="tabular-nums"
+						bind:value={rowHours}
+					/>
+				</div>
+			{/if}
+
+			<div class="col-span-2 @2xl:col-span-4">
+				<DayRuler
+					date={rowDate}
+					{logged}
+					{beside}
+					{block}
+					onchange={(times) => {
+						rowStart = times.start;
+						rowEnd = times.end;
+					}}
+				>
+					{#snippet action()}
+						<!-- Only the end: the start is already past. -->
+						<div class="grid grid-cols-2 gap-2">
+							{#each [false, true] as later (later)}
+								{@const Icon = later ? Plus : Minus}
+								<Button
+									variant="secondary"
+									size="sm"
+									class="relative min-h-7 py-0 text-xs font-bold tracking-wide text-muted-foreground [font-variation-settings:'opsz'_8] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground pointer-coarse:min-h-7"
+									disabled={!timed || (!later && rowStart === rowEnd)}
+									onclick={() => (rowEnd = nudgeEnd({ start: rowStart, end: rowEnd, later }))}
+								>
+									<Icon class="size-3" />
+									<span aria-hidden="true">30 min</span>
+									<span class="sr-only">End 30 minutes {later ? 'later' : 'earlier'}</span>
+								</Button>
+							{/each}
+						</div>
+					{/snippet}
+				</DayRuler>
+			</div>
+
+			<div class="col-span-2 space-y-1.5 @2xl:col-span-4">
+				<Label for="{id}-item">What you worked on</Label>
+				<div class="flex gap-2">
+					<SuggestInput
+						id="{id}-item"
+						bind:value={itemText}
+						suggestions={tasks.filter(
+							(task) => !items.some((item) => item.kind === 'task' && item.text === task)
+						)}
+						onpick={(task) => {
+							itemText = task;
+							addItem();
+						}}
+						onremove={onhidetask}
+						spellcheck={false}
+						aria-describedby="{id}-item-hint"
+						aria-invalid={itemText.trim() !== '' && !parsed}
+						onkeydown={(event) => {
+							// Enter adds the item; saving the entry is its own button.
+							if (event.key === 'Enter' && !event.defaultPrevented && itemText.trim()) {
+								event.preventDefault();
+								addItem();
+							}
+						}}
+					/>
+					<Button type="button" variant="outline" onclick={addItem} disabled={!parsed}>
+						<Plus /> <span class="@max-sm:sr-only">Add item</span>
+					</Button>
+				</div>
+			</div>
+
+			<!-- Always a line of text, so typing a task never takes the hint away and moves the form. -->
+			<p
+				id="{id}-item-hint"
+				class="col-span-2 min-h-lh text-xs text-muted-foreground @2xl:col-span-4"
+				aria-live="polite"
+			>
+				{#if !timesValid}
+					<span class="text-destructive">Enter both a start and an end, or neither.</span>
+				{:else if itemText.trim() && !parsed}
+					<span class="text-destructive">
+						That GitHub URL is missing the pull request or issue number.
+					</span>
+				{:else if parsed && parsed.kind !== 'task'}
+					{describeRef(parsed)}
+				{:else}
+					<!-- The lit row says it to the eye. -->
+					{#if alreadyThere}<span class="sr-only">This entry already has that item.</span>{/if}
+					A GitHub URL, or a task like a meeting.
+				{/if}
+			</p>
+
+			{#if items.length > 0}
+				<!-- One item a row, so a long list reads down one edge rather than wherever each tag fits. -->
+				<ul
+					bind:this={itemList}
+					class={[
+						'col-span-2 divide-y rounded-md border bg-background @2xl:col-span-4',
+						// Never squeezed below two rows and part of a third, which shows there is more. On a
+						// screen too short for the rest of the form, the list keeps its height and the whole
+						// form scrolls instead, as a list scrolling inside a scrolling form is hard to move.
+						// The remove buttons' tap areas reach 4px past the rows, so the list is padded below
+						// and cut at its sides, or it scrolled both ways by that much with every row in view.
+						fill &&
+							items.length > 2 &&
+							'[@media(min-height:41rem)]:min-h-22 [@media(min-height:41rem)]:overflow-x-hidden [@media(min-height:41rem)]:overflow-y-auto [@media(min-height:41rem)]:overscroll-contain [@media(min-height:41rem)]:pb-1'
+					]}
+				>
+					{#each items as item, index (refKey(item))}
+						<li class="flex min-w-0 items-center justify-between gap-2 py-1 pr-1 pl-3 text-sm">
+							<WorkItem ref={item} {organization} />
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								class="relative size-6 after:absolute after:-inset-2 pointer-coarse:size-6"
+								onclick={() => items.splice(index, 1)}
+							>
+								<Trash2 size={12} />
+								<span class="sr-only">Remove {describeRef(item)}</span>
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
 
 		<!--
 			With Cancel beside it, the buttons take the full width in a narrow form, as in shadcn's form
 			blocks, with the main one first, and sit together at the end of the row in a wide one. Alone,
-			Log it always takes the full width, as at the end of an empty row it looked left behind.
+			Log it always takes the full width, as at the end of an empty row it looked left behind. In a
+			drawer they share a row at every width, as they stay in view and stacked they hid a field.
 		-->
 		<div
 			class={[
-				'col-span-2 flex flex-col-reverse gap-2 @2xl:col-span-4',
+				'flex shrink-0 gap-2',
+				fill ? 'items-center justify-end' : 'flex-col-reverse',
 				oncancel && '@sm:flex-row @sm:items-center @sm:justify-end'
 			]}
 		>

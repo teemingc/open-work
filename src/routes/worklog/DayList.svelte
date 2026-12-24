@@ -21,7 +21,7 @@
 	import { clientColor, clientColorIn } from '#lib/client-colors.js';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { CalendarArrowUp, GripVertical, X } from '@lucide/svelte';
+	import { CalendarArrowUp, GripVertical, Plus, X } from '@lucide/svelte';
 	import {
 		DragDropProvider,
 		KeyboardSensor,
@@ -44,6 +44,7 @@
 		today,
 		bare = false,
 		justAdded = $bindable(),
+		onlog,
 		actions,
 		footer
 	}: {
@@ -53,6 +54,11 @@
 		organization?: string;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
+		/**
+		 * Starts an entry on a day. With it, the working days gone by with nothing logged are listed
+		 * among the others, each a button for this.
+		 */
+		onlog?: (date: string) => void;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
@@ -115,7 +121,7 @@
 	 * Days with something logged, newest first so today's work is at the top, and each day's work
 	 * newest first too, so the whole list runs back in time. Entries without times stay at the end.
 	 * A public holiday with nothing logged is not one of them: the month's holidays are lines on its
-	 * pace chart.
+	 * pace chart. A working day before today with nothing logged is, where time can be logged for it.
 	 */
 	const days = $derived(
 		summary.days
@@ -130,9 +136,10 @@
 					]
 				};
 			})
-			.filter((day) => day.entries.length > 0)
+			.filter((day) => day.entries.length > 0 || (onlog && day.expected > 0 && day.date < today))
 			.reverse()
 	);
+	const hasEntries = $derived(days.some((day) => day.entries.length > 0));
 	/**
 	 * While dragging, the days up to today with nothing logged, each under the line between shown days
 	 * where it goes: keyed by the shown day above it, or by "" above the first.
@@ -405,7 +412,7 @@
 			{/if}
 		</Card.Header>
 	{/if}
-	{#if days.length === 0}
+	{#if !hasEntries}
 		<!-- In the middle of a card given a height, where it would hang under the title of an empty one. -->
 		<p
 			class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground"
@@ -460,109 +467,134 @@
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
 								]}
 							>
-								<!--
-									The day's total lines up with each entry's hours, as their sum: in a list under
-									20rem, that is the column under the entries' menus.
-								-->
-								<div
-									class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
-								>
-									{const ids = $derived(day.entries.map((entry) => entry.id))}
-									{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
-									<Checkbox
-										class="absolute top-1/2 left-10 -translate-y-1/2"
-										checked={count === ids.length}
-										indeterminate={count > 0 && count < ids.length}
-										onCheckedChange={(checked) => select(ids, checked)}
-										aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
-									/>
-									<div class="flex min-w-0 items-baseline gap-2">
-										<h3 class="min-w-0">
-											{@render dayName(day.date)}
-											{#if day.kind === 'holiday'}
-												<!--
-													Only that it is one, which is why the day has no hours to reach. Its name
-													can run to a dozen words, and wrapped the heading onto a second line.
-												-->
-												<span class="ml-1.5 text-muted-foreground">
-													Holiday{#if day.name}<span class="sr-only">: {day.name}</span>{/if}
-												</span>
-											{/if}
+								{#if day.entries.length === 0}
+									<!-- Quieter than a day with work in it: no band, and its date in grey. -->
+									<div
+										class="relative flex items-baseline justify-between gap-3 py-2.5 pr-14 pl-16 text-sm text-muted-foreground transition-colors focus-within:bg-accent hover:bg-accent hover:text-foreground @max-[20rem]/entries:pr-10"
+									>
+										<h3>
+											<button
+												type="button"
+												class="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+												onclick={() => onlog?.(day.date)}
+											>
+												<span class="sr-only">Log time on</span>
+												{@render dayName(day.date)}
+											</button>
 										</h3>
+										<span class="whitespace-nowrap tabular-nums">
+											0 / {formatHours(day.expected)} h
+										</span>
+										<Plus
+											class="absolute top-1/2 right-5 size-4 -translate-y-1/2 @max-[20rem]/entries:right-3"
+											aria-hidden="true"
+										/>
 									</div>
-									<span class="whitespace-nowrap tabular-nums">
-										<span class="font-semibold">
-											{formatHours(day.logged)}
-										</span>{#if day.expected}<span class="text-muted-foreground">
-												{` / ${formatHours(day.expected)}`}
-											</span>{/if}
-										h
-									</span>
-								</div>
+								{:else}
+									<!--
+										The day's total lines up with each entry's hours, as their sum: in a list under
+										20rem, that is the column under the entries' menus.
+									-->
+									<div
+										class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
+									>
+										{const ids = $derived(day.entries.map((entry) => entry.id))}
+										{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
+										<Checkbox
+											class="absolute top-1/2 left-10 -translate-y-1/2"
+											checked={count === ids.length}
+											indeterminate={count > 0 && count < ids.length}
+											onCheckedChange={(checked) => select(ids, checked)}
+											aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
+										/>
+										<div class="flex min-w-0 items-baseline gap-2">
+											<h3 class="min-w-0">
+												{@render dayName(day.date)}
+												{#if day.kind === 'holiday'}
+													<!--
+														Only that it is one, which is why the day has no hours to reach. Its name
+														can run to a dozen words, and wrapped the heading onto a second line.
+													-->
+													<span class="ml-1.5 text-muted-foreground">
+														Holiday{#if day.name}<span class="sr-only">: {day.name}</span>{/if}
+													</span>
+												{/if}
+											</h3>
+										</div>
+										<span class="whitespace-nowrap tabular-nums">
+											<span class="font-semibold">
+												{formatHours(day.logged)}
+											</span>{#if day.expected}<span class="text-muted-foreground">
+													{` / ${formatHours(day.expected)}`}
+												</span>{/if}
+											h
+										</span>
+									</div>
 
-								<ul class="divide-y divide-border/60">
-									{#each day.entries as entry, entryIndex (entry.id)}
-										{const client = $derived(store.client(entry.clientId))}
-										<EntryDrag id={entry.id}>
-											{#snippet children(drag)}
-												<EntryRow
-													{@attach drag.attach}
-													{entry}
-													{organization}
-													client={{
-														name: client?.name ?? 'Unknown client',
-														color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
-														logo: client?.logo
-													}}
-													rate={entry.rate !== undefined && client
-														? formatMoney(entry.rate, client.currency)
-														: undefined}
-													pastMidnight={startsPastMidnight({ day: day.worked, entry })}
-													inert={entryCut(index, entryIndex)}
-													class={[
-														entry.id === justAdded && 'just-added',
-														drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
-														drag.isDragging &&
-															(draggedIds.length > 1
-																? // Cards stacked behind the one in hand, for the others going with it.
-																	'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
-																: 'shadow-lg'),
-														!drag.isDragging &&
-															draggedIds.includes(entry.id) &&
-															'opacity-40 transition-opacity'
-													]}
-													onanimationend={() => (justAdded = undefined)}
-													selected={selected.includes(entry.id)}
-													onselectedchange={(checked) => select([entry.id], checked)}
-													onedit={() => edit(entry.id)}
-													onmove={() => (moving = [entry.id])}
-													onremove={() => (removing = entry.id)}
-												>
-													{#snippet handle()}
-														<Button
-															variant="ghost"
-															size="icon"
-															{@attach drag.attachHandle}
-															data-vaul-no-drag
-															class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
-														>
-															<GripVertical aria-hidden="true" />
-															<span class="sr-only">Drag to another day</span>
-														</Button>
-														{#if drag.isDragging && draggedIds.length > 1}
-															<span
-																class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
-																aria-hidden="true"
+									<ul class="divide-y divide-border/60">
+										{#each day.entries as entry, entryIndex (entry.id)}
+											{const client = $derived(store.client(entry.clientId))}
+											<EntryDrag id={entry.id}>
+												{#snippet children(drag)}
+													<EntryRow
+														{@attach drag.attach}
+														{entry}
+														{organization}
+														client={{
+															name: client?.name ?? 'Unknown client',
+															color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
+															logo: client?.logo
+														}}
+														rate={entry.rate !== undefined && client
+															? formatMoney(entry.rate, client.currency)
+															: undefined}
+														pastMidnight={startsPastMidnight({ day: day.worked, entry })}
+														inert={entryCut(index, entryIndex)}
+														class={[
+															entry.id === justAdded && 'just-added',
+															drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
+															drag.isDragging &&
+																(draggedIds.length > 1
+																	? // Cards stacked behind the one in hand, for the others going with it.
+																		'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
+																	: 'shadow-lg'),
+															!drag.isDragging &&
+																draggedIds.includes(entry.id) &&
+																'opacity-40 transition-opacity'
+														]}
+														onanimationend={() => (justAdded = undefined)}
+														selected={selected.includes(entry.id)}
+														onselectedchange={(checked) => select([entry.id], checked)}
+														onedit={() => edit(entry.id)}
+														onmove={() => (moving = [entry.id])}
+														onremove={() => (removing = entry.id)}
+													>
+														{#snippet handle()}
+															<Button
+																variant="ghost"
+																size="icon"
+																{@attach drag.attachHandle}
+																data-vaul-no-drag
+																class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
 															>
-																{draggedIds.length}
-															</span>
-														{/if}
-													{/snippet}
-												</EntryRow>
-											{/snippet}
-										</EntryDrag>
-									{/each}
-								</ul>
+																<GripVertical aria-hidden="true" />
+																<span class="sr-only">Drag to another day</span>
+															</Button>
+															{#if drag.isDragging && draggedIds.length > 1}
+																<span
+																	class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
+																	aria-hidden="true"
+																>
+																	{draggedIds.length}
+																</span>
+															{/if}
+														{/snippet}
+													</EntryRow>
+												{/snippet}
+											</EntryDrag>
+										{/each}
+									</ul>
+								{/if}
 							</li>
 						{/snippet}
 					</DayDrop>
@@ -579,7 +611,7 @@
 	-->
 	{@render footer?.(
 		// Kept from the month before while there are no days to measure.
-		cn('mb-0 [--footer-inset:--spacing(4)]', (!cut || days.length === 0) && 'hidden'),
+		cn('mb-0 [--footer-inset:--spacing(4)]', (!cut || !hasEntries) && 'hidden'),
 		cut?.more ?? 0
 	)}
 </Card.Root>
@@ -587,9 +619,9 @@
 {#snippet editForm()}
 	<!--
 		Not dragged with the drawer: the form's time bar is dragged itself. The form fills the drawer
-		and scrolls its items alone; the whole form scrolls only where even two items do not fit.
+		and scrolls its own fields. The drawer already pads its foot; the side panel does not.
 	-->
-	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4" data-vaul-no-drag>
+	<div class={['flex min-h-0 flex-1 flex-col px-4', wide.current && 'pb-4']} data-vaul-no-drag>
 		{#if editingEntry}
 			<EntryForm
 				clients={clientChoices({
@@ -631,8 +663,9 @@
 	{const DrawerRoot = $derived(bare ? Drawer.NestedRoot : Drawer.Root)}
 	<DrawerRoot bind:open={editOpen}>
 		<Drawer.Content class="data-[vaul-drawer-direction=bottom]:max-h-[97%]">
-			<Drawer.Header>
-				<Drawer.Title>Edit entry</Drawer.Title>
+			<!-- One line, as a second pushed Save off an installed iPhone Duo's folded screen. -->
+			<Drawer.Header class="flex-row items-baseline gap-2.5">
+				<Drawer.Title class="text-lg leading-6 font-semibold">Edit entry</Drawer.Title>
 				<Drawer.Description>
 					{editingEntry ? formatDay(editingEntry.date) : ''}
 				</Drawer.Description>
