@@ -374,13 +374,13 @@
 			>
 				{#snippet action()}
 					<!-- Only the end: the start is already past. -->
-					<div class="grid grid-cols-2 gap-2">
+					<div class="flex shrink-0 gap-2">
 						{#each [false, true] as later (later)}
 							{@const Icon = later ? Plus : Minus}
 							<Button
 								variant="secondary"
 								size="sm"
-								class="relative min-h-7 py-0 text-xs font-bold tracking-wide text-muted-foreground [font-variation-settings:'opsz'_8] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground pointer-coarse:min-h-7"
+								class="relative min-h-7 py-0 text-xs font-bold tracking-wide text-muted-foreground [font-variation-settings:'opsz'_8] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground @max-[25rem]:has-[>svg]:px-1.5 pointer-coarse:min-h-7"
 								disabled={!timed || (!later && rowStart === rowEnd)}
 								onclick={() => (rowEnd = nudgeEnd({ start: rowStart, end: rowEnd, later }))}
 							>
