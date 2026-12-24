@@ -170,31 +170,6 @@
 	let itemList = $state<HTMLUListElement>();
 	let lit: Animation | undefined;
 
-	/** Tints a part of the form for a moment, then fades to its own colour. */
-	function light(element: Element): Animation {
-		const tint = 'color-mix(in oklch, var(--primary) 14%, transparent)';
-		return element.animate(
-			[
-				{ backgroundColor: tint, offset: 0 },
-				{ backgroundColor: tint, offset: 0.4, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
-			],
-			{ duration: 1000 }
-		);
-	}
-
-	let form = $state<HTMLFormElement>();
-	let dateInput = $state<HTMLInputElement | null>(null);
-
-	/** Puts a new entry on a day chosen elsewhere on the page, and brings the form into view. */
-	export function logOn(day: string) {
-		pickedDate = day;
-		if (!form || !dateInput) return;
-		// The form and not the date, which on a phone would open its calendar.
-		form.focus({ preventScroll: true });
-		dateInput.parentElement?.scrollIntoView({ block: 'nearest' });
-		light(dateInput);
-	}
-
 	/**
 	 * Lights the row of an item entered again, from the start each time. The tint holds before it
 	 * fades, as it is the only sign that anything happened, and the row is brought into view when it is
@@ -215,7 +190,15 @@
 		if (over > 0) window.scrollBy({ top: over, behavior: 'instant' });
 		else if (under < 0) window.scrollBy({ top: under, behavior: 'instant' });
 		lit?.cancel();
-		lit = light(row);
+		const tint = 'color-mix(in oklch, var(--primary) 14%, transparent)';
+		lit = row.animate(
+			[
+				{ backgroundColor: tint, offset: 0 },
+				{ backgroundColor: tint, offset: 0.4, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+				{ backgroundColor: 'transparent', offset: 1 }
+			],
+			{ duration: 1000 }
+		);
 		alreadyThere = true;
 		lit.onfinish = () => (alreadyThere = false);
 	}
@@ -310,10 +293,7 @@
 <!-- The form's own width sets its columns, wherever it is placed. -->
 <div class={['@container', fill && 'flex min-h-0 flex-col']}>
 	<form
-		bind:this={form}
-		tabindex="-1"
-		aria-label={entry ? 'Edit entry' : 'Log time'}
-		class={['flex flex-col gap-3 outline-none', fill && 'min-h-0']}
+		class={['flex flex-col gap-3', fill && 'min-h-0']}
 		onsubmit={(event) => {
 			event.preventDefault();
 			save();
@@ -334,7 +314,6 @@
 			<div class={['col-span-2 space-y-1.5 @sm:col-span-1', fill && '@xs:col-span-1']}>
 				<Label for="{id}-date">Date</Label>
 				<Input
-					bind:ref={dateInput}
 					id="{id}-date"
 					type="date"
 					required

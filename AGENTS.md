@@ -38,6 +38,7 @@ Read [DESIGN.md](DESIGN.md) before UI work. It links the design rules, tokens an
 
 - use pnpm instead of npm
 - run pnpm format, pnpm lint, pnpm check and pnpm test:unit --run after making changes
+- pushing to main deploys the site to Cloudflare. Don't deploy by hand or say that it still needs a deploy
 - a commit message is one sentence that says what changed and why, naming the case that showed the need for it
 
 ## Open Collective

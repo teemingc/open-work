@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { cn } from '#lib/utils.js';
 	import type { Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -10,10 +11,13 @@
 	import { formatHours, formatMoney, parseIsoDate } from '#lib/format.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import {
+		addMonths,
 		clientChoices,
 		dropDays,
 		inDayOrder,
+		monthOf,
 		startsPastMidnight,
+		summarizeMonth,
 		taskNames,
 		type DaySummary,
 		type MonthSummary
@@ -21,7 +25,7 @@
 	import { clientColor, clientColorIn } from '#lib/client-colors.js';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { CalendarArrowUp, GripVertical, Plus, X } from '@lucide/svelte';
+	import { CalendarArrowUp, ChevronRight, GripVertical, X } from '@lucide/svelte';
 	import {
 		DragDropProvider,
 		KeyboardSensor,
@@ -34,6 +38,7 @@
 	import type { ClassValue } from 'svelte/elements';
 	import MoveEntriesForm from './MoveEntriesForm.svelte';
 	import EntryDrag from './EntryDrag.svelte';
+	import DeskDrawing from './DeskDrawing.svelte';
 	import DayDrop from './DayDrop.svelte';
 	import { ContainedAutoScroller } from './contained-auto-scroller.js';
 
@@ -44,7 +49,6 @@
 		today,
 		bare = false,
 		justAdded = $bindable(),
-		onlog,
 		actions,
 		footer
 	}: {
@@ -54,11 +58,6 @@
 		organization?: string;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
-		/**
-		 * Starts an entry on a day. With it, the working days gone by with nothing logged are listed
-		 * among the others, each a button for this.
-		 */
-		onlog?: (date: string) => void;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
@@ -117,29 +116,58 @@
 	/** Every entry by its date, in one pass over the log rather than one a day. */
 	const byDate = $derived(Map.groupBy(store.data.entries, (entry) => entry.date));
 
+	const lastMonth = $derived(addMonths(summary.month, -1));
+	const hasEntries = $derived(summary.days.some((day) => byDate.has(day.date)));
+	/** This month follows one with work in it, which the list can carry on into. */
+	const follows = $derived(
+		!bare && store.data.entries.some((entry) => monthOf(entry.date) === lastMonth)
+	);
+
+	/** Whether the days logged leave room for the month before, or for a drawing, under them. */
+	let carry = $state(false);
+
+	/** A day with its work, newest first, and the entries without times at the end. */
+	function withEntries(day: DaySummary) {
+		const worked = inDayOrder(byDate.get(day.date) ?? []);
+		return {
+			...day,
+			worked,
+			entries: [
+				...worked.filter((entry) => entry.start).reverse(),
+				...worked.filter((entry) => !entry.start)
+			]
+		};
+	}
+
 	/**
-	 * Days with something logged, newest first so today's work is at the top, and each day's work
-	 * newest first too, so the whole list runs back in time. Entries without times stay at the end.
-	 * A public holiday with nothing logged is not one of them: the month's holidays are lines on its
-	 * pace chart. A working day before today with nothing logged is, where time can be logged for it.
+	 * Days with something logged, newest first so today's work is at the top, so the whole list runs
+	 * back in time. A public holiday with nothing logged is not one of them: the month's holidays are
+	 * lines on its pace chart.
 	 */
-	const days = $derived(
+	const monthDays = $derived(
 		summary.days
-			.map((day) => {
-				const worked = inDayOrder(byDate.get(day.date) ?? []);
-				return {
-					...day,
-					worked,
-					entries: [
-						...worked.filter((entry) => entry.start).reverse(),
-						...worked.filter((entry) => !entry.start)
-					]
-				};
-			})
-			.filter((day) => day.entries.length > 0 || (onlog && day.expected > 0 && day.date < today))
+			.filter((day) => byDate.has(day.date))
+			.map(withEntries)
 			.reverse()
 	);
-	const hasEntries = $derived(days.some((day) => day.entries.length > 0));
+	/** The days logged in the month before, under this month's while those do not fill the card. */
+	const carried = $derived(
+		carry && follows
+			? summarizeMonth({ data: store.data, month: lastMonth, today })
+					.days.filter((day) => byDate.has(day.date))
+					.map(withEntries)
+					.reverse()
+			: []
+	);
+	const days = $derived([...monthDays, ...carried]);
+
+	/** "November", or "December 2026" from January. */
+	const lastMonthName = $derived(
+		new Intl.DateTimeFormat('en', {
+			month: 'long',
+			year: lastMonth.slice(0, 4) === summary.month.slice(0, 4) ? undefined : 'numeric'
+		}).format(parseIsoDate(`${lastMonth}-01`))
+	);
 	/**
 	 * While dragging, the days up to today with nothing logged, each under the line between shown days
 	 * where it goes: keyed by the shown day above it, or by "" above the first.
@@ -155,8 +183,8 @@
 
 	/**
 	 * Where the list stops in the height it is given, beside the form or on a page of one column:
-	 * the last day with its heading in view, how many of its entries can be used, how many entries
-	 * are cut or out of view, and the height of the fade over the cut one. Unset where every day fits.
+	 * the last day with its heading in view, how many of its entries can be used, how many of the
+	 * month's entries are cut or out of view, and the height of the fade over the cut one. Unset where every day fits.
 	 */
 	let cut = $state<{ day: number; entries: number; more: number; fade: number }>();
 
@@ -171,6 +199,12 @@
 			// The footer shows only while days are cut, so its height is room the days could have.
 			const footer = list.parentElement?.querySelector<HTMLElement>('[data-slot="card-footer"]');
 			const room = list.clientHeight + 0.5;
+			const left = rows
+				.filter((row) => !row.matches('[data-carried]'))
+				.reduce((left, row) => left - row.offsetHeight, room + (footer?.offsetHeight ?? 0));
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			// Room for the month's name, a day's heading and the first lines of its work.
+			carry = left >= 8 * rem;
 			if (rows.every((row) => end(row) <= room + (footer?.offsetHeight ?? 0))) {
 				cut = undefined;
 				return;
@@ -193,7 +227,10 @@
 			cut = {
 				day: entry === -1 ? day - 1 : day,
 				entries: entry === -1 ? Infinity : entry + inUse,
-				more: pieces.slice(first).filter((piece) => piece.entry !== -1).length,
+				more: pieces
+					.slice(first)
+					.filter((piece) => piece.entry !== -1 && !rows[piece.day].hasAttribute('data-carried'))
+					.length,
 				fade: Math.min(96, Math.max(40, room - start))
 			};
 		}
@@ -414,12 +451,17 @@
 	{/if}
 	{#if !hasEntries}
 		<!-- In the middle of a card given a height, where it would hang under the title of an empty one. -->
-		<p
-			class="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground"
+		<div
+			class={[
+				'flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-muted-foreground',
+				follows ? 'border-b' : 'flex-1'
+			]}
 		>
-			Nothing logged this month yet.
-		</p>
-	{:else}
+			{#if !follows}<DeskDrawing />{/if}
+			<p>Nothing logged this month yet.</p>
+		</div>
+	{/if}
+	{#if hasEntries || follows}
 		<DragDropProvider
 			{sensors}
 			{plugins}
@@ -443,7 +485,10 @@
 			-->
 			<ol
 				{@attach countFitting}
-				class={['min-h-0 flex-1', dragging ? 'overflow-y-auto' : 'overflow-clip']}
+				class={[
+					'flex min-h-0 flex-1 flex-col *:shrink-0',
+					dragging ? 'overflow-y-auto' : 'overflow-clip'
+				]}
 				style:mask-image={cut && !dragging
 					? `linear-gradient(to bottom, black calc(100% - ${cut.fade}px), transparent)`
 					: undefined}
@@ -452,6 +497,21 @@
 					{@render gap('', gaps[''])}
 				{/if}
 				{#each days as day, index (day.date)}
+					{#if index === monthDays.length}
+						<li class="border-b">
+							<h3>
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved path plus a query string -->
+								<a
+									href="{resolve('/worklog')}?month={lastMonth}"
+									class="flex h-11 items-center justify-between gap-3 pr-5 pl-4 font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+								>
+									{lastMonthName}
+									<ChevronRight class="size-4 text-muted-foreground" aria-hidden="true" />
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							</h3>
+						</li>
+					{/if}
 					<DayDrop
 						date={day.date}
 						disabled={!draggingEntry || day.date === draggingEntry.date || dayCut(index)}
@@ -460,6 +520,7 @@
 							<li
 								{@attach dropZone.attach}
 								data-day={day.date}
+								data-carried={index >= monthDays.length ? '' : undefined}
 								inert={dayCut(index)}
 								class={[
 									'relative border-b transition-colors last:border-b-0',
@@ -467,134 +528,109 @@
 										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
 								]}
 							>
-								{#if day.entries.length === 0}
-									<!-- Quieter than a day with work in it: no band, and its date in grey. -->
-									<div
-										class="relative flex items-baseline justify-between gap-3 py-2.5 pr-14 pl-16 text-sm text-muted-foreground transition-colors focus-within:bg-accent hover:bg-accent hover:text-foreground @max-[20rem]/entries:pr-10"
-									>
-										<h3>
-											<button
-												type="button"
-												class="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-												onclick={() => onlog?.(day.date)}
-											>
-												<span class="sr-only">Log time on</span>
-												{@render dayName(day.date)}
-											</button>
-										</h3>
-										<span class="whitespace-nowrap tabular-nums">
-											0 / {formatHours(day.expected)} h
-										</span>
-										<Plus
-											class="absolute top-1/2 right-5 size-4 -translate-y-1/2 @max-[20rem]/entries:right-3"
-											aria-hidden="true"
-										/>
-									</div>
-								{:else}
-									<!--
+								<!--
 										The day's total lines up with each entry's hours, as their sum: in a list under
 										20rem, that is the column under the entries' menus.
 									-->
-									<div
-										class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
-									>
-										{const ids = $derived(day.entries.map((entry) => entry.id))}
-										{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
-										<Checkbox
-											class="absolute top-1/2 left-10 -translate-y-1/2"
-											checked={count === ids.length}
-											indeterminate={count > 0 && count < ids.length}
-											onCheckedChange={(checked) => select(ids, checked)}
-											aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
-										/>
-										<div class="flex min-w-0 items-baseline gap-2">
-											<h3 class="min-w-0">
-												{@render dayName(day.date)}
-												{#if day.kind === 'holiday'}
-													<!--
+								<div
+									class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
+								>
+									{const ids = $derived(day.entries.map((entry) => entry.id))}
+									{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
+									<Checkbox
+										class="absolute top-1/2 left-10 -translate-y-1/2"
+										checked={count === ids.length}
+										indeterminate={count > 0 && count < ids.length}
+										onCheckedChange={(checked) => select(ids, checked)}
+										aria-label="Select every entry on {dayFormat.format(parseIsoDate(day.date))}"
+									/>
+									<div class="flex min-w-0 items-baseline gap-2">
+										<h3 class="min-w-0">
+											{@render dayName(day.date)}
+											{#if day.kind === 'holiday'}
+												<!--
 														Only that it is one, which is why the day has no hours to reach. Its name
 														can run to a dozen words, and wrapped the heading onto a second line.
 													-->
-													<span class="ml-1.5 text-muted-foreground">
-														Holiday{#if day.name}<span class="sr-only">: {day.name}</span>{/if}
-													</span>
-												{/if}
-											</h3>
-										</div>
-										<span class="whitespace-nowrap tabular-nums">
-											<span class="font-semibold">
-												{formatHours(day.logged)}
-											</span>{#if day.expected}<span class="text-muted-foreground">
-													{` / ${formatHours(day.expected)}`}
-												</span>{/if}
-											h
-										</span>
+												<span class="ml-1.5 text-muted-foreground">
+													Holiday{#if day.name}<span class="sr-only">: {day.name}</span>{/if}
+												</span>
+											{/if}
+										</h3>
 									</div>
+									<span class="whitespace-nowrap tabular-nums">
+										<span class="font-semibold">
+											{formatHours(day.logged)}
+										</span>{#if day.expected}<span class="text-muted-foreground">
+												{` / ${formatHours(day.expected)}`}
+											</span>{/if}
+										h
+									</span>
+								</div>
 
-									<ul class="divide-y divide-border/60">
-										{#each day.entries as entry, entryIndex (entry.id)}
-											{const client = $derived(store.client(entry.clientId))}
-											<EntryDrag id={entry.id}>
-												{#snippet children(drag)}
-													<EntryRow
-														{@attach drag.attach}
-														{entry}
-														{organization}
-														client={{
-															name: client?.name ?? 'Unknown client',
-															color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
-															logo: client?.logo
-														}}
-														rate={entry.rate !== undefined && client
-															? formatMoney(entry.rate, client.currency)
-															: undefined}
-														pastMidnight={startsPastMidnight({ day: day.worked, entry })}
-														inert={entryCut(index, entryIndex)}
-														class={[
-															entry.id === justAdded && 'just-added',
-															drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
-															drag.isDragging &&
-																(draggedIds.length > 1
-																	? // Cards stacked behind the one in hand, for the others going with it.
-																		'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
-																	: 'shadow-lg'),
-															!drag.isDragging &&
-																draggedIds.includes(entry.id) &&
-																'opacity-40 transition-opacity'
-														]}
-														onanimationend={() => (justAdded = undefined)}
-														selected={selected.includes(entry.id)}
-														onselectedchange={(checked) => select([entry.id], checked)}
-														onedit={() => edit(entry.id)}
-														onmove={() => (moving = [entry.id])}
-														onremove={() => (removing = entry.id)}
-													>
-														{#snippet handle()}
-															<Button
-																variant="ghost"
-																size="icon"
-																{@attach drag.attachHandle}
-																data-vaul-no-drag
-																class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+								<ul class="divide-y divide-border/60">
+									{#each day.entries as entry, entryIndex (entry.id)}
+										{const client = $derived(store.client(entry.clientId))}
+										<EntryDrag id={entry.id}>
+											{#snippet children(drag)}
+												<EntryRow
+													{@attach drag.attach}
+													{entry}
+													{organization}
+													client={{
+														name: client?.name ?? 'Unknown client',
+														color: clientColor(client, clientIndex.get(entry.clientId) ?? 0),
+														logo: client?.logo
+													}}
+													rate={entry.rate !== undefined && client
+														? formatMoney(entry.rate, client.currency)
+														: undefined}
+													pastMidnight={startsPastMidnight({ day: day.worked, entry })}
+													inert={entryCut(index, entryIndex)}
+													class={[
+														entry.id === justAdded && 'just-added',
+														drag.isDragging && 'rounded-md bg-card ring-1 ring-border',
+														drag.isDragging &&
+															(draggedIds.length > 1
+																? // Cards stacked behind the one in hand, for the others going with it.
+																	'shadow-[5px_5px_0_-1px_var(--card),5px_5px_0_0_var(--border),10px_10px_0_-1px_var(--card),10px_10px_0_0_var(--border),0_10px_15px_-3px_rgb(0_0_0/0.1)]'
+																: 'shadow-lg'),
+														!drag.isDragging &&
+															draggedIds.includes(entry.id) &&
+															'opacity-40 transition-opacity'
+													]}
+													onanimationend={() => (justAdded = undefined)}
+													selected={selected.includes(entry.id)}
+													onselectedchange={(checked) => select([entry.id], checked)}
+													onedit={() => edit(entry.id)}
+													onmove={() => (moving = [entry.id])}
+													onremove={() => (removing = entry.id)}
+												>
+													{#snippet handle()}
+														<Button
+															variant="ghost"
+															size="icon"
+															{@attach drag.attachHandle}
+															data-vaul-no-drag
+															class="relative size-7 cursor-grab touch-none text-muted-foreground after:absolute after:-inset-y-1.5 after:-right-1 after:-left-2 hover:bg-transparent hover:text-foreground active:cursor-grabbing"
+														>
+															<GripVertical aria-hidden="true" />
+															<span class="sr-only">Drag to another day</span>
+														</Button>
+														{#if drag.isDragging && draggedIds.length > 1}
+															<span
+																class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
+																aria-hidden="true"
 															>
-																<GripVertical aria-hidden="true" />
-																<span class="sr-only">Drag to another day</span>
-															</Button>
-															{#if drag.isDragging && draggedIds.length > 1}
-																<span
-																	class="absolute -top-2.5 -left-1.5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums"
-																	aria-hidden="true"
-																>
-																	{draggedIds.length}
-																</span>
-															{/if}
-														{/snippet}
-													</EntryRow>
-												{/snippet}
-											</EntryDrag>
-										{/each}
-									</ul>
-								{/if}
+																{draggedIds.length}
+															</span>
+														{/if}
+													{/snippet}
+												</EntryRow>
+											{/snippet}
+										</EntryDrag>
+									{/each}
+								</ul>
 							</li>
 						{/snippet}
 					</DayDrop>
@@ -602,6 +638,11 @@
 						{@render gap(day.date, gaps[day.date]!, dayCut(index) ? 'invisible' : '')}
 					{/if}
 				{/each}
+				{#if !bare && carry && !follows}
+					<li class="flex flex-1 items-center justify-center" role="presentation">
+						<DeskDrawing />
+					</li>
+				{/if}
 			</ol>
 		</DragDropProvider>
 	{/if}
@@ -611,7 +652,7 @@
 	-->
 	{@render footer?.(
 		// Kept from the month before while there are no days to measure.
-		cn('mb-0 [--footer-inset:--spacing(4)]', (!cut || !hasEntries) && 'hidden'),
+		cn('mb-0 [--footer-inset:--spacing(4)]', !cut?.more && 'hidden'),
 		cut?.more ?? 0
 	)}
 </Card.Root>

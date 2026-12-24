@@ -160,25 +160,6 @@
 		void goto(`${resolve('/worklog')}?month=${month}`, { shallow: true, state: { allDays: true } });
 	}
 
-	let entryForm = $state<EntryForm>();
-	/** The day chosen in the full log, for the form once the drawer or panel over it has closed. */
-	let logNext: string | undefined;
-
-	function logOn(date: string) {
-		if (page.state.allDays) {
-			logNext = date;
-			history.back();
-		} else entryForm?.logOn(date);
-	}
-
-	/** Goes to the form when a day was chosen, where closing otherwise returns to the link. */
-	function afterAllDays(event: Event) {
-		if (!logNext) return;
-		event.preventDefault();
-		entryForm?.logOn(logNext);
-		logNext = undefined;
-	}
-
 	onMount(restoreReloadScroll);
 
 	const pace = $derived(monthPace({ data: store.data, summary, today }));
@@ -330,7 +311,6 @@
 				</Card.Header>
 				<Card.Content>
 					<EntryForm
-						bind:this={entryForm}
 						{clients}
 						colorOf={(client) => clientColorIn(store.data.clients, client)}
 						organization={settings.organization}
@@ -360,14 +340,7 @@
 				]}
 			>
 				<div class="absolute inset-0 flex flex-col gap-4 md:gap-6">
-					<DayList
-						{store}
-						{summary}
-						{today}
-						organization={settings.organization}
-						bind:justAdded
-						onlog={clients.length > 0 ? logOn : undefined}
-					>
+					<DayList {store} {summary} {today} organization={settings.organization} bind:justAdded>
 						{#snippet actions()}
 							<!--
 							Without a username there is nothing to add from; it is set in Settings, under Connections.
@@ -444,14 +417,7 @@
 {#snippet allDays()}
 	<!-- The list runs edge to edge under the month's name: the drawer or panel is its frame. -->
 	<div class="min-h-0 flex-1 overflow-y-auto">
-		<DayList
-			{store}
-			{summary}
-			{today}
-			organization={settings.organization}
-			onlog={clients.length > 0 ? logOn : undefined}
-			bare
-		/>
+		<DayList {store} {summary} {today} organization={settings.organization} bare />
 	</div>
 {/snippet}
 
@@ -462,7 +428,7 @@
 -->
 {#if wide.current}
 	<Sheet.Root bind:open={() => !!page.state.allDays, (open) => !open && history.back()}>
-		<Sheet.Content side="right" class="w-full gap-0 sm:max-w-xl" onCloseAutoFocus={afterAllDays}>
+		<Sheet.Content side="right" class="w-full gap-0 sm:max-w-xl">
 			<Sheet.Header>
 				<Sheet.Title>{monthName}</Sheet.Title>
 				<Sheet.Description class="sr-only">Every day logged this month</Sheet.Description>
@@ -478,10 +444,7 @@
 		bind:activeSnapPoint={drawerSnap}
 		onOpenChange={(open) => open && (drawerSnap = DRAWER_SNAPS[0])}
 	>
-		<Drawer.Content
-			class="h-full data-[vaul-drawer-direction=bottom]:max-h-[97%]"
-			onCloseAutoFocus={afterAllDays}
-		>
+		<Drawer.Content class="h-full data-[vaul-drawer-direction=bottom]:max-h-[97%]">
 			<Drawer.Header>
 				<Drawer.Title>{monthName}</Drawer.Title>
 				<Drawer.Description class="sr-only">Every day logged this month</Drawer.Description>
