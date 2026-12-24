@@ -33,7 +33,7 @@
 		block?: Block;
 		/** Given the block's times as its ends are dragged, or all of it is moved, along the day. */
 		onchange?: (times: { start: string; end: string }) => void;
-		/** Controls under the ruler's hours, at the end of its note's row. */
+		/** Controls under the ruler's hours, above its note. */
 		action?: Snippet;
 	} = $props();
 
@@ -387,32 +387,29 @@ the day keeps its frame about it, a little past the strip.
 			{/if}
 		</div>
 	</div>
-	<!--
-		The note shares the controls' row, as a line kept for it below them pushed the end of the form
-		off an installed iPhone Duo. The controls stay at the row's end, so a note coming or going never
-		moves them between two presses. In a narrow form the row is two lines tall, as the note wraps.
-	-->
-	<div class="mt-2 flex min-h-7 items-center justify-between gap-2 @max-[25rem]:min-h-10">
-		<p class="min-w-0 text-sm">
-			{#if note}
-				<span
-					aria-hidden="true"
-					class={[
-						'inline-flex items-baseline gap-1.5',
-						note.clash ? 'text-destructive' : 'text-muted-foreground'
-					]}
-				>
-					{#if note.clash}
-						<TriangleAlert size={14} class="shrink-0 translate-y-0.5" />
-					{:else}
-						<Moon size={14} class="shrink-0 translate-y-0.5" />
-					{/if}
-					<span>{note.text}</span>
-				</span>
-			{/if}
-			<!-- Said once the block is let go, not at each step of a drag across the day. -->
-			<span class="sr-only" aria-live="polite">{drag ? drag.said : (note?.text ?? '')}</span>
-		</p>
-		{@render action?.()}
-	</div>
+	<!-- Above the note, so a note coming or going never moves the controls between two presses. -->
+	{#if action}
+		<div class="mt-3">{@render action()}</div>
+	{/if}
+	<!-- Always a line, so the form does not move as the times are typed. -->
+	<p class="min-h-lh text-sm">
+		{#if note}
+			<span
+				aria-hidden="true"
+				class={[
+					'inline-flex items-baseline gap-1.5',
+					note.clash ? 'text-destructive' : 'text-muted-foreground'
+				]}
+			>
+				{#if note.clash}
+					<TriangleAlert size={14} class="shrink-0 translate-y-0.5" />
+				{:else}
+					<Moon size={14} class="shrink-0 translate-y-0.5" />
+				{/if}
+				<span>{note.text}</span>
+			</span>
+		{/if}
+		<!-- Said once the block is let go, not at each step of a drag across the day. -->
+		<span class="sr-only" aria-live="polite">{drag ? drag.said : (note?.text ?? '')}</span>
+	</p>
 </div>

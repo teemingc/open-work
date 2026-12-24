@@ -631,7 +631,8 @@
 	{const DrawerRoot = $derived(bare ? Drawer.NestedRoot : Drawer.Root)}
 	<DrawerRoot bind:open={editOpen}>
 		<Drawer.Content class="data-[vaul-drawer-direction=bottom]:max-h-[97%]">
-			<Drawer.Header>
+			<!-- One short row, centred clear of the clock, so the form fits an installed iPhone Duo. -->
+			<Drawer.Header class="flex-row flex-wrap items-baseline justify-center gap-x-2 py-2">
 				<Drawer.Title>Edit entry</Drawer.Title>
 				<Drawer.Description>
 					{editingEntry ? formatDay(editingEntry.date) : ''}
