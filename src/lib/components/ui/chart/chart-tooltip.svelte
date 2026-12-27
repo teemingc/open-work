@@ -26,6 +26,7 @@
 		nameKey,
 		color,
 		link,
+		note,
 		ranked = false,
 		...restProps
 	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLDivElement>>> & {
@@ -41,6 +42,9 @@
 		 */
 		ranked?: boolean;
 		labelClassName?: string;
+		/** What there is to know of the point besides its figures, under its label, from its x value. */
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		note?: Snippet<[any]>;
 		/** A point's transactions on Open Collective, for the tooltip to link to. */
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		link?: TooltipLink<any>;
@@ -131,6 +135,9 @@
 	>
 		{#if !nestLabel}
 			{@render TooltipLabel()}
+		{/if}
+		{#if note && chartCtx.tooltip.data != null}
+			{@render note(chartCtx.x(chartCtx.tooltip.data))}
 		{/if}
 		<div class="grid gap-1.5">
 			{#each visibleSeries as item, i (item.key + i)}

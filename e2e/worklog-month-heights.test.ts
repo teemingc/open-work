@@ -28,9 +28,9 @@ const entry = ({
 
 /**
  * A log whose months differ in everything that once set a card's height: December is under way
- * with long days for two clients and two holidays, November is over with one client, October and
- * September are empty, August touches six weeks, and February 2026 touches four and has no
- * holiday. No holiday's name is long enough to wrap, which still makes the pace card a line taller.
+ * with long days for two clients and two holidays, November is over with one client and three
+ * holidays, one with a name too long for a line, October and September are empty, August touches six
+ * weeks, and February 2026 touches four and has no holiday.
  */
 const LOG = {
 	version: 1,
@@ -55,6 +55,11 @@ const LOG = {
 	holidays: [
 		{ date: '2026-11-10', name: 'Example Heritage Day', updatedAt: AT },
 		{ date: '2026-11-13', name: 'Example State Day', updatedAt: AT },
+		{
+			date: '2026-11-20',
+			name: 'Hari Jadi Tuan Yang Terutama Yang di-Pertua Negeri Pulau Pinang',
+			updatedAt: AT
+		},
 		{ date: '2026-12-11', name: 'Example Founders Day', updatedAt: AT },
 		{ date: '2026-12-25', name: 'Christmas Day', updatedAt: AT }
 	],

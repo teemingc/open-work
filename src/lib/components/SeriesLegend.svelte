@@ -33,6 +33,7 @@
 		context,
 		classes,
 		details,
+		after,
 		height = $bindable(),
 		...props
 	}: LegendProps & {
@@ -41,6 +42,8 @@
 		height?: number;
 		/** More about a category, like what was spent on it, shown beside it in the legend. */
 		details?: Snippet<[key: string]>;
+		/** A mark that is not a category, like a shaded band, after the ones that are. */
+		after?: Snippet;
 	} = $props();
 
 	let detailsOpen = $state(false);
@@ -106,7 +109,13 @@
 	Under the plot, as wide as the chart, so a legend too long for one line wraps onto more instead
 	of running off both sides. The chart leaves room for every line through `height`.
 -->
-<div class="absolute inset-x-0 bottom-0 z-1" bind:clientHeight={height}>
+<div
+	class={[
+		'absolute inset-x-0 bottom-0 z-1',
+		after && 'flex flex-wrap items-center justify-center gap-x-4 text-xs'
+	]}
+	bind:clientHeight={height}
+>
 	<Legend
 		onclick={(e, item) => {
 			if (details && e.detail !== 0 && !isMouse(e)) {
@@ -134,7 +143,7 @@
 		}}
 		classes={{
 			...classes,
-			root: cn('w-full', classes?.root),
+			root: cn(!after && 'w-full', classes?.root),
 			items: cn('flex-wrap justify-center gap-x-1 gap-y-0!', classes?.items),
 			// A hidden category is struck through as well as faded, so it does not rest on contrast alone.
 			// Layerchart passes `selected` with each item but leaves it out of `LegendItem`.
@@ -146,6 +155,7 @@
 		}}
 		{...props}
 	/>
+	{@render after?.()}
 </div>
 
 {#if details}

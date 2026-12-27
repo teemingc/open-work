@@ -40,10 +40,7 @@
 	 */
 	let zoom = $derived.by<[Date, Date] | undefined>(() => (summary.month, undefined));
 
-	/**
-	 * The month from its first day to its last. The chart's own rows stop at today, for the shading
-	 * between the lines, so its axes are given the whole month and the most hours either line reaches.
-	 */
+	/** The month from its first day to its last, which the pace chart shows unless it is zoomed. */
 	const wholeMonth = $derived<[Date, Date]>([
 		parseIsoDate(summary.days[0].date),
 		parseIsoDate(summary.days[summary.days.length - 1].date)
@@ -71,20 +68,19 @@
 		logged: { label: 'Logged', color: 'var(--color-chart-balance)' }
 	} satisfies ChartConfig;
 
-	const expectedLine = $derived(
-		summary.days.map((day) => ({ date: parseIsoDate(day.date), expected: day.cumulativeExpected }))
+	/**
+	 * Every day of the month, so a tooltip opens on the days ahead too, a holiday among them. Those
+	 * have no hours logged yet, so the logged line and the shading between the two stop at today.
+	 */
+	const paceDays = $derived(
+		summary.days.map((day) => ({
+			date: parseIsoDate(day.date),
+			expected: day.cumulativeExpected,
+			logged: day.date <= today ? day.cumulativeLogged : undefined
+		}))
 	);
-	// Stops at today: the days ahead have nothing logged yet. Each day carries the hours expected
-	// by then too, for the shading between the two lines.
-	const loggedLine = $derived(
-		summary.days
-			.filter((day) => day.date <= today)
-			.map((day) => ({
-				date: parseIsoDate(day.date),
-				logged: day.cumulativeLogged,
-				expected: day.cumulativeExpected
-			}))
-	);
+	const hasLogged = (day: (typeof paceDays)[number]) => day.logged !== undefined;
+	const loggedLine = $derived(paceDays.filter(hasLogged));
 
 	/**
 	 * The stretches with no hours expected, weekends and holidays, as bands behind both charts, so a
@@ -129,9 +125,8 @@
 	 * The month's public holidays, a replacement day among them, as hatched bands on both charts, so
 	 * a holiday reads apart from a weekend and how far off the next one is is a distance to see. On
 	 * the pace chart a band runs from the day before, where the expected line goes flat, like the
-	 * bands of days off, and the dates and names are listed under the chart, in the bands' order,
-	 * where a name as long as "Hari Jadi Yang di-Pertua Negeri Pulau Pinang" wraps instead of running
-	 * off the plot.
+	 * bands of days off. The name is in the day's tooltip, as one as long as "Hari Jadi Yang
+	 * di-Pertua Negeri Pulau Pinang" runs off the plot.
 	 */
 	const holidays = $derived(
 		summary.days.flatMap((holiday, index, days) =>
@@ -147,19 +142,13 @@
 		)
 	);
 
-	/**
-	 * The date of the holiday whose row under the chart is pointed at or focused, so its band stands
-	 * out in the chart with its date over it, the way a legend's entry picks out its series.
-	 */
-	let pointedHoliday = $state<string>();
-
-	/** A holiday's hatching: quieter once it has passed, and solid while its row is pointed at. */
-	const hatching = ({ passed, pointed = false }: { passed: boolean; pointed?: boolean }) => ({
+	/** A holiday's hatching: quieter once it has passed. */
+	const hatching = ({ passed }: { passed: boolean }) => ({
 		size: 5,
 		lines: {
 			rotate: 45,
-			color: pointed || !passed ? 'var(--primary)' : 'var(--muted-foreground)',
-			opacity: pointed ? 1 : passed ? 0.35 : 0.5
+			color: passed ? 'var(--muted-foreground)' : 'var(--primary)',
+			opacity: passed ? 0.35 : 0.5
 		}
 	});
 
@@ -206,6 +195,27 @@
 	</div>
 {/snippet}
 
+{#snippet holidayMark()}
+	<span
+		class="size-2.5 shrink-0 rounded-[2px] bg-[repeating-linear-gradient(45deg,var(--primary)_0_1px,transparent_1px_3px)] opacity-70"
+		aria-hidden="true"
+	></span>
+{/snippet}
+
+<!--
+	Quieter than the date over it, under the legend's mark for one. A name can run to a dozen words,
+	which took three lines of the tooltip, so it keeps to one.
+-->
+{#snippet holidayOn(day: Date | string)}
+	{@const holiday = holidays.find(({ date, at }) => day === date || +day === +at)}
+	{#if holiday}
+		<div class="flex max-w-48 items-center gap-1.5 text-muted-foreground">
+			{@render holidayMark()}
+			<span class="truncate">{holiday.name}</span>
+		</div>
+	{/if}
+{/snippet}
+
 {#if chart === 'pace'}
 	<Card.Root>
 		<Card.Header>
@@ -220,7 +230,7 @@
 				</Card.Action>
 			{/if}
 		</Card.Header>
-		<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
+		<Card.Content class="relative px-2 pt-4 sm:px-6 sm:pt-6">
 			<LazyChart class="h-64">
 				{#snippet children({
 					LineChart,
@@ -250,7 +260,7 @@
 									brush.reset();
 								}
 							}}
-							data={loggedLine}
+							data={paceDays}
 							x="date"
 							y={['logged', 'expected']}
 							xScale={scaleTime()}
@@ -261,7 +271,7 @@
 									key: 'expected',
 									label: paceConfig.expected.label,
 									color: paceConfig.expected.color,
-									data: expectedLine,
+									data: paceDays,
 									value: 'expected',
 									props: { 'stroke-dasharray': '5 4' }
 								},
@@ -302,31 +312,27 @@
 									shading then ran to the expected line's days, which have no hours logged.
 								-->
 								{#if loggedLine.length > 0}
-									<Threshold>
+									<Threshold defined={hasLogged}>
 										{#snippet above()}
-											<Area y0="logged" y1="expected" class="fill-status-paid/15" />
+											<Area
+												y0="logged"
+												y1="expected"
+												defined={hasLogged}
+												class="fill-status-paid/15"
+											/>
 										{/snippet}
 										{#snippet below()}
-											<Area y0="logged" y1="expected" class="fill-destructive/15" />
+											<Area
+												y0="logged"
+												y1="expected"
+												defined={hasLogged}
+												class="fill-destructive/15"
+											/>
 										{/snippet}
 									</Threshold>
 								{/if}
-								{#each holidays as holiday (holiday.date)}
-									{@const pointed = pointedHoliday === holiday.date}
-									<AnnotationRange
-										x={[holiday.from, holiday.at]}
-										pattern={hatching({ passed: holiday.passed, pointed })}
-										label={pointed ? dayMonth.format(holiday.at) : undefined}
-										labelPlacement="top"
-										labelYOffset={2}
-										props={{
-											// Outlined in the card's colour, so the hatching does not run through the date.
-											label: {
-												class:
-													'fill-foreground stroke-card! stroke-[5px]! text-xs font-medium [paint-order:stroke]'
-											}
-										}}
-									/>
+								{#each holidays as { date, from, at, passed } (date)}
+									<AnnotationRange x={[from, at]} pattern={hatching({ passed })} />
 								{/each}
 							{/snippet}
 							{#snippet aboveMarks()}
@@ -353,59 +359,33 @@
 							{#snippet tooltip()}
 								<Chart.Tooltip
 									labelFormatter={(d: Date) => weekdayDayMonth.format(d)}
+									note={holidayOn}
 									formatter={hoursRow}
 								/>
 							{/snippet}
 							{#snippet legend({ context })}
-								<Legend {context} bind:height={paceLegend} />
+								<!-- In every month, so the two beside it stay where they are in one with no holiday. -->
+								<Legend {context} bind:height={paceLegend}>
+									{#snippet after()}
+										<span class="flex items-center gap-1.5 px-2 py-0.5">
+											{@render holidayMark()}
+											Public holiday
+										</span>
+									{/snippet}
+								</Legend>
 							{/snippet}
 						</LineChart>
 					</Chart.Container>
 				{/snippet}
 			</LazyChart>
-			<!--
-				What the hatched bands in the chart are. A name takes as many lines as it needs here, and
-				pointing at a row, focusing it or tapping it picks out its band. The list keeps the room of
-				two rows, which is as many as most months have, and a month with none says so in it: the
-				card was two rows shorter in such a month, and the cards under it moved up.
-			-->
-			<div class="mt-4 min-h-11 px-2 text-sm sm:px-0 pointer-coarse:min-h-21">
-				{#if holidays.length === 0}
-					<p
-						class="text-muted-foreground pointer-coarse:flex pointer-coarse:min-h-10 pointer-coarse:items-center"
-					>
-						No public holidays this month.
-					</p>
-				{:else}
-					<ul aria-label="Public holidays" class="flex flex-col gap-1">
-						{#each holidays as holiday (holiday.date)}
-							<li>
-								<button
-									type="button"
-									class="flex w-full gap-3 rounded-sm text-left pointer-coarse:min-h-10 pointer-coarse:items-center"
-									onpointerenter={() => (pointedHoliday = holiday.date)}
-									onpointerleave={() => (pointedHoliday = undefined)}
-									onfocus={() => (pointedHoliday = holiday.date)}
-									onblur={() => (pointedHoliday = undefined)}
-								>
-									<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
-										{dayMonth.format(holiday.at)}
-									</span>
-									<span
-										class={pointedHoliday === holiday.date
-											? 'text-foreground'
-											: holiday.passed
-												? 'text-muted-foreground'
-												: 'font-medium'}
-									>
-										{holiday.name}
-									</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
+			<!-- A tooltip needs a pointer, so a screen reader has the names here. -->
+			{#if holidays.length > 0}
+				<ul class="sr-only" aria-label="Public holidays">
+					{#each holidays as { date, at, name } (date)}
+						<li>{dayMonth.format(at)}: {name}</li>
+					{/each}
+				</ul>
+			{/if}
 		</Card.Content>
 	</Card.Root>
 {:else}
@@ -498,6 +478,7 @@
 							{#snippet tooltip()}
 								<Chart.Tooltip
 									labelFormatter={(date: string) => weekdayDayMonth.format(parseIsoDate(date))}
+									note={holidayOn}
 									formatter={hoursRow}
 								/>
 							{/snippet}
