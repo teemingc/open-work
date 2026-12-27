@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import { dashboardSearch } from '#lib/dashboard-search.svelte.js';
 	import { getMe } from '#lib/opencollective.remote.js';
 	import logo from '#lib/assets/favicon.svg';
@@ -14,6 +14,7 @@
 		Settings,
 		Trophy
 	} from '@lucide/svelte';
+	import UpdateNotice from './UpdateNotice.svelte';
 
 	// Read without `await` so the header never waits on Open Collective. The query is kept for the
 	// header's whole life: a query nothing holds on to is dropped from the cache, and the header
@@ -189,14 +190,24 @@
 		]}
 	>
 		<div class="@container/header flex min-h-14 items-center justify-between gap-2 px-2">
-			<!-- Where the row is narrow, the nav needs the room, so the name is left to the mark and screen readers. -->
-			<a
-				href={resolve('/')}
-				class="flex shrink-0 items-center gap-2.5 rounded-md px-1.5 font-display text-xl font-semibold text-primary"
-			>
-				<img src={logo} alt="" class="size-7" />
-				<span class="@max-[20rem]/header:sr-only">Open Work</span>
-			</a>
+			<!--
+				Where the row is narrow, the nav needs the room, so the name is left to the mark and screen
+				readers. A waiting update sits beside it, away from the nav, so the name gives way sooner.
+			-->
+			<div class="flex shrink-0 items-center gap-2">
+				<a
+					href={resolve('/')}
+					class="flex shrink-0 items-center gap-2.5 rounded-md px-1.5 font-display text-xl font-semibold text-primary"
+				>
+					<img src={logo} alt="" class="size-7" />
+					<span
+						class={updated.current ? '@max-[38rem]/header:sr-only' : '@max-[20rem]/header:sr-only'}
+					>
+						Open Work
+					</span>
+				</a>
+				<UpdateNotice />
+			</div>
 
 			<div class="flex items-center gap-1 self-stretch pr-2">
 				<h2 id="main-nav" class="sr-only">Main</h2>
