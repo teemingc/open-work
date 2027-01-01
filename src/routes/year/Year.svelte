@@ -6,7 +6,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import {
-		completeDeductions,
+		deductionsIn,
 		daysOffBudget,
 		yearPace,
 		monthlyAverage,
@@ -64,7 +64,7 @@
 			yearTakeHome({
 				gross: summary.earnings.projected,
 				months: summary.earnings.months,
-				deductions: completeDeductions(store.data.deductions)
+				deductions: deductionsIn({ deductions: store.data.deductions, year })
 			})
 	);
 
@@ -203,7 +203,7 @@
 			]}
 		>
 			<YearHours {summary} clients={store.data.clients} />
-			<YearTakeHome data={store.data} {summary} {average} />
+			<YearTakeHome data={store.data} {year} {summary} {today} {average} />
 		</div>
 		<YearCalendar {summary} hoursPerDay={store.data.hoursPerDay} {today} />
 		<YearMonths data={store.data} {summary} {today} {average} {cost} />

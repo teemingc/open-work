@@ -1041,10 +1041,28 @@ describe('take-home', () => {
 				deduction({ kind: 'fixed' })
 			]
 		};
-		expect(monthNet({ data, amounts: { USD: 725 } })).toEqual({ amount: 580, currency: 'USD' });
-		expect(monthNet({ data: emptyWorkLog(), amounts: { USD: 725 } })?.amount).toBe(725);
+		expect(monthNet({ data, month: '2026-10', amounts: { USD: 725 } })).toEqual({
+			amount: 580,
+			currency: 'USD'
+		});
+		expect(
+			monthNet({ data: emptyWorkLog(), month: '2026-10', amounts: { USD: 725 } })?.amount
+		).toBe(725);
 		// Two currencies with no exchange rate cannot be added up, so nothing can be taken from them.
-		expect(monthNet({ data, amounts: { USD: 725, EUR: 100 } })).toBeUndefined();
+		expect(monthNet({ data, month: '2026-10', amounts: { USD: 725, EUR: 100 } })).toBeUndefined();
+	});
+
+	it('takes each year’s own income tax, as Malaysia’s bands change from 2026 to 2027', () => {
+		const data: WorkLogData = {
+			...emptyWorkLog(),
+			deductions: [
+				deduction({ kind: 'percent', rate: 19, toYear: 2026 }),
+				deduction({ kind: 'percent', rate: 18, fromYear: 2027, toYear: 2027 }),
+				deduction({ kind: 'fixed', amount: 10 })
+			]
+		};
+		const net = (month: string) => monthNet({ data, month, amounts: { USD: 1000 } })?.amount;
+		expect(['2026-12', '2027-01', '2027-12', '2028-01'].map(net)).toEqual([800, 810, 810, 990]);
 	});
 });
 
@@ -1296,6 +1314,21 @@ describe('cost of time off', () => {
 		});
 		expect(result?.gross).toBe(-2720);
 		expect(result?.months).toMatchObject({ '2026-10': -840, '2026-11': -1200 });
+	});
+
+	it('leaves out the deductions of other years', () => {
+		const tax = (rate: number, years: { fromYear?: number; toYear?: number }) =>
+			({
+				id: `${rate}`,
+				name: 'Tax',
+				kind: 'percent',
+				rate,
+				base: 'gross',
+				order: 0,
+				...years
+			}) as const;
+		const deductions = [tax(25, { toYear: 2026 }), tax(50, { fromYear: 2027 })];
+		expect(cost({ ...data, deductions })?.months['2026-11']).toBe(-1200);
 	});
 
 	it('uses the year’s rate for a month with nothing logged', () => {

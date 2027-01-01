@@ -47,6 +47,12 @@
 		return text && Number.isFinite(value) && value >= 0 ? value : undefined;
 	}
 
+	/** A year typed into a field, or `undefined` when it is empty or not a whole four-digit year. */
+	function year(event: Event & { currentTarget: HTMLInputElement }): number | undefined {
+		const text = event.currentTarget.value.trim();
+		return /^\d{4}$/.test(text) ? Number(text) : undefined;
+	}
+
 	/** A percentage typed into a field, kept to at most 100. */
 	function percent(event: Event & { currentTarget: HTMLInputElement }): number | undefined {
 		const value = number(event);
@@ -161,6 +167,35 @@
 							</Select.Root>
 						</div>
 					{/if}
+				</div>
+
+				<div class="grid grid-cols-2 items-end gap-3">
+					<div class="space-y-1.5">
+						<Label for="{deduction.id}-from-year">First year (optional)</Label>
+						<Input
+							id="{deduction.id}-from-year"
+							type="number"
+							inputmode="numeric"
+							min="1000"
+							max={deduction.toYear ?? 9999}
+							class="tabular-nums"
+							value={deduction.fromYear ?? ''}
+							onchange={(event) => change(deduction, { fromYear: year(event) })}
+						/>
+					</div>
+					<div class="space-y-1.5">
+						<Label for="{deduction.id}-to-year">Last year (optional)</Label>
+						<Input
+							id="{deduction.id}-to-year"
+							type="number"
+							inputmode="numeric"
+							min={deduction.fromYear ?? 1000}
+							max="9999"
+							class="tabular-nums"
+							value={deduction.toYear ?? ''}
+							onchange={(event) => change(deduction, { toYear: year(event) })}
+						/>
+					</div>
 				</div>
 
 				{#if deduction.kind === 'bands'}
