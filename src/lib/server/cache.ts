@@ -95,7 +95,7 @@ export interface Cached<T> {
 	(): Promise<T>;
 	/** The same, with when it was fetched: what it says is true as of then, not as of now. */
 	entry(): Promise<Entry<T>>;
-	/** The stored result, however old, without waiting on Open Collective. */
+	/** The stored result, unless older than `maxStaleMs`, without waiting on Open Collective. */
 	peek(): Promise<T | undefined>;
 	/** The same, with when it was fetched. */
 	peekEntry(): Promise<Entry<T> | undefined>;
@@ -150,6 +150,8 @@ export function cached<T>({
 	const fresh = (entry: Entry<T> | undefined): entry is Entry<T> =>
 		!!entry && Date.now() - entry.at < maxAgeMs;
 
+	const tooOld = (entry: Entry<T>) => Date.now() - entry.at >= maxStaleMs;
+
 	/** Takes the stored entry when it is newer, as another instance may have stored it. */
 	async function syncShared() {
 		const stored = await shared.read();
@@ -197,15 +199,16 @@ export function cached<T>({
 	async function entry(): Promise<Entry<T>> {
 		const entry = await stored();
 		if (!entry) return refresh();
-		if (!scheduled && Date.now() - entry.at >= maxStaleMs) return refresh().catch(() => entry);
+		if (!scheduled && tooOld(entry)) return refresh().catch(() => entry);
 		revalidate();
 		return entry;
 	}
 
 	async function peekEntry() {
 		const entry = await stored();
-		if (entry) revalidate();
-		return entry;
+		if (!entry) return undefined;
+		revalidate();
+		return tooOld(entry) ? undefined : entry;
 	}
 
 	return Object.assign(async () => (await entry()).value, {

@@ -163,6 +163,21 @@ describe('cached', () => {
 		expect(load).toHaveBeenCalledTimes(2);
 	});
 
+	it('does not peek at a result too old to serve without waiting', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const load = vi.fn(async () => 'value');
+		const get = cached({ key: 'h', maxAgeMs: 1000, maxStaleMs: 5000, load });
+
+		await get();
+		vi.advanceTimersByTime(2000);
+		expect(await get.peek()).toBe('value');
+		await settle();
+		vi.advanceTimersByTime(6000);
+		expect(await get.peek()).toBeUndefined();
+		await settle();
+		expect(await get.peek()).toBe('value');
+	});
+
 	it('warms only when nothing fresh is stored, waiting for the result', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		const load = vi.fn(async () => 'value');
