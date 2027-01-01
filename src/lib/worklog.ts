@@ -1321,27 +1321,29 @@ export function summarizeMonth({
 		const byClient: Record<string, number> = {};
 		for (const entry of entries) {
 			if (entry.date !== date) continue;
-			byClient[entry.clientId] = round2((byClient[entry.clientId] ?? 0) + entryHours(entry));
+			byClient[entry.clientId] = (byClient[entry.clientId] ?? 0) + entryHours(entry);
 		}
-		const logged = round2(Object.values(byClient).reduce((sum, hours) => sum + hours, 0));
+		const hours = Object.values(byClient).reduce((sum, hours) => sum + hours, 0);
+		// Rounded only to show, as three entries of 20 minutes are an hour, not 0.99.
+		for (const id of Object.keys(byClient)) byClient[id] = round2(byClient[id]);
 		const expected = kind === 'work' ? data.hoursPerDay : 0;
 		cumulativeExpected += expected;
-		cumulativeLogged = round2(cumulativeLogged + logged);
+		cumulativeLogged += hours;
 		return {
 			date,
 			kind,
 			name: holidays.get(date),
 			expected,
-			logged,
+			logged: round2(hours),
 			byClient,
-			cumulativeExpected,
-			cumulativeLogged
+			cumulativeExpected: round2(cumulativeExpected),
+			cumulativeLogged: round2(cumulativeLogged)
 		};
 	});
 
 	const weekdays = days.filter((day) => day.kind !== 'weekend').length;
 	const workingDays = days.filter((day) => day.kind === 'work').length;
-	const expected = workingDays * data.hoursPerDay;
+	const expected = round2(workingDays * data.hoursPerDay);
 	const logged = days.at(-1)?.cumulativeLogged ?? 0;
 	const past = days.filter((day) => day.date <= today);
 	const expectedSoFar = past.at(-1)?.cumulativeExpected ?? 0;

@@ -520,6 +520,31 @@ describe('month summary', () => {
 		expect(month.days[0]).toMatchObject({ kind: 'holiday', name: 'Saturday (replacement)' });
 	});
 
+	it('adds the minutes of short entries up before rounding', () => {
+		const short = (date: string, start: string, end: string) => entry({ date, start, end });
+		const month = summarizeMonth({
+			data: {
+				...data,
+				hoursPerDay: 7.6,
+				entries: [
+					short('2026-10-01', '09:00', '09:20'),
+					short('2026-10-01', '10:00', '10:20'),
+					short('2026-10-01', '11:00', '11:20'),
+					short('2026-10-02', '09:00', '09:20'),
+					short('2026-10-05', '09:00', '09:20'),
+					short('2026-10-06', '09:00', '09:20')
+				]
+			},
+			month: '2026-10',
+			today: '2026-10-31'
+		});
+		expect(month.days[0].logged).toBe(1);
+		expect(month.days[0].byClient).toEqual({ svelte: 1 });
+		expect(month.logged).toBe(2);
+		expect(month.days[4].cumulativeExpected).toBe(22.8);
+		expect(month.expected).toBe(167.2);
+	});
+
 	it('totals each client and converts the earnings', () => {
 		const month = summarizeMonth({ data, month: '2026-10', today: '2026-10-31' });
 		expect(month.clients.map(({ client, hours, amount }) => [client.id, hours, amount])).toEqual([
