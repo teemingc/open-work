@@ -34,7 +34,7 @@
 			expected: month.expectedSoFar,
 			difference: month.logged - month.expectedSoFar,
 			// After deductions, as the work log's figure for the month is.
-			earned: monthNet({ data, amounts: month.amounts })
+			earned: monthNet({ data, month: month.month, amounts: month.amounts })
 		}))
 	);
 

@@ -1,7 +1,7 @@
 import { toIsoDate } from './format';
 import {
-	completeDeductions,
 	daysOffBudget,
+	deductionsIn,
 	monthDates,
 	monthNet,
 	monthOf,
@@ -10,6 +10,7 @@ import {
 	summarizeMonth,
 	summarizeYear,
 	takeHome,
+	yearOf,
 	type ClientTotal,
 	type DayKind,
 	type WorkLogData
@@ -129,12 +130,14 @@ function yearClients(months: { clients: ClientTotal[] }[]): MonthFileClient[] {
 
 function monthTakeHome({
 	data,
+	month,
 	projection
 }: {
 	data: WorkLogData;
+	month: string;
 	projection: NonNullable<ReturnType<typeof monthProjection>>;
 }): MonthFileTakeHome {
-	const deductions = completeDeductions(data.deductions);
+	const deductions = deductionsIn({ deductions: data.deductions, year: yearOf(month) });
 	const soFar = takeHome({ gross: projection.earned, deductions });
 	const projected = takeHome({ gross: projection.average, deductions });
 	return {
@@ -170,10 +173,10 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 				neededPerDay,
 				workingDaysLeft,
 				daysOff,
-				daysOffLeft: daysOffBudget({ data, year: Number(month.slice(0, 4)), today: date })?.left
+				daysOffLeft: daysOffBudget({ data, year: yearOf(month), today: date })?.left
 			};
 		});
-	const year = summarizeYear({ data, year: Number(month.slice(0, 4)), today });
+	const year = summarizeYear({ data, year: yearOf(month), today });
 	const names = new Map(data.clients.map((client) => [client.id, client.name]));
 	const projection = monthProjection({ data, summary, today });
 	return {
@@ -181,7 +184,7 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 		month,
 		expected: summary.expected,
 		logged: summary.logged,
-		earned: monthNet({ data, amounts: summary.amounts }),
+		earned: monthNet({ data, month, amounts: summary.amounts }),
 		amounts: summary.amounts,
 		clients: summary.clients.map(({ client, hours, target }) => ({
 			name: client.name,
@@ -211,11 +214,11 @@ export function monthFile({ data, today }: { data: WorkLogData; today: string })
 				expected: each.expected,
 				logged: each.logged,
 				clients: hoursByName(each.clients),
-				earned: monthNet({ data, amounts: each.amounts })
+				earned: monthNet({ data, month: each.month, amounts: each.amounts })
 			})),
 			clients: yearClients(year.months)
 		},
-		takeHome: projection && monthTakeHome({ data, projection })
+		takeHome: projection && monthTakeHome({ data, month, projection })
 	};
 }
 

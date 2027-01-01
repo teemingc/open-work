@@ -4,7 +4,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatMoney } from '#lib/format.js';
 	import {
-		completeDeductions,
+		deductionsIn,
 		yearTakeHome,
 		type MonthlyAverage,
 		type WorkLogData,
@@ -13,13 +13,19 @@
 
 	let {
 		data,
+		year,
 		summary,
 		today,
 		average
-	}: { data: WorkLogData; summary: YearSummary; today: string; average?: MonthlyAverage } =
-		$props();
+	}: {
+		data: WorkLogData;
+		year: number;
+		summary: YearSummary;
+		today: string;
+		average?: MonthlyAverage;
+	} = $props();
 
-	const deductions = $derived(completeDeductions(data.deductions));
+	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
 	const earnings = $derived(summary.earnings);
 	const soFar = $derived(
 		earnings && yearTakeHome({ gross: earnings.earned, months: earnings.monthsSoFar, deductions })

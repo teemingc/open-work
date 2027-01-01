@@ -4,9 +4,10 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import {
-		completeDeductions,
+		deductionsIn,
 		monthProjection,
 		takeHome,
+		yearOf,
 		type MonthSummary,
 		type WorkLogData
 	} from '#lib/worklog.js';
@@ -15,7 +16,9 @@
 		$props();
 
 	const projection = $derived(monthProjection({ data, summary, today }));
-	const deductions = $derived(completeDeductions(data.deductions));
+	const deductions = $derived(
+		deductionsIn({ deductions: data.deductions, year: yearOf(summary.month) })
+	);
 	const soFar = $derived(projection && takeHome({ gross: projection.earned, deductions }));
 	const projected = $derived(projection && takeHome({ gross: projection.average, deductions }));
 	/** A month that is over has only what it earned: nothing is left to project. */

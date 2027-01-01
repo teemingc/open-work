@@ -303,6 +303,9 @@ const DeductionSchema = v.object({
 	yearly: v.optional(v.boolean()),
 	/** Worked out on gross pay, or on what the deductions before it leave. */
 	base: v.optional(v.picklist(['gross', 'remaining']), 'gross'),
+	/** The first and last years it is taken in; unset for no limit. */
+	fromYear: v.optional(v.pipe(v.number(), v.integer())),
+	toYear: v.optional(v.pipe(v.number(), v.integer())),
 	/** Where it comes among the deductions, lowest first. */
 	order: v.optional(v.number(), 0)
 });
@@ -1583,7 +1586,7 @@ function allowanceLeft({
 	today: string;
 }): number {
 	if (!data.allowance) return 0;
-	const earlier = countedMonths({ data, year: Number(month.slice(0, 4)) })
+	const earlier = countedMonths({ data, year: yearOf(month) })
 		.filter((other) => other < month)
 		.map((other) => summarizeMonth({ data, month: other, today }))
 		.reduce((sum, other) => sum + other.expectedSoFar - other.logged, 0);
@@ -1780,15 +1783,32 @@ export function monthProjection({
 	};
 }
 
-/** Deductions set up enough to take something: one added but not yet given a rate, amount or bands takes nothing. */
-export function completeDeductions(deductions: Deduction[]): Deduction[] {
-	return deductions.filter((deduction) =>
-		deduction.kind === 'percent'
-			? deduction.rate !== undefined
-			: deduction.kind === 'fixed'
-				? deduction.amount !== undefined
-				: (deduction.bands?.length ?? 0) > 0
+/**
+ * The deductions that take something in a year: one not yet given a rate, amount or bands takes
+ * nothing, nor does one outside its years.
+ */
+export function deductionsIn({
+	deductions,
+	year
+}: {
+	deductions: Deduction[];
+	year: number;
+}): Deduction[] {
+	return deductions.filter(
+		(deduction) =>
+			year >= (deduction.fromYear ?? -Infinity) &&
+			year <= (deduction.toYear ?? Infinity) &&
+			(deduction.kind === 'percent'
+				? deduction.rate !== undefined
+				: deduction.kind === 'fixed'
+					? deduction.amount !== undefined
+					: (deduction.bands?.length ?? 0) > 0)
 	);
+}
+
+/** The year of a month like "2026-10". */
+export function yearOf(month: string): number {
+	return Number(month.slice(0, 4));
 }
 
 /**
@@ -1797,16 +1817,21 @@ export function completeDeductions(deductions: Deduction[]): Deduction[] {
  */
 export function monthNet({
 	data,
+	month,
 	amounts
 }: {
 	data: WorkLogData;
+	/** Like "2026-10". */
+	month: string;
 	amounts: Record<string, number>;
 }): { amount: number; currency: string } | undefined {
 	const gross = homeAmount({ data, amounts });
 	return (
 		gross && {
-			amount: takeHome({ gross: gross.amount, deductions: completeDeductions(data.deductions) })
-				.net,
+			amount: takeHome({
+				gross: gross.amount,
+				deductions: deductionsIn({ deductions: data.deductions, year: yearOf(month) })
+			}).net,
 			currency: gross.currency
 		}
 	);
@@ -1869,7 +1894,13 @@ export function monthlyAverage({
 				? {
 						currency: earned.currency,
 						gross,
-						...takeHome({ gross, deductions: completeDeductions(data.deductions) })
+						...takeHome({
+							gross,
+							deductions: deductionsIn({
+								deductions: data.deductions,
+								year: yearOf(months[0].month)
+							})
+						})
 					}
 				: undefined
 	};

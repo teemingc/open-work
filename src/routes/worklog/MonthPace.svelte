@@ -49,7 +49,7 @@
 	);
 
 	/** After deductions, as that is what reaches you. */
-	const earned = $derived(monthNet({ data, amounts: summary.amounts }));
+	const earned = $derived(monthNet({ data, month: summary.month, amounts: summary.amounts }));
 	/** Each currency's earnings when they cannot be added up, before deductions, which need one sum. */
 	const mixedEarned = $derived(
 		earned
