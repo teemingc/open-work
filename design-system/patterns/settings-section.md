@@ -38,6 +38,8 @@ What goes inside a section decides whether it is boxed. All boxes are `rounded-l
 | A draft row for adding to a list           | `rounded-lg border border-dashed`, no fill, laid out with the list's columns, after the list | New holiday                 |
 | Inputs, including custom ones              | `bg-card`, as the Input primitive                                                            | Chip input for repositories |
 
+A connected account keeps its box while it loads, fails or is not connected, each with an icon, two lines of text and one button, so the sections below do not move when the answer arrives.
+
 Avoid `bg-background` or `bg-muted` fills on a box: on the page background they look like holes rather than records.
 
 ## Check

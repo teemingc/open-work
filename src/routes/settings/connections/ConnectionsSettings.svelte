@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { accountErrorMessage } from '#lib/account-error.js';
 	import SettingsForm from '#lib/components/SettingsForm.svelte';
 	import SettingsSection from '#lib/components/SettingsSection.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,7 +16,6 @@
 	import type { Settings } from '#lib/settings.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { Check, CircleAlert, CircleCheck } from '@lucide/svelte';
-	import { isHttpError } from '@sveltejs/kit';
 	import { onMount, untrack } from 'svelte';
 	import ChipInput from './ChipInput.svelte';
 	import GoogleDrive from './GoogleDrive.svelte';
@@ -77,16 +77,47 @@
 			description="Submit expenses and see the ones you sent."
 		>
 			<div class="space-y-1.5" id="oc-connection">
-				{#if me === undefined && !meQuery.error}
-					<div aria-busy="true">
+				<!--
+					One box for every state, with room for a reason on two lines where it is narrow, so the
+					sections below do not jump when Open Collective answers.
+				-->
+				<div
+					class="flex min-h-18 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 @lg/settings:min-h-0"
+					aria-busy={me === undefined && !meQuery.error}
+				>
+					{#if meQuery.error}
+						<div class="flex min-w-40 flex-1 items-center gap-2.5" role="alert">
+							<CircleAlert size={18} class="shrink-0 text-destructive" />
+							<div class="min-w-0">
+								<p class="text-sm font-medium break-words">Could not load your account</p>
+								<p class="text-xs break-words text-destructive">
+									{accountErrorMessage(meQuery.error)}
+								</p>
+							</div>
+						</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="relative"
+							disabled={meQuery.loading}
+							onclick={() => meQuery.refresh()}
+						>
+							<!-- Over the label, as a wider button would wrap under the text on a phone. -->
+							{#if meQuery.loading}<Spinner class="absolute" />{/if}
+							<span class={{ 'opacity-0': meQuery.loading }}>Try again</span>
+						</Button>
+					{:else if me === undefined}
 						<p class="sr-only">Checking the Open Collective connection</p>
-						<Skeleton class="h-14 w-full rounded-lg" />
-					</div>
-				{:else if me}
-					<!-- The account, then a separate action to leave it, which goes under it when both do not fit. -->
-					<div
-						class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2"
-					>
+						<div class="flex min-w-40 flex-1 items-center gap-2.5">
+							<Skeleton class="size-4.5 shrink-0 rounded-full" />
+							<div class="flex h-9 min-w-0 flex-1 flex-col justify-around">
+								<Skeleton class="h-3.5 w-32 max-w-full" />
+								<Skeleton class="h-3 w-40 max-w-full" />
+							</div>
+						</div>
+						<Skeleton class="h-8 w-24 pointer-coarse:h-10" />
+					{:else if me}
 						<div class="flex min-w-40 flex-1 items-center gap-2.5">
 							<CircleCheck size={18} class="shrink-0 text-status-paid" />
 							<div class="min-w-0">
@@ -104,29 +135,24 @@
 							{#if disconnect.pending > 0}<Spinner />{/if}
 							Disconnect
 						</Button>
-					</div>
-				{:else}
-					<div class="flex items-center gap-2">
+					{:else}
+						<div class="flex min-w-40 flex-1 items-center gap-2.5">
+							<CircleAlert size={18} class="shrink-0 text-attention" />
+							<div class="min-w-0">
+								<p class="text-sm font-medium break-words">Not connected</p>
+								<p class="text-xs break-words text-muted-foreground">Needed to submit invoices</p>
+							</div>
+						</div>
 						<Button
 							href={resolve('/auth/connect')}
 							data-sveltekit-reload
 							variant="outline"
-							class="flex-1 @md/settings:flex-none"
+							size="sm"
 						>
 							Connect
 						</Button>
-						<CircleAlert size={15} class="shrink-0 text-attention" />
-						<span class="sr-only">(needed to submit invoices)</span>
-					</div>
-				{/if}
-				{#if meQuery.error}
-					<p class="flex items-start gap-1.5 text-sm text-destructive" role="alert">
-						<CircleAlert size={15} class="mt-0.5 shrink-0" />
-						{isHttpError(meQuery.error)
-							? meQuery.error.body.message
-							: 'Could not reach Open Collective.'}
-					</p>
-				{/if}
+					{/if}
+				</div>
 				{#if connectError}
 					<p class="flex items-start gap-1.5 text-sm text-destructive" role="alert">
 						<CircleAlert size={15} class="mt-0.5 shrink-0" />{connectError}

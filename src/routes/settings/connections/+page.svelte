@@ -16,6 +16,9 @@
 	<ConnectionsSettings data={await openWorkLogWithSettings()} />
 
 	{#snippet pending()}
-		<SettingsSkeleton label="Loading connections" heights={['h-23', 'h-23', 'h-64']} />
+		<SettingsSkeleton
+			label="Loading connections"
+			heights={['h-18 @lg/settings:h-14', 'h-23', 'h-64']}
+		/>
 	{/snippet}
 </svelte:boundary>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { accountErrorMessage } from '#lib/account-error.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -7,7 +8,6 @@
 	import { missingFromSettings, requirementFix } from '#lib/settings.js';
 	import { CircleAlert, ExternalLink, TriangleAlert } from '@lucide/svelte';
 	import { getExpenses, getMe } from '#lib/opencollective.remote.js';
-	import { isHttpError } from '@sveltejs/kit';
 	import { onMount } from 'svelte';
 	import {
 		activeClients,
@@ -152,7 +152,7 @@
 					<Alert.Title>Could not load your account</Alert.Title>
 					<Alert.Description>
 						<p>
-							{isHttpError(accountError) ? accountError.body.message : 'Try again in a moment.'}
+							{accountErrorMessage(accountError)}
 						</p>
 					</Alert.Description>
 				</Alert.Root>

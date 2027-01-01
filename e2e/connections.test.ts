@@ -43,3 +43,28 @@ test('GitHub settings that arrive from Google Drive show in the form, and the ne
 	expect(sent).toContain('"someone"');
 	expect(sent).toContain('"kit"');
 });
+
+test('the Open Collective box says why it failed, and keeps its height', async ({ page }) => {
+	// Without a connection the server answers in the page itself, so take that out to have the browser ask.
+	await page.route('**/settings/connections', async (route) => {
+		const response = await route.fetch();
+		const body = (await response.text()).replace(/"[^"]*\/getMe\/":\{v:null\},?/, '');
+		await route.fulfill({ response, body });
+	});
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	const message = 'Open Collective took too long to answer. Try again in a moment.';
+	await page.route('**/_app/remote/*/getMe*', async (route) => {
+		await held;
+		await route.fulfill({ json: { type: 'error', error: { status: 504, message } } });
+	});
+
+	await page.setViewportSize({ width: 382, height: 580 });
+	await page.goto('/settings/connections');
+	await expect(page.getByText('Checking the Open Collective connection')).toBeAttached();
+	const box = page.locator('#oc-connection');
+	const height = (await box.boundingBox())?.height;
+	answer();
+	await expect(box.getByText(message)).toBeVisible();
+	expect((await box.boundingBox())?.height).toBe(height);
+});
