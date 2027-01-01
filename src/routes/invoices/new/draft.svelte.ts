@@ -68,7 +68,11 @@ export class Draft {
 		() =>
 			this.numberOverride ??
 			(this.client
-				? suggestedInvoiceNumber({ client: this.client, startDate: this.startDate })
+				? suggestedInvoiceNumber({
+						client: this.client,
+						startDate: this.startDate,
+						invoices: this.#store.data.invoices.filter(({ id }) => id !== this.invoiceId)
+					})
 				: '')
 	);
 	/** The client has to be chosen before its work can be billed. */

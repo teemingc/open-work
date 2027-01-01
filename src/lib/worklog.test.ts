@@ -636,12 +636,26 @@ describe('invoices', () => {
 	});
 
 	it('suggests a number from the client and month', () => {
-		expect(suggestedInvoiceNumber({ client: zenos, startDate: '2026-09-02' })).toBe(
+		expect(suggestedInvoiceNumber({ client: zenos, startDate: '2026-09-02', invoices: [] })).toBe(
 			'ZENOS-2026-09'
 		);
-		expect(suggestedInvoiceNumber({ client: { name: 'Acme Co.' }, startDate: '2026-10-01' })).toBe(
-			'ACME-CO-2026-10'
-		);
+		expect(
+			suggestedInvoiceNumber({
+				client: { name: 'Acme Co.' },
+				startDate: '2026-10-01',
+				invoices: []
+			})
+		).toBe('ACME-CO-2026-10');
+	});
+
+	it('suggests a number no other invoice has, for a second one in a month', () => {
+		const first = { ...sent, number: 'ZENOS-2026-09' };
+		const second = { ...sent, id: 'sep-2', number: 'ZENOS-2026-09-2' };
+		const suggest = (invoices: Invoice[]) =>
+			suggestedInvoiceNumber({ client: zenos, startDate: '2026-09-16', invoices });
+		expect(suggest([first])).toBe('ZENOS-2026-09-2');
+		expect(suggest([first, second])).toBe('ZENOS-2026-09-3');
+		expect(suggest([second])).toBe('ZENOS-2026-09');
 	});
 
 	it('reads logs from before invoices were kept', () => {

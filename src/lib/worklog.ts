@@ -971,20 +971,30 @@ export function lastInvoicedEnd({
 	return latest;
 }
 
-/** A first suggestion for an invoice's number, like ZENOS-2026-09 for September's. */
+/**
+ * A first suggestion for an invoice's number, like ZENOS-2026-09 for September's, or
+ * ZENOS-2026-09-2 when another of `invoices` has that one.
+ */
 export function suggestedInvoiceNumber({
 	client,
-	startDate
+	startDate,
+	invoices
 }: {
 	client: Pick<Client, 'name'>;
 	startDate: string;
+	/** Every other invoice you have. */
+	invoices: Pick<Invoice, 'number'>[];
 }): string {
 	const prefix = client.name
 		.trim()
 		.toUpperCase()
 		.replace(/[^A-Z0-9]+/g, '-')
 		.replace(/^-|-$/g, '');
-	return `${prefix || 'INVOICE'}-${startDate.slice(0, 7)}`;
+	const number = `${prefix || 'INVOICE'}-${startDate.slice(0, 7)}`;
+	const taken = new Set(invoices.map((invoice) => invoice.number));
+	let suggestion = number;
+	for (let copy = 2; taken.has(suggestion); copy++) suggestion = `${number}-${copy}`;
+	return suggestion;
 }
 
 /* ---------------------------------- Invoices by email ---------------------------------- */
