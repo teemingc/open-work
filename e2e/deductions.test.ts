@@ -30,6 +30,29 @@ const LOG = {
 	]
 } as unknown as WorkLogData;
 
+test('a band whose top is not above the one before says so', async ({ page }) => {
+	await page.goto('/privacy');
+	const [tax] = LOG.deductions;
+	const bands = [{ upTo: 70_000, rate: 11 }, { upTo: 100_000, rate: 18 }, { rate: 24 }];
+	await seed(page, { ...LOG, deductions: [{ ...tax, bands }] });
+	await page.goto('/settings/hours');
+
+	// A digit short of 100,000.
+	const top = page.getByLabel('From 70,000 up to');
+	await top.fill('10000');
+	await top.blur();
+	await expect(page.getByRole('alert')).toHaveText('Enter more than 70,000.');
+	await expect(top).toHaveAttribute('aria-invalid', 'true');
+
+	await top.fill('');
+	await top.blur();
+	await expect(page.getByRole('alert')).toHaveText('Only the last band can be empty.');
+
+	await top.fill('100000');
+	await top.blur();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('changing a deduction for a new year keeps the old one and copies its bands', async ({
 	page
 }) => {

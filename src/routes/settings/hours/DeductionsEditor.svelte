@@ -15,7 +15,7 @@
 		type DeductionKind
 	} from '#lib/worklog.js';
 	import NewBand from './NewBand.svelte';
-	import { ArrowDown, ArrowUp, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, CircleAlert, Trash2 } from '@lucide/svelte';
 
 	let { store, currency }: { store: WorkLogStore; currency: string } = $props();
 
@@ -67,6 +67,17 @@
 		if (fromYear === undefined) return toYear === undefined ? undefined : `${toYear} and earlier`;
 		if (toYear === undefined) return `${fromYear} and later`;
 		return fromYear === toYear ? `${fromYear} only` : `${fromYear} to ${toYear}`;
+	}
+
+	/** What is wrong with a band's top: each has to be above the one before, and only the last can be empty. */
+	function bandError({ bands, index }: { bands: Band[]; index: number }): string | undefined {
+		const { upTo } = bands[index];
+		if (upTo === undefined) {
+			return index < bands.length - 1 ? 'Only the last band can be empty.' : undefined;
+		}
+		const from = index === 0 ? 0 : bands[index - 1].upTo;
+		if (from === undefined || upTo > from) return undefined;
+		return `Enter more than ${from.toLocaleString('en')}.`;
 	}
 
 	/** A percentage typed into a field, kept to at most 100. */
@@ -213,6 +224,7 @@
 						</p>
 						{#each bands as band, bandIndex (bandIndex)}
 							{const from = $derived(bandIndex === 0 ? 0 : (bands[bandIndex - 1].upTo ?? 0))}
+							{const error = $derived(bandError({ bands, index: bandIndex }))}
 							<div
 								class="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-end gap-2 @md/card:grid-cols-[minmax(0,1fr)_6rem_auto]"
 							>
@@ -225,7 +237,10 @@
 										type="number"
 										inputmode="decimal"
 										min="0"
-										aria-describedby="{deduction.id}-bands-hint"
+										aria-describedby={error
+											? `${deduction.id}-band-${bandIndex}-error`
+											: `${deduction.id}-bands-hint`}
+										aria-invalid={error ? true : undefined}
 										class="tabular-nums"
 										value={band.upTo ?? ''}
 										onchange={(event) => {
@@ -261,6 +276,15 @@
 									<Trash2 size={16} />
 									<span class="sr-only">Remove the band from {from.toLocaleString('en')}</span>
 								</Button>
+								{#if error}
+									<p
+										id="{deduction.id}-band-{bandIndex}-error"
+										class="col-span-full flex items-start gap-1.5 text-sm text-destructive"
+										role="alert"
+									>
+										<CircleAlert size={15} class="mt-0.5 shrink-0" />{error}
+									</p>
+								{/if}
 							</div>
 						{/each}
 						<!-- A band with no top is the last; another after it would never be reached. -->
