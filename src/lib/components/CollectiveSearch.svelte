@@ -65,6 +65,8 @@
 
 	let open = $state(false);
 	let term = $state('');
+	/** What is typed, ready to search for, and what was last searched for once typing paused. */
+	let wanted = $state('');
 	let searched = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let input = $state<HTMLInputElement | null>(null);
@@ -86,10 +88,10 @@
 	let recent: CollectiveMatch[] = $state.raw([]);
 	/** The item moved to with the arrow keys or pointer. */
 	let highlighted = $state('');
-	const showsRecent = $derived(open && !typingEmail && searched.length < 2 && recent.length > 0);
+	const showsRecent = $derived(open && !typingEmail && wanted.length < 2 && recent.length > 0);
 	/** Whether there is a list to show: an address to pick, a search, recent visits or suggestions. */
 	const listed = $derived(
-		open && (typingEmail ? !!address : searched.length >= 2 || recent.length > 0 || suggestions)
+		open && (typingEmail ? !!address : wanted.length >= 2 || recent.length > 0 || suggestions)
 	);
 
 	function forget(match: CollectiveMatch) {
@@ -110,16 +112,15 @@
 		term = value;
 		show();
 		clearTimeout(timer);
-		timer = setTimeout(
-			() => (searched = onemail && value.includes('@') ? '' : value.trim().toLowerCase()),
-			DEBOUNCE_MS
-		);
+		wanted = onemail && value.includes('@') ? '' : value.trim().toLowerCase();
+		timer = setTimeout(() => (searched = wanted), DEBOUNCE_MS);
 	}
 
 	function close() {
 		open = false;
 		clearTimeout(timer);
 		term = '';
+		wanted = '';
 		searched = '';
 	}
 
@@ -267,7 +268,7 @@
 							<Mail />
 							<span class="min-w-0 wrap-anywhere">Email {address}</span>
 						</Command.Item>
-					{:else if searched.length < 2}
+					{:else if wanted.length < 2}
 						{#if recent.length > 0}
 							<Command.Group heading="Recent">
 								{#each recent as match (match.slug)}
@@ -281,7 +282,8 @@
 								{/each}
 							</Command.Group>
 						{/if}
-					{:else if results?.loading && !results.current}
+					{:else if wanted !== searched || (results?.loading && !results.current)}
+						<!-- Never the last search's results, or Enter opened one of them. -->
 						<Command.Loading>
 							<div class="flex justify-center py-6"><Spinner /></div>
 						</Command.Loading>
