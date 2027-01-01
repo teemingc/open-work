@@ -1545,32 +1545,57 @@ export function nameForYear({ name, year }: { name: string; year: number }): str
 
 /** Whether a deduction takes over from another the year after it ends, like 2027's income tax from 2026's. */
 export function carriesOn({ earlier, later }: { earlier: Deduction; later: Deduction }): boolean {
+	const withoutYear = (name: string) => name.replace(/\s*\b20\d{2}\b/, '').trim();
 	return (
 		later.fromYear !== undefined &&
 		later.fromYear - 1 === earlier.toYear &&
-		later.name === nameForYear({ name: earlier.name, year: later.fromYear })
+		later.fromYear <= (later.toYear ?? Infinity) &&
+		withoutYear(later.name) === withoutYear(earlier.name)
 	);
 }
 
+/** Your deductions in the order they are taken, each with the ones that carry it on in later years. */
+export function deductionChains(deductions: Deduction[]): Deduction[][] {
+	const ordered = orderedDeductions(deductions);
+	const firsts = ordered.filter(
+		(later) => !ordered.some((earlier) => carriesOn({ earlier, later }))
+	);
+	const taken = new Set<string>();
+	const chains: Deduction[][] = [];
+	// After the firsts come any left over: a second one for the same year as another.
+	for (const first of [...firsts, ...ordered]) {
+		const chain: Deduction[] = [];
+		let next: Deduction | undefined = first;
+		while (next && !taken.has(next.id)) {
+			taken.add(next.id);
+			chain.push(next);
+			const earlier: Deduction = next;
+			next = ordered.find((later) => !taken.has(later.id) && carriesOn({ earlier, later }));
+		}
+		if (chain.length > 0) chains.push(chain);
+	}
+	return chains;
+}
+
+/** Whether a deduction is taken in a year. */
+export function coversYear({ fromYear, toYear }: Deduction, year: number): boolean {
+	return year >= (fromYear ?? -Infinity) && year <= (toYear ?? Infinity);
+}
+
 /**
- * The years a deduction can be changed from: the one after it ends, or else this year and the next,
- * when a new year's rates are known. None once another already carries it on.
+ * The years the last of a chain can be changed from: the one after it ends, or else this year and
+ * the next, when a new year's rates are known.
  */
 export function yearsToChangeFrom({
-	deduction,
-	deductions,
+	last: { fromYear = -Infinity, toYear },
 	thisYear
 }: {
-	deduction: Deduction;
-	deductions: Deduction[];
+	last: Deduction;
 	thisYear: number;
 }): number[] {
-	const { fromYear = -Infinity, toYear } = deduction;
-	if (toYear === undefined) {
-		const years = [thisYear, thisYear + 1].filter((year) => year > fromYear);
-		return years.length > 0 ? years : [fromYear + 1];
-	}
-	return deductions.some((later) => carriesOn({ earlier: deduction, later })) ? [] : [toYear + 1];
+	if (toYear !== undefined) return [toYear + 1];
+	const years = [thisYear, thisYear + 1].filter((year) => year > fromYear);
+	return years.length > 0 ? years : [fromYear + 1];
 }
 
 /** What each deduction takes from a month's gross pay, in order, and what is left. */
@@ -1829,10 +1854,13 @@ export function deductionsIn({
 	deductions: Deduction[];
 	year: number;
 }): Deduction[] {
-	return deductions.filter(
+	// Numbered by chain, so each year's is taken where the one it carries on was.
+	const ordered = deductionChains(deductions)
+		.flat()
+		.map((deduction, order) => ({ ...deduction, order }));
+	return ordered.filter(
 		(deduction) =>
-			year >= (deduction.fromYear ?? -Infinity) &&
-			year <= (deduction.toYear ?? Infinity) &&
+			coversYear(deduction, year) &&
 			(deduction.kind === 'percent'
 				? deduction.rate !== undefined
 				: deduction.kind === 'fixed'

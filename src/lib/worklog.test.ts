@@ -4,6 +4,8 @@ import {
 	activeClients,
 	bandsTax,
 	daysOffBudget,
+	deductionChains,
+	deductionsIn,
 	monthNet,
 	monthlyAverage,
 	isWeekday,
@@ -1063,6 +1065,37 @@ describe('take-home', () => {
 		};
 		const net = (month: string) => monthNet({ data, month, amounts: { USD: 1000 } })?.amount;
 		expect(['2026-12', '2027-01', '2027-12', '2028-01'].map(net)).toEqual([800, 810, 810, 990]);
+	});
+
+	it('takes a new year’s tax where the year before’s was, however late it was added', () => {
+		const deductions = [
+			deduction({ id: 'a', name: 'Income tax', kind: 'percent', rate: 19, toYear: 2026, order: 0 }),
+			deduction({ id: 'b', name: 'EPF', kind: 'percent', rate: 11, base: 'remaining', order: 1 }),
+			deduction({
+				id: 'c',
+				name: 'Income tax 2027',
+				kind: 'percent',
+				rate: 18,
+				fromYear: 2027,
+				order: 2
+			})
+		];
+		expect(deductionChains(deductions).map((chain) => chain.map(({ id }) => id))).toEqual([
+			['a', 'c'],
+			['b']
+		]);
+		const { lines } = takeHome({
+			gross: 1000,
+			deductions: deductionsIn({ deductions, year: 2027 })
+		});
+		expect(lines.map(({ amount }) => amount)).toEqual([180, 90.2]);
+		// A second one for 2027 is taken too, so it has a place of its own rather than none.
+		const twice = [...deductions, { ...deductions[2], id: 'd', order: 3 }];
+		expect(deductionChains(twice).map((chain) => chain.map(({ id }) => id))).toEqual([
+			['a', 'c'],
+			['b'],
+			['d']
+		]);
 	});
 });
 

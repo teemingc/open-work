@@ -53,36 +53,43 @@ test('a band whose top is not above the one before says so', async ({ page }) =>
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('changing a deduction for a new year keeps the old one and copies its bands', async ({
-	page
-}) => {
+test('another year of a deduction is kept on the same card', async ({ page }) => {
 	await page.clock.setFixedTime(new Date(AT));
 	await page.goto('/privacy');
 	await seed(page, LOG);
 	await page.goto('/settings/hours');
 
 	const cards = page.locator('li').filter({ has: page.getByLabel('Name') });
-	await cards.first().getByRole('button', { name: 'Add another year’s bands' }).click();
+	const tax = cards.first();
+	const year = (name: string) => tax.getByRole('radio', { name, exact: true });
+	const rate = tax.getByLabel('Rate (%)').nth(1);
+	await tax.getByRole('button', { name: 'Add another year’s bands' }).click();
 	await page.getByRole('menuitem', { name: '2027' }).click();
 
-	await expect(cards).toHaveCount(3);
-	const [old, copy, epf] = [cards.nth(0), cards.nth(1), cards.nth(2)];
-	await expect(old.getByText('2026 and earlier')).toBeVisible();
-	// Another copy for 2027 would be taxed on top of the first.
-	await expect(old.getByRole('button', { name: 'Add another year’s bands' })).toHaveCount(0);
-	await expect(copy).toBeFocused();
-	await expect(copy.getByLabel('Name')).toHaveValue('Income tax 2027');
-	await expect(copy.getByText('2027 and later')).toBeVisible();
-	await expect(copy.getByLabel('From 0 up to')).toHaveValue('5000');
-	await expect(epf.getByLabel('Name')).toHaveValue('EPF');
-
-	await copy.getByLabel('Rate (%)').nth(1).fill('18');
-	await copy.getByLabel('Rate (%)').nth(1).blur();
-	await expect(old.getByLabel('Rate (%)').nth(1)).toHaveValue('19');
-
-	// Without the copy, the old one goes on, or 2027 would have no income tax.
-	await copy.getByRole('button', { name: 'Remove Income tax 2027' }).click();
 	await expect(cards).toHaveCount(2);
-	await expect(old.getByText('2026 and earlier')).toHaveCount(0);
-	await expect(old.getByRole('button', { name: 'Add another year’s bands' })).toBeVisible();
+	await expect(tax).toBeFocused();
+	await expect(year('2027')).toBeChecked();
+	await expect(tax.getByLabel('Name')).toHaveValue('Income tax 2027');
+	await rate.fill('18');
+	await rate.blur();
+	await year('2026').click();
+	await expect(rate).toHaveValue('19');
+	// Another copy for 2027 would be taxed on top of the first.
+	await expect(tax.getByRole('button', { name: 'Add another year’s bands' })).toHaveCount(0);
+
+	// A new name and a new place are for every year, so the years stay together.
+	await tax.getByLabel('Name').fill('Tax 2026');
+	await tax.getByLabel('Name').blur();
+	await tax.getByRole('button', { name: 'Take Tax 2026 later' }).click();
+	const moved = cards.nth(1);
+	await expect(cards).toHaveCount(2);
+	await moved.getByRole('radio', { name: '2027', exact: true }).click();
+	await expect(moved.getByLabel('Name')).toHaveValue('Tax 2027');
+	await expect(moved.getByLabel('Rate (%)').nth(1)).toHaveValue('18');
+
+	// Without 2027's, 2026's goes on, or 2027 would have no income tax.
+	await moved.getByRole('button', { name: 'Remove Tax 2027' }).click();
+	await expect(moved.getByLabel('Name')).toHaveValue('Tax 2026');
+	await expect(moved.getByRole('radio')).toHaveCount(0);
+	await expect(moved.getByText('2026 and earlier')).toHaveCount(0);
 });

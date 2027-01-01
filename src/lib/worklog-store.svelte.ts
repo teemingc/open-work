@@ -8,7 +8,7 @@ import {
 	type FieldStamps,
 	carriesOn,
 	nameForYear,
-	orderedDeductions,
+	deductionChains,
 	WorkLogSchema,
 	type Allowance,
 	type Client,
@@ -563,15 +563,32 @@ export class WorkLogStore {
 		this.#save();
 	}
 
-	/** Swap a deduction with the one before (-1) or after (1) it, so it is taken earlier or later. */
+	/** Rename a deduction in every year, with each year's own in a name that has one. */
+	renameDeduction({ id, name }: { id: string; name: string }) {
+		const chain = this.#deductionChains().find((chain) => chain.some((one) => one.id === id));
+		if (!chain) return;
+		const updatedAt = nowIso();
+		for (const deduction of chain) {
+			const year = chain.length > 1 ? (deduction.fromYear ?? deduction.toYear) : undefined;
+			Object.assign(deduction, {
+				name: year === undefined ? name : nameForYear({ name, year }),
+				updatedAt
+			});
+		}
+		this.#save();
+	}
+
+	/**
+	 * Swap a deduction, in all its years, with the one before (-1) or after (1) it, so it is taken
+	 * earlier or later.
+	 */
 	moveDeduction({ id, by }: { id: string; by: -1 | 1 }) {
-		const ordered = orderedDeductions(this.data.deductions);
-		const index = ordered.findIndex((deduction) => deduction.id === id);
-		const other = ordered[index + by];
+		const chains = this.#deductionChains();
+		const index = chains.findIndex((chain) => chain.some((deduction) => deduction.id === id));
+		const other = chains[index + by];
 		if (index === -1 || !other) return;
-		const swapped = [...ordered];
-		[swapped[index], swapped[index + by]] = [other, ordered[index]];
-		this.#renumberDeductions(swapped);
+		[chains[index], chains[index + by]] = [other, chains[index]];
+		this.#renumberDeductions(chains.flat());
 		this.#save();
 	}
 
@@ -580,7 +597,7 @@ export class WorkLogStore {
 	 * to edit is taken in its place. A year in its name becomes the new one.
 	 */
 	changeDeductionFrom({ id, year }: { id: string; year: number }): Deduction | undefined {
-		const ordered = orderedDeductions(this.data.deductions);
+		const ordered = this.#deductionChains().flat();
 		const index = ordered.findIndex((deduction) => deduction.id === id);
 		const earlier = ordered[index];
 		if (!earlier) return;
@@ -599,6 +616,10 @@ export class WorkLogStore {
 		this.#renumberDeductions(ordered.toSpliced(index + 1, 0, later));
 		this.#save();
 		return later;
+	}
+
+	#deductionChains(): Deduction[][] {
+		return deductionChains(this.data.deductions);
 	}
 
 	/** Renumbered in place, so equal orders from older copies come apart too. */
