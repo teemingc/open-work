@@ -21,13 +21,17 @@ export const PAID = '#0a7b4d';
 /** The mark from the header. */
 const LOGO = `data:image/svg+xml;base64,${Buffer.from(logoSvg).toString('base64')}`;
 
-/** A satori element. Every `div` with more than one child needs `display: flex`. */
+/**
+ * A satori element. Every `div` with more than one child needs `display: flex`. Its padding and
+ * border are inside its size, as on the site, where satori adds them outside as browsers do unasked.
+ */
 export function h(
 	type: string,
 	props: Record<string, unknown> & { style?: Record<string, unknown> },
 	children?: VNode['props']['children']
 ): VNode {
-	return { type, props: { ...props, children } };
+	const style = { boxSizing: 'border-box', ...props.style };
+	return { type, props: { ...props, style, children } };
 }
 
 /** The mark and name, as in the header. */
