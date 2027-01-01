@@ -19,6 +19,7 @@
 	} from '#lib/worklog.js';
 	import { onDestroy } from 'svelte';
 	import { CircleAlert, FileText, RotateCcw } from '@lucide/svelte';
+	import UnprintableAlert from '../UnprintableAlert.svelte';
 	import type { Draft } from './draft.svelte';
 
 	let {
@@ -50,10 +51,10 @@
 		client: Client;
 		invoicing: Invoicing;
 		logLines: LogLine[];
-	}): Promise<string> {
+	}): Promise<{ url: string; unprintable: string[] }> {
 		const { drawInvoicePdf, invoiceFonts } = await import('#lib/invoice-pdf.js');
 		fonts ??= invoiceFonts();
-		const pdf = await drawInvoicePdf({
+		const { pdf, unprintable } = await drawInvoicePdf({
 			invoice,
 			client,
 			invoicing,
@@ -65,7 +66,7 @@
 		previous = URL.createObjectURL(
 			new Blob([pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })
 		);
-		return previous;
+		return { url: previous, unprintable };
 	}
 	onDestroy(() => previous && URL.revokeObjectURL(previous));
 
@@ -142,12 +143,13 @@
 </Card.Root>
 
 <!-- The PDF itself, drawn as it will be sent, so the preview and the invoice never differ. -->
-<figure>
+<figure class="space-y-4">
 	{#await preview}
 		<Skeleton class="aspect-[1/1.414] w-full" />
-	{:then url}
+	{:then drawn}
+		<UnprintableAlert characters={drawn?.unprintable ?? []} />
 		<iframe
-			src={url}
+			src={drawn?.url}
 			title="Preview of invoice {draft.number}"
 			class="aspect-[1/1.414] w-full rounded-sm border bg-white"
 		></iframe>

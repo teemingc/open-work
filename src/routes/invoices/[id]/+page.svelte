@@ -33,6 +33,7 @@
 	} from '@lucide/svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import StatusBadge from '../StatusBadge.svelte';
+	import UnprintableAlert from '../UnprintableAlert.svelte';
 	import type { FacturXRequest, FacturXResponse } from './factur-x.worker';
 
 	let { data }: { data: { id: string; store: WorkLogStore } } = $props();
@@ -62,7 +63,7 @@
 		invoice: Invoice;
 		client: Client;
 		invoicing: Invoicing;
-	}): Promise<string> {
+	}): Promise<{ url: string; unprintable: string[] }> {
 		const [{ drawInvoicePdf, invoiceFonts }, { toEInvoice }] = await Promise.all([
 			import('#lib/invoice-pdf.js'),
 			import('#lib/e-invoice.js')
@@ -75,7 +76,7 @@
 				endDate: invoice.endDate
 			})
 		);
-		const pdf = await drawInvoicePdf({
+		const { pdf, unprintable } = await drawInvoicePdf({
 			invoice,
 			client,
 			invoicing,
@@ -93,7 +94,7 @@
 			new Blob([facturX as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })
 		);
 		urls.push(url);
-		return url;
+		return { url, unprintable };
 	}
 
 	/** Embeds the e-invoice data in a worker; see `factur-x.worker.ts` for why. */
@@ -175,9 +176,9 @@
 				<Button variant="outline" href="{resolve('/invoices/new')}?invoice={invoice.id}">
 					<Pencil /> Edit
 				</Button>
-				{#await pdf then url}
-					{#if url}
-						<Button variant="outline" href={url} download={fileName}>
+				{#await pdf then made}
+					{#if made}
+						<Button variant="outline" href={made.url} download={fileName}>
 							<Download /> Download PDF
 						</Button>
 					{/if}
@@ -248,9 +249,10 @@
 		{:else}
 			{#await pdf}
 				<Skeleton class="mx-auto aspect-[1/1.414] w-full max-w-3xl" />
-			{:then url}
+			{:then made}
+				<UnprintableAlert characters={made?.unprintable ?? []} />
 				<iframe
-					src={url}
+					src={made?.url}
 					title="Invoice {invoice.number}"
 					class="mx-auto aspect-[1/1.414] w-full max-w-3xl rounded-sm border bg-white"
 				></iframe>

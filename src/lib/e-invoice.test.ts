@@ -110,6 +110,18 @@ describe('e-invoice', () => {
 		]);
 	});
 
+	it('says which characters its font cannot print', async () => {
+		const { unprintable } = await drawInvoicePdf({
+			invoice,
+			client: { ...client, legalName: 'Zażółć 日本 Łtd' },
+			invoicing,
+			logLines: [{ date: '01/10/2026', work: 'Fix 日 in the ❤️ parser “quoted” – naïve' }],
+			today: '2026-11-20',
+			fontBytes
+		});
+		expect(unprintable).toEqual(['日', '本', '❤']);
+	});
+
 	it('wraps long names, numbers and line items rather than printing them over each other', async () => {
 		const draw = vi.spyOn(PDFPage.prototype, 'drawText');
 		await drawInvoicePdf({
@@ -182,7 +194,7 @@ describe('e-invoice', () => {
 	});
 
 	it('makes a Factur-X PDF with the invoice inside it', { timeout: 30_000 }, async () => {
-		const pdf = await drawInvoicePdf({
+		const { pdf } = await drawInvoicePdf({
 			invoice,
 			client,
 			invoicing,
@@ -252,7 +264,7 @@ describe('e-invoice', () => {
 			expect(ubl['cac:AllowanceCharge']).toHaveLength(2);
 			expect(ubl['cac:LegalMonetaryTotal']).toMatchObject({ 'cbc:PrepaidAmount': '143.00' });
 			const service = new InvoiceService({ log() {}, warn() {}, error() {} });
-			const pdf = await drawInvoicePdf({
+			const { pdf } = await drawInvoicePdf({
 				invoice: adjusted,
 				client: vatClient,
 				invoicing,

@@ -78,11 +78,15 @@ class Writer {
 	page!: PDFPage;
 	y = 0;
 	readonly pages: PDFPage[] = [];
+	/** Characters drawn that the font has no shape for, which print as empty boxes. */
+	readonly unprintable = new Set<string>();
+	readonly #printable: Set<number>;
 
 	constructor(
 		readonly doc: PDFDocument,
 		readonly fonts: Fonts
 	) {
+		this.#printable = new Set(fonts.regular.getCharacterSet());
 		this.newPage();
 	}
 
@@ -112,6 +116,12 @@ class Writer {
 		color?: ReturnType<typeof rgb>;
 		align?: 'left' | 'right';
 	}) {
+		for (const character of text) {
+			// Joiners and the like have no shape of their own.
+			if (this.#printable.has(character.codePointAt(0)!) || /[\p{Cf}\p{M}]/u.test(character))
+				continue;
+			this.unprintable.add(character);
+		}
 		const width = font.widthOfTextAtSize(text, size);
 		this.page.drawText(text, {
 			x: align === 'right' ? x - width : x,
@@ -231,7 +241,7 @@ export async function drawInvoicePdf({
 	logLines: LogLine[];
 	today: string;
 	fontBytes: { regular: Uint8Array; semibold: Uint8Array };
-}): Promise<Uint8Array> {
+}): Promise<{ pdf: Uint8Array; unprintable: string[] }> {
 	const doc = await PDFDocument.create();
 	doc.registerFontkit(fontkit);
 	const fonts = {
@@ -512,5 +522,5 @@ export async function drawInvoicePdf({
 		});
 	});
 
-	return doc.save();
+	return { pdf: await doc.save(), unprintable: [...w.unprintable] };
 }
