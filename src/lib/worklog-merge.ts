@@ -205,9 +205,37 @@ export function mergeWorkLogs({
 	};
 }
 
-/** Whether two copies hold the same log, so syncing can skip a save or an upload. */
+/** `value` with its keys in one order, leaving out what is undefined or an empty object. */
+function tidy(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(tidy);
+	if (value === null || typeof value !== 'object') return value;
+	const fields = Object.entries(value)
+		.map(([key, field]) => [key, tidy(field)] as const)
+		.filter(([, field]) => field !== undefined)
+		.sort(([a], [b]) => (a < b ? -1 : 1));
+	return fields.length > 0 ? Object.fromEntries(fields) : undefined;
+}
+
+/**
+ * Whether two copies hold the same log, so syncing can skip a save or an upload. The order of
+ * records does not count: each merge keeps its own side's order where nothing else decides it, so
+ * two tabs comparing it would save over each other forever.
+ */
 export function sameWorkLog(a: WorkLogData, b: WorkLogData): boolean {
-	return JSON.stringify(a) === JSON.stringify(b);
+	const text = (data: WorkLogData) =>
+		JSON.stringify(
+			tidy(
+				Object.fromEntries(
+					Object.entries(data).map(([key, value]) => [
+						key,
+						Array.isArray(value)
+							? value.map((record) => JSON.stringify(tidy(record))).sort()
+							: value
+					])
+				)
+			)
+		);
+	return text(a) === text(b);
 }
 
 /** Tombstones for every record in `current` that `next` no longer has, as when restoring a backup. */

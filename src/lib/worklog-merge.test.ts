@@ -233,3 +233,30 @@ describe('mergeWorkLogs', () => {
 		]);
 	});
 });
+
+describe('sameWorkLog', () => {
+	const log = (ids: string[]): WorkLogData => ({
+		...emptyWorkLog(),
+		entries: ids.map((id) => ({ id, date: '2026-10-15', clientId: 'zenos', items: [] }))
+	});
+
+	it('ignores the order of records, keys and fields never set', () => {
+		expect(sameWorkLog(log(['a', 'b']), log(['b', 'a']))).toBe(true);
+		expect(sameWorkLog(log([]), { ...log([]), invoicing: undefined, settingsUpdatedAt: {} })).toBe(
+			true
+		);
+	});
+
+	it('sees a record that differs, and the order of what one entry lists', () => {
+		expect(sameWorkLog(log(['a']), log(['b']))).toBe(false);
+		const items = [
+			{ kind: 'task' as const, text: 'One' },
+			{ kind: 'task' as const, text: 'Two' }
+		];
+		const one = log(['a']);
+		const other = log(['a']);
+		one.entries[0].items = items;
+		other.entries[0].items = items.toReversed();
+		expect(sameWorkLog(one, other)).toBe(false);
+	});
+});
