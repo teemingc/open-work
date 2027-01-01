@@ -280,8 +280,7 @@
 						AnnotationRange,
 						LineChart,
 						Chart,
-						Legend,
-						legendMotion
+						Legend
 					})}
 						<Chart.Container {config} class="aspect-auto h-full min-h-40 w-full">
 							<LineChart
@@ -310,7 +309,6 @@
 									}
 								]}
 								props={{
-									spline: { motion: legendMotion },
 									xAxis: {
 										tickLength: TICK_LENGTH,
 										tickOcclusion: X_TICK_OCCLUSION,
@@ -325,14 +323,15 @@
 									}
 								}}
 							>
-								{#snippet belowMarks()}
-									{#if gap}
+								<!-- Each marker shows only with the lines it marks, as the legend hides and fades them. -->
+								{#snippet belowMarks({ context })}
+									{#if gap && context.series.isVisible('now') && context.series.isVisible('then')}
 										<AnnotationRange
 											x={gap.x}
 											class={gap.lost ? 'fill-destructive/10' : 'fill-status-paid/10'}
 										/>
 									{/if}
-									{#if startMark}
+									{#if startMark && context.series.isVisible('then')}
 										<!-- Its label stands over the plot, clear of the lines, which start at the top. -->
 										<AnnotationLine
 											x={startMark.at}
@@ -348,30 +347,34 @@
 										/>
 									{/if}
 								{/snippet}
-								{#snippet aboveMarks()}
-									{#if nowEnd}
+								{#snippet aboveMarks({ context })}
+									{#if nowEnd && context.series.isVisible('now')}
 										<AnnotationPoint
 											x={nowEnd}
 											y={0}
 											r={4}
 											props={{
-												circle: { class: 'fill-background stroke-(--color-chart-balance) stroke-2' }
+												circle: {
+													opacity: context.series.isHighlighted('now', true) ? 1 : 0.1,
+													class: 'fill-background stroke-(--color-chart-balance) stroke-2'
+												}
 											}}
 										/>
 									{/if}
-									{#if thenEnd}
+									{#if thenEnd && context.series.isVisible('then')}
 										<AnnotationPoint
 											x={thenEnd}
 											y={0}
 											r={4}
 											props={{
 												circle: {
+													opacity: context.series.isHighlighted('then', true) ? 1 : 0.1,
 													class: 'fill-background stroke-(--color-chart-expenses) stroke-2'
 												}
 											}}
 										/>
 									{/if}
-									{#if gap}
+									{#if gap && context.series.isVisible('now') && context.series.isVisible('then')}
 										<!-- At the top right, which lines that run out leave empty. -->
 										<AnnotationRange
 											x={gap.x}
