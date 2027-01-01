@@ -19,7 +19,7 @@
 		type Client,
 		type WorkLogData
 	} from '#lib/worklog.js';
-	import { ChevronRight } from '@lucide/svelte';
+	import { ChevronRight, Minus, Plus } from '@lucide/svelte';
 	import { raisePay, raiseTakeHome, yearlyHours } from './raise';
 	import RaiseFigure from './RaiseFigure.svelte';
 	import RaiseRunway from './RaiseRunway.svelte';
@@ -124,6 +124,13 @@
 	/** Whether there is a collective to show beside your pay. */
 	const sideBySide = $derived(!!client.collective && !!pace);
 
+	/** Steps what a field shows by one, as its arrows do. Neither goes under a rate of nothing. */
+	const stepRate = (by: number) => (trying = Math.max(0, round2(trying ?? rate) + by));
+	const stepShare = (by: number) => {
+		const share = round2(((trying ?? rate) / rate - 1) * 100) + by;
+		trying = Math.max(0, rate * (1 + share / 100));
+	};
+
 	function start() {
 		trying = rate;
 		// Rates mostly change with a month, so the next one is offered.
@@ -148,6 +155,21 @@
 		saved = from;
 	}
 </script>
+
+<!-- iOS draws no arrows in a number field, so touch screens get buttons in their place. -->
+{#snippet steps(name: string, step: (by: number) => void)}
+	{#each [{ by: -1, label: `Lower the ${name}`, Icon: Minus }, { by: 1, label: `Increase the ${name}`, Icon: Plus }] as { by, label, Icon } (by)}
+		<InputGroup.Button
+			size="icon-sm"
+			class="relative hidden touch-manipulation after:absolute after:-inset-1 pointer-coarse:inline-flex"
+			aria-label={label}
+			disabled={by < 0 && newRate === 0}
+			onclick={() => step(by)}
+		>
+			<Icon />
+		</InputGroup.Button>
+	{/each}
+{/snippet}
 
 <!-- The link has a 40px hit area, as it is smaller than a button. -->
 <p class="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
@@ -196,7 +218,10 @@
 				'@xl/panel:flex-1 @xl/panel:grid-cols-2 @xl/panel:grid-rows-[auto_auto_1fr] @xl/panel:gap-x-8'
 		]}
 	>
-		<div class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1">
+		<!-- One above the other on a touch screen where half the width has no room for the buttons. -->
+		<div
+			class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1"
+		>
 			<div class="space-y-1.5">
 				<Label for="{client.id}-raise-rate">New rate</Label>
 				<InputGroup.Root>
@@ -215,6 +240,7 @@
 					/>
 					<InputGroup.Addon align="inline-end">
 						<InputGroup.Text>{client.currency}</InputGroup.Text>
+						{@render steps('new rate', stepRate)}
 					</InputGroup.Addon>
 				</InputGroup.Root>
 			</div>
@@ -239,6 +265,7 @@
 						/>
 						<InputGroup.Addon align="inline-end">
 							<InputGroup.Text>%</InputGroup.Text>
+							{@render steps('raise', stepShare)}
 						</InputGroup.Addon>
 					</InputGroup.Root>
 				</div>
@@ -389,7 +416,7 @@
 			class={[
 				'grid gap-3 border-t pt-4',
 				sideBySide &&
-					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:grid-cols-2 @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0'
+					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:grid-cols-2 @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0 pointer-coarse:@xl/panel:grid-cols-1'
 			]}
 			onsubmit={save}
 		>
