@@ -90,7 +90,9 @@
 				<Empty.Media variant="icon" class="size-12 bg-accent text-accent-foreground">
 					<NotebookPen class="size-6" aria-hidden="true" />
 				</Empty.Media>
-				<h2 class="font-display text-2xl font-medium text-(--heading)">Nothing logged in {year}</h2>
+				<h2 class="font-display text-2xl font-medium text-(--heading)">
+					{year < thisYear ? 'Nothing logged' : 'Nothing logged yet'}
+				</h2>
 				<Empty.Description>
 					{year < thisYear
 						? 'Time logged for this year would show here.'

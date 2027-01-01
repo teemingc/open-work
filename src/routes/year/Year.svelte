@@ -177,11 +177,11 @@
 {/snippet}
 
 <div class="flex flex-col gap-4 md:gap-6">
-	<!-- The control shows only when there is another year to go to. -->
-	<PeriodControl
-		title={String(year)}
-		children={previousYear !== undefined || nextYear !== undefined ? yearNav : undefined}
-	/>
+	<!--
+		The control is the one place that names the year, so it shows with no other year to go to. Before
+		the first entry there are no figures to name the year of, and it lay over the steps to set up.
+	-->
+	<PeriodControl title="Year" children={store.data.entries.length > 0 ? yearNav : undefined} />
 
 	{#if summary.logged > 0}
 		<StatStrip {stats} compact />
