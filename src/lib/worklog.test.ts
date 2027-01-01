@@ -51,6 +51,7 @@ import {
 	summarizeMonth,
 	dayHabits,
 	summarizeYear,
+	timeOffCost,
 	taskNames,
 	totalHours,
 	WORK_LOG_HEADER,
@@ -1243,6 +1244,77 @@ describe('year', () => {
 		expect(average('2027-01-05')).toMatchObject({ months: 3, hours: 55 });
 		// Nothing to average while the first month logged is under way.
 		expect(average('2026-10-20')).toBeUndefined();
+	});
+});
+
+describe('cost of time off', () => {
+	// October pays 160 MYR an hour and November 200. December is still to come.
+	const data: WorkLogData = {
+		...emptyWorkLog(),
+		clients: [svelte, zenos],
+		exchange: { from: 'USD', to: 'MYR', rate: 4 },
+		entries: [
+			...monthDates('2026-10')
+				.filter((date) => isWeekday(date) && date !== '2026-10-05')
+				.map((date) => entry({ date, hours: date === '2026-10-06' ? 5 : 8 })),
+			entry({ date: '2026-10-10', hours: 4 }),
+			...monthDates('2026-11')
+				.filter((date) => isWeekday(date) && date !== '2026-11-02')
+				.map((date) => entry({ date, hours: 8, rate: 50 }))
+		]
+	};
+	const cost = (log: WorkLogData) =>
+		timeOffCost({
+			data: log,
+			summary: summarizeYear({ data: log, year: 2026, today: '2026-11-30' }),
+			today: '2026-11-30'
+		});
+
+	it('prices each month at its own rate, and adds up to the hours not worked', () => {
+		const result = cost(data);
+		// An empty day at 160 and one at 200, three hours short and four on a Saturday at 160.
+		expect(result?.lines).toEqual([
+			{ kind: 'empty', days: 2, hours: -16, amount: -2880 },
+			{ kind: 'short', days: 1, hours: -3, amount: -480 },
+			{ kind: 'weekend', days: 1, hours: 4, amount: 640 }
+		]);
+		expect(result?.total).toEqual({ hours: -15, amount: -2720, gross: -2720 });
+		expect(result?.total.hours).toBe(summarizeYear({ data, year: 2026, today: '2026-11-30' }).pace);
+		expect(result?.months).toEqual([
+			{ month: '2026-10', missed: -1760, extra: 640 },
+			{ month: '2026-11', missed: -1600, extra: 0 }
+		]);
+	});
+
+	it('takes off what the top band would have, and nothing for a fixed deduction', () => {
+		const result = cost({
+			...data,
+			deductions: [
+				{ id: 'fee', name: 'Fee', kind: 'fixed', amount: 100, base: 'gross', order: 0 },
+				{
+					id: 'tax',
+					name: 'Tax',
+					kind: 'bands',
+					yearly: true,
+					bands: [{ upTo: 10000, rate: 0 }, { rate: 25 }],
+					base: 'gross',
+					order: 1
+				}
+			]
+		});
+		expect(result?.total).toEqual({ hours: -15, amount: -2040, gross: -2720 });
+	});
+
+	it('uses the year’s rate for a month with nothing logged', () => {
+		const october = { ...data, entries: data.entries.filter((e) => e.date < '2026-11-01') };
+		// November's 21 working days at October's 160 an hour.
+		expect(cost(october)?.months[1]).toEqual({ month: '2026-11', missed: -26880, extra: 0 });
+	});
+
+	it('has no cost where nothing was paid', () => {
+		expect(cost({ ...data, clients: [{ ...svelte, rate: 0 }], entries: [data.entries[0]] })).toBe(
+			undefined
+		);
 	});
 });
 

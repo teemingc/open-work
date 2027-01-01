@@ -9,6 +9,7 @@
 		monthNet,
 		type ClientTotal,
 		type MonthlyAverage,
+		type TimeOffCost,
 		type WorkLogData,
 		type YearSummary
 	} from '#lib/worklog.js';
@@ -17,9 +18,15 @@
 		data,
 		summary,
 		today,
-		average
-	}: { data: WorkLogData; summary: YearSummary; today: string; average?: MonthlyAverage } =
-		$props();
+		average,
+		cost
+	}: {
+		data: WorkLogData;
+		summary: YearSummary;
+		today: string;
+		average?: MonthlyAverage;
+		cost?: TimeOffCost;
+	} = $props();
 
 	const shortMonth = new Intl.DateTimeFormat('en', { month: 'short' });
 	const thisMonth = $derived(today.slice(0, 7));
@@ -56,6 +63,24 @@
 		}
 		return data.clients.flatMap((client) => byClient[client.id] ?? []);
 	});
+
+	/**
+	 * What the year's hours not worked would have paid, before deductions and in the currency of the
+	 * clients' pay it stands beside. Left out when they are paid in several.
+	 */
+	const unpaid = $derived.by(() => {
+		const currencies = new Set(totals.map(({ client }) => client.currency));
+		if (!cost || cost.total.gross >= 0 || currencies.size !== 1) return undefined;
+		const [currency] = currencies;
+		const amount = -cost.total.gross;
+		if (currency === cost.currency) return { amount, currency };
+		return data.exchange && { amount: amount / data.exchange.rate, currency };
+	});
+
+	/** What the hours a month was under cost after deductions, or those over paid. */
+	const balances = $derived(
+		new Map(cost?.months.map(({ month, missed, extra }) => [month, missed + extra]))
+	);
 
 	/** A client's hours in a month, as "YYYY-MM". */
 	function hoursFor(month: string, clientId: string): number {
@@ -144,6 +169,7 @@
 				{totals}
 				clients={data.clients}
 				expected={summary.expectedSoFar}
+				{unpaid}
 				class="max-w-none"
 				sheetClass={square ? '@5xl/card:aspect-square @5xl/card:grid-rows-10' : undefined}
 			/>
@@ -234,18 +260,26 @@
 												</span>
 											</li>
 										{/each}
+										{const balance = $derived(balances.get(row.month))}
 										<li
 											class={[
-												'border-t pt-1.5 text-right font-medium',
+												'flex justify-between gap-4 border-t pt-1.5 font-medium',
 												row.difference >= 0 ? 'text-status-paid' : 'text-destructive'
 											]}
 										>
 											{#if row.difference === 0}
 												On target
 											{:else}
-												{formatHours(Math.abs(row.difference))} h {row.difference > 0
-													? 'over'
-													: 'under'}
+												<span>
+													{formatHours(Math.abs(row.difference))} h {row.difference > 0
+														? 'over'
+														: 'under'}
+												</span>
+												{#if cost && balance}
+													<span>
+														{balance < 0 ? '−' : '+'}{formatMoney(Math.abs(balance), cost.currency)}
+													</span>
+												{/if}
 											{/if}
 										</li>
 									</ul>

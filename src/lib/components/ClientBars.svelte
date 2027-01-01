@@ -9,6 +9,7 @@
 		totals,
 		clients,
 		expected,
+		unpaid,
 		class: className,
 		sheetClass
 	}: {
@@ -19,6 +20,8 @@
 		 * not worked stay as empty squares at its end, as the track does in a list of months below.
 		 */
 		expected?: number;
+		/** What the hours not worked would have paid, in the clients' currency. */
+		unpaid?: { amount: number; currency: string };
 		class?: string;
 		/** Another shape for the sheet where it has the room, such as ten rows of ten. */
 		sheetClass?: string;
@@ -137,6 +140,11 @@
 					<span class="font-medium whitespace-nowrap">Not worked</span>
 				</span>
 				<span class="text-sm text-muted-foreground">{formatHours(short)} h</span>
+				{#if unpaid}
+					<span class="text-sm text-muted-foreground">
+						−{formatMoney(unpaid.amount, unpaid.currency)}
+					</span>
+				{/if}
 			</li>
 		{/if}
 	</ul>
