@@ -5,11 +5,11 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import SettingsSection from '#lib/components/SettingsSection.svelte';
-	import { downloadJson } from '#lib/download.js';
+	import { downloadBackup } from '#lib/download-backup.svelte.js';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
 	import { forgetThisBrowser } from '#lib/forget-browser.js';
 	import { clearAllData } from '#lib/settings.remote.js';
-	import { exportSettingsBackup, parseBackup, type Settings } from '#lib/settings.js';
+	import { parseBackup, type Settings } from '#lib/settings.js';
 	import {
 		validateWorkLog,
 		WorkLogParseError,
@@ -27,26 +27,6 @@
 
 	/** Which parts the next download holds. */
 	const exportParts = $state({ workLog: true, settings: true });
-
-	function downloadBackup() {
-		const date = new Date().toISOString().slice(0, 10);
-		if (!exportParts.workLog) {
-			downloadJson({
-				text: exportSettingsBackup(store.settings),
-				name: `open-work-settings-${date}.json`
-			});
-			return;
-		}
-		const data = $state.snapshot(store.data);
-		if (!exportParts.settings) {
-			delete data.settings;
-			delete data.settingsUpdatedAt;
-		}
-		downloadJson({
-			text: JSON.stringify(data, null, '\t'),
-			name: `open-work-${exportParts.settings ? 'backup' : 'work-log'}-${date}.json`
-		});
-	}
 
 	/** The backup picked and what it holds, waiting for you to choose what replaces what is here. */
 	let pendingBackup = $state<
@@ -205,7 +185,7 @@
 		<Button
 			variant="outline"
 			disabled={!exportParts.workLog && !exportParts.settings}
-			onclick={downloadBackup}
+			onclick={() => downloadBackup({ store, parts: exportParts })}
 		>
 			<Download /> Download backup
 		</Button>

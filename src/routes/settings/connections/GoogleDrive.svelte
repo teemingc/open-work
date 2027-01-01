@@ -6,10 +6,11 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import { downloadBackup } from '#lib/download-backup.svelte.js';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
 	import { hasSession } from '#lib/session.remote.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
-	import { Cloud, CloudAlert, CloudCheck, RefreshCw } from '@lucide/svelte';
+	import { Cloud, CloudAlert, CloudCheck, Download, RefreshCw } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 
 	let { store: storeProp }: { store: WorkLogStore } = $props();
@@ -22,6 +23,7 @@
 	const syncBusy = $derived(
 		sync.state === 'checking' ? 'Checking Google Drive' : sync.state === 'syncing' ? 'Syncing' : ''
 	);
+	const failed = $derived(sync.state === 'error' || sync.state === 'other-account');
 </script>
 
 <SettingsSection
@@ -45,7 +47,7 @@
 			<div class="flex min-w-56 flex-1 items-center gap-2.5">
 				{#if syncBusy}
 					<Spinner class="size-4.5 shrink-0" />
-				{:else if sync.state === 'error'}
+				{:else if failed}
 					<CloudAlert size={18} class="shrink-0 text-destructive" aria-hidden="true" />
 				{:else}
 					<CloudCheck size={18} class="shrink-0 text-status-paid" aria-hidden="true" />
@@ -54,14 +56,11 @@
 					<p class="text-sm font-medium break-words">{sync.account.email}</p>
 					<p
 						role="status"
-						class={[
-							'text-xs break-words',
-							sync.state === 'error' ? 'text-destructive' : 'text-muted-foreground'
-						]}
+						class={['text-xs break-words', failed ? 'text-destructive' : 'text-muted-foreground']}
 					>
 						{#if syncBusy}
 							{syncBusy}
-						{:else if sync.state === 'error'}
+						{:else if failed}
 							{sync.error}
 						{:else}
 							Saved{#if sync.lastSynced}&nbsp;at {syncTime.format(sync.lastSynced)}{/if}
@@ -101,6 +100,19 @@
 				</Button>
 			</div>
 		</div>
+		{#if sync.state === 'other-account'}
+			<div class="grid gap-2 @md/settings:flex @md/settings:flex-wrap">
+				<Button
+					variant="outline"
+					onclick={() => downloadBackup({ store, parts: { workLog: true, settings: true } })}
+				>
+					<Download /> Download a backup
+				</Button>
+				<Button variant="destructive" onclick={() => sync.replaceLog()}>
+					Use this account's work log
+				</Button>
+			</div>
+		{/if}
 		<div class="mt-4 flex items-start gap-2">
 			<Checkbox
 				id="month-file"

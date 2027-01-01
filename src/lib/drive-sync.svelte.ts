@@ -10,7 +10,7 @@ import {
 import { monthFileToday } from './month-file';
 import { parseWorkLog, type WorkLogStore } from './worklog-store.svelte';
 import { mergeWorkLogs, sameWorkLog } from './worklog-merge';
-import { emptyWorkLog } from './worklog';
+import { emptyWorkLog, type WorkLogData } from './worklog';
 
 /** Wait this long after a change before syncing, so a burst of edits is one upload. */
 const PUSH_DELAY_MS = 1500;
@@ -34,6 +34,25 @@ function rememberSyncedAccount(email: string) {
 		localStorage.setItem(ACCOUNT_KEY, email);
 	} catch {
 		// Storage blocked: the next sign-in merges as if it were the first.
+	}
+}
+
+const SAVED_KEY = 'open-work:drive-saved';
+
+/** Whether Drive has every change in `data`, so replacing it here loses nothing. */
+function savedToDrive(data: WorkLogData): boolean {
+	try {
+		return localStorage.getItem(SAVED_KEY) === (data.updatedAt ?? '');
+	} catch {
+		return false;
+	}
+}
+
+function rememberSavedToDrive(data: WorkLogData) {
+	try {
+		localStorage.setItem(SAVED_KEY, data.updatedAt ?? '');
+	} catch {
+		// Storage blocked: so is which account it was, so nothing gets replaced.
 	}
 }
 
@@ -106,7 +125,11 @@ export function googleAccount(): DriveStatus['account'] | undefined {
 	return google.account;
 }
 
-export type SyncState = 'checking' | 'unavailable' | 'signed-out' | 'syncing' | 'synced' | 'error';
+export type SyncState =
+	'checking' | 'unavailable' | 'signed-out' | 'syncing' | 'synced' | 'other-account' | 'error';
+
+/** Another account is signed in, and its log would replace changes the last one's never got. */
+class OtherAccountError extends Error {}
 
 /**
  * Keeps the work log in the signed-in user's Google Drive. This browser's copy stays the one you
@@ -127,6 +150,8 @@ export class DriveSync {
 	 * the log was never synced from here or someone signed out, which is `signed-out` alone.
 	 */
 	expired = $state(false);
+	/** Whose log this is, while `other-account` waits for `replaceLog` or the right account. */
+	previousAccount = $state<string | undefined>();
 	/** When the last sync finished, in milliseconds. */
 	lastSynced = $state<number | undefined>();
 	/** Why the month's summary file could not be saved, while the work log itself synced. */
@@ -168,6 +193,8 @@ export class DriveSync {
 	/** Runs one sync at a time; a change made during a sync queues one more. */
 	#running: Promise<void> | undefined;
 	#again = false;
+	/** Whether you agreed to lose the changes the last account's Drive never got. */
+	#replace = false;
 
 	/**
 	 * Merge with the copy in Drive: save what other devices changed here, and upload what this
@@ -189,12 +216,18 @@ export class DriveSync {
 				// This browser's log belongs to whoever last synced it. Another account gets its own
 				// log instead, so nothing from the last person who signed in here reaches their Drive.
 				const previous = syncedAccount();
-				const merged =
-					previous && previous !== email
-						? (theirs ?? emptyWorkLog())
-						: theirs
-							? mergeWorkLogs({ ours, theirs })
-							: ours;
+				const switched = previous !== undefined && previous !== email;
+				if (switched && !this.#replace && !savedToDrive(ours)) {
+					this.previousAccount = previous;
+					throw new OtherAccountError(
+						`Changes in this browser were never saved to ${previous}’s Google Drive.`
+					);
+				}
+				const merged = switched
+					? (theirs ?? emptyWorkLog())
+					: theirs
+						? mergeWorkLogs({ ours, theirs })
+						: ours;
 				if (!sameWorkLog(merged, ours)) this.#store.adopt(merged);
 				if (!theirs || !sameWorkLog(merged, theirs)) {
 					const { conflict } = await pushWorkLog({
@@ -210,12 +243,20 @@ export class DriveSync {
 					}
 				}
 				if (email) rememberSyncedAccount(email);
+				rememberSavedToDrive(merged);
+				this.#replace = false;
 				rememberLinked(true);
 				// In the loop, as a change made while it saves has to be uploaded too.
 				await this.#syncMonthFile();
 			} while (this.#again);
 		}).finally(() => (this.#running = undefined));
 		return this.#running;
+	}
+
+	/** Take the signed-in account's log in place of this one, losing the changes never saved. */
+	replaceLog() {
+		this.#replace = true;
+		return this.syncNow();
 	}
 
 	/** A failure here leaves the work log synced. */
@@ -256,7 +297,7 @@ export class DriveSync {
 			this.expired = false;
 			this.lastSynced = Date.now();
 		} catch (err) {
-			this.state = 'error';
+			this.state = err instanceof OtherAccountError ? 'other-account' : 'error';
 			this.expired = isHttpError(err, 401);
 			this.error = isHttpError(err)
 				? err.body.message
@@ -289,6 +330,7 @@ export class DriveSync {
 		this.account = null;
 		this.state = 'signed-out';
 		this.expired = false;
+		this.#replace = false;
 		rememberLinked(false);
 	}
 }
@@ -311,6 +353,7 @@ export function forgetDriveSync() {
 	rememberMonthFile(undefined);
 	try {
 		localStorage.removeItem(ACCOUNT_KEY);
+		localStorage.removeItem(SAVED_KEY);
 	} catch {
 		// Storage blocked: nothing was remembered.
 	}

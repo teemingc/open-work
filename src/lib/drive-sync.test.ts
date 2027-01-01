@@ -91,3 +91,39 @@ describe('DriveSync', () => {
 		expect(sync.state).toBe('synced');
 	});
 });
+
+describe('signing in with another Google account', () => {
+	async function syncedThenSwitched(edit: boolean) {
+		const store = openStore();
+		const before = await openSync(store);
+		store.addEntry(entry);
+		await before.start();
+		before.stop();
+		// An edit is told apart by when it was made, in milliseconds.
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		if (edit) store.addEntry({ ...entry, date: '2026-10-16' });
+		drive.file = null;
+		drive.email = 'other@example.com';
+		const sync = await openSync(store);
+		await sync.start();
+		return { store, sync };
+	}
+
+	it('gives that account its own log when everything here was saved', async () => {
+		const { store, sync } = await syncedThenSwitched(false);
+		expect(sync.state).toBe('synced');
+		expect(store.data.entries).toHaveLength(0);
+	});
+
+	it('asks before replacing changes that were never saved', async () => {
+		const { store, sync } = await syncedThenSwitched(true);
+		expect(sync.state).toBe('other-account');
+		expect(sync.previousAccount).toBe('me@example.com');
+		expect(store.data.entries).toHaveLength(2);
+		expect(drive.file).toBeNull();
+
+		await sync.replaceLog();
+		expect(sync.state).toBe('synced');
+		expect(store.data.entries).toHaveLength(0);
+	});
+});

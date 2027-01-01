@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { signInWithGoogle } from '#lib/auth-client.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -41,7 +42,7 @@
 				aria-hidden="true"
 			/>
 			<span class="text-destructive">Google sign-in expired</span>
-		{:else if sync.state === 'error'}
+		{:else if sync.state === 'error' || sync.state === 'other-account'}
 			<CloudAlert
 				size={16}
 				class="mt-0.5 shrink-0 self-start text-destructive"
@@ -56,6 +57,10 @@
 	{#if expired}
 		<Button variant="outline" size="sm" onclick={() => signInWithGoogle(page.url.pathname)}>
 			Sign in again
+		</Button>
+	{:else if sync.state === 'other-account'}
+		<Button variant="outline" size="sm" href={resolve('/settings/connections')}>
+			Choose what to keep
 		</Button>
 	{:else if sync.state === 'signed-out'}
 		<!--
