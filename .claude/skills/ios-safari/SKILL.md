@@ -126,7 +126,7 @@ an `overflow: hidden` axis.
 - Dialogs are centred below `--clock-clearance` and scroll inside when too tall
   (`dialog-content.svelte`).
 - A control that floats at the screen's foot opens upwards, so its caret points up there
-  (`[data-month-caret]` in `WorkLog.svelte`).
+  (`[data-month-caret]` in `PeriodControl.svelte`).
 
 ## Imitating the installed Duo
 

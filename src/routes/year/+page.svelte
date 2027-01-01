@@ -18,11 +18,8 @@
 	{#snippet pending()}
 		<div class="flex flex-col gap-4 md:gap-6" aria-busy="true">
 			<p class="sr-only">Loading your year</p>
-			<div
-				class="flex h-[1.2em] min-h-9.5 items-center justify-between gap-3 text-(length:--h1-size)"
-			>
+			<div class="flex h-[1.2em] min-h-9.5 items-center text-(length:--h1-size)">
 				<Skeleton class="h-9 w-24" />
-				<Skeleton class="h-9 w-40" />
 			</div>
 			<Skeleton class="h-196 w-full rounded-xl" />
 		</div>

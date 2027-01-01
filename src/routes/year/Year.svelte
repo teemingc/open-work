@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import PeriodControl from '#lib/components/PeriodControl.svelte';
 	import StatStrip, { type Stat } from '#lib/components/StatStrip.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
@@ -144,48 +145,43 @@
 <svelte:document onvisibilitychange={keepHiddenScroll} />
 
 {#snippet yearNav()}
-	<!-- Only when there is another year to go to. -->
-	{#if previousYear !== undefined || nextYear !== undefined}
-		<nav
-			aria-labelledby={navId}
-			class="ml-auto flex shrink-0 items-center rounded-md border bg-card"
+	<nav aria-labelledby={navId} class="flex shrink-0 grow items-center rounded-md border bg-card">
+		<h2 id={navId} class="sr-only">Year</h2>
+		<Button
+			variant="ghost"
+			size="icon"
+			class="rounded-r-none"
+			href={previousYear === undefined ? undefined : `${resolve('/year')}?year=${previousYear}`}
+			disabled={previousYear === undefined}
+			data-sveltekit-reset={false}
 		>
-			<h3 id={navId} class="sr-only">Year</h3>
-			<Button
-				variant="ghost"
-				size="icon"
-				class="rounded-r-none"
-				href={previousYear === undefined ? undefined : `${resolve('/year')}?year=${previousYear}`}
-				disabled={previousYear === undefined}
-			>
-				<ChevronLeft /><span class="sr-only">Previous year</span>
-			</Button>
-			{#if year === thisYear}
-				<Button variant="ghost" size="sm" class="rounded-none border-x" disabled>This year</Button>
-			{:else}
-				<Button variant="ghost" size="sm" class="rounded-none border-x" href={resolve('/year')}>
-					This year
-				</Button>
-			{/if}
-			<Button
-				variant="ghost"
-				size="icon"
-				class="rounded-l-none"
-				href={nextYear === undefined ? undefined : `${resolve('/year')}?year=${nextYear}`}
-				disabled={nextYear === undefined}
-			>
-				<ChevronRight /><span class="sr-only">Next year</span>
-			</Button>
-		</nav>
-	{/if}
+			<ChevronLeft /><span class="sr-only">Previous year</span>
+		</Button>
+		<span
+			class="flex grow items-center justify-center self-stretch border-x px-3 text-sm font-medium tabular-nums"
+			aria-live="polite"
+		>
+			{year}
+		</span>
+		<Button
+			variant="ghost"
+			size="icon"
+			class="rounded-l-none"
+			href={nextYear === undefined ? undefined : `${resolve('/year')}?year=${nextYear}`}
+			disabled={nextYear === undefined}
+			data-sveltekit-reset={false}
+		>
+			<ChevronRight /><span class="sr-only">Next year</span>
+		</Button>
+	</nav>
 {/snippet}
 
 <div class="flex flex-col gap-4 md:gap-6">
-	<!-- The row ends short of an installed iPhone Duo's clock, which is beside it at the page's top. -->
-	<div class="flex flex-wrap items-center justify-between gap-2 pr-(--bar-inset-right)">
-		<h1>{year === thisYear ? `${year} so far` : year}</h1>
-		{@render yearNav()}
-	</div>
+	<!-- The control shows only when there is another year to go to. -->
+	<PeriodControl
+		title={String(year)}
+		children={previousYear !== undefined || nextYear !== undefined ? yearNav : undefined}
+	/>
 
 	{#if summary.logged > 0}
 		<StatStrip {stats} compact />

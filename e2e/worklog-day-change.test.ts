@@ -80,8 +80,11 @@ test('a year left open past New Year stays on that year, now as one that is over
 	page
 }) => {
 	await openBeforeMidnight(page, { date: '2026-12-31', path: '/year' });
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('2026 so far');
+	const nextYear = page.getByRole('link', { name: 'Next year' });
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('2026');
+	await expect(nextYear).toHaveCount(0);
 	await page.clock.runFor('01:00');
+	await expect(nextYear).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('2026');
 });
 

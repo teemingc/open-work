@@ -44,6 +44,7 @@
 	import TakeHome from './TakeHome.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import MonthPicker from '#lib/components/MonthPicker.svelte';
+	import PeriodControl from '#lib/components/PeriodControl.svelte';
 
 	let { data }: { data: { settings: Settings; store: WorkLogStore } } = $props();
 
@@ -209,23 +210,9 @@
 {/snippet}
 
 <div class="flex flex-col gap-4 md:gap-6">
-	<!--
-		The month control floats at the foot of the window at every width, so the month can be changed
-		from anywhere down the page and the control is where it was after the change, however short
-		the month it changed to. On a desktop it was in the title's row, with a second one docked
-		beside the Work row once the title had scrolled away: a change to a month with no entries
-		brought the title back, and the control went from one side of the window to the other.
-
-		On a window as short as a phone held sideways, at 368px of height, it stays at the end of the
-		title's row, where a floating bar would take a ninth of the window, and wraps under the title
-		and fills the row where the text is too large.
-	-->
-	<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
-		<h1 class="min-w-0 flex-[9999_1_12rem]">Work log</h1>
-		<div class="month-control flex grow">
-			<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
-		</div>
-	</header>
+	<PeriodControl title="Work log">
+		<MonthPicker path="/worklog" {month} current={monthOf(today)} label={monthName} />
+	</PeriodControl>
 
 	{#if store.saveError}
 		<Alert.Root variant="destructive">
@@ -453,43 +440,3 @@
 		</Drawer.Content>
 	</Drawer.Root>
 {/if}
-
-<style>
-	@media (min-height: 30rem) {
-		.month-control {
-			position: fixed;
-			inset-inline: 0;
-			bottom: calc(1rem + env(safe-area-inset-bottom));
-			z-index: 30;
-			margin-inline: auto;
-			width: fit-content;
-			/* As wide as its longest month, so the arrows stay under the pointer from month to month. */
-			min-width: 12.25rem;
-			border-radius: var(--radius-md);
-			/* Heavier than a raised card's, so the control reads as over the fields it passes. */
-			box-shadow:
-				0 10px 24px -8px rgb(12 39 100 / 0.32),
-				0 2px 6px -2px rgb(12 39 100 / 0.16);
-		}
-		/* From where the month is written out in full. */
-		@media (min-width: 40rem) {
-			.month-control {
-				min-width: 15.5rem;
-			}
-		}
-		/*
-			The page ends a floating control's height below its footer, so the footer's links scroll
-			clear of the control: at the end of the page it lay over Privacy and GitHub.
-		*/
-		:global {
-			/* At the screen's foot the grid of months opens upwards, so the caret points up. */
-			.month-control [data-month-caret] {
-				rotate: 180deg;
-			}
-			#main:has(.month-control) + footer {
-				/* The body already keeps the home indicator's room below it. */
-				padding-bottom: 4rem;
-			}
-		}
-	}
-</style>
