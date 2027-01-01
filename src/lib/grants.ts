@@ -9,7 +9,9 @@ import { accountName, yearsBefore, type Month, type PayoutNode } from './financi
 export interface GrantNode {
 	createdAt: string;
 	/** Negative, and includes payment processor fees. */
-	netAmount: { value: number };
+	netAmount: { value: number; currency?: string };
+	/** Given back since. */
+	isRefunded?: boolean;
 	oppositeAccount: {
 		slug: string;
 		name: string;
@@ -83,6 +85,17 @@ export interface Commitment {
 	slug: string;
 	name: string;
 	monthly: number;
+}
+
+/**
+ * Whether a gift counts towards what an account that holds `currency` gave. One refunded since does
+ * not, nor does one in another currency, as amounts are added as they are.
+ */
+export function countsIn(
+	{ isRefunded, netAmount }: Pick<GrantNode, 'isRefunded' | 'netAmount'>,
+	currency: string
+): boolean {
+	return !isRefunded && netAmount.currency === currency;
 }
 
 export function toGrants(nodes: GrantNode[]): Grant[] {
@@ -344,6 +357,7 @@ export function giftToGrant(node: PayoutNode): GrantNode {
 	return {
 		createdAt: node.createdAt,
 		netAmount: node.netAmount,
+		isRefunded: node.isRefunded,
 		oppositeAccount: node.oppositeAccount && {
 			slug: node.oppositeAccount.slug,
 			name: node.oppositeAccount.name,

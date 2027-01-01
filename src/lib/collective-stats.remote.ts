@@ -31,6 +31,7 @@ import {
 	type Unpaid
 } from './financials';
 import {
+	countsIn,
 	giftToGrant,
 	isGift,
 	findOwnFunds,
@@ -150,8 +151,10 @@ async function remainingPages<T>({
 const PAYOUT_NODES = /* GraphQL */ `
 	nodes {
 		createdAt
+		isRefunded
 		netAmount {
 			value
+			currency
 		}
 		oppositeAccount {
 			slug
@@ -192,6 +195,7 @@ const PAYOUTS_QUERY = /* GraphQL */ `
 
 const GRANT_FIELDS = /* GraphQL */ `
 	createdAt
+	isRefunded
 	netAmount {
 		value
 		currency
@@ -238,6 +242,7 @@ const GRANTS_QUERY = /* GraphQL */ `
 			account: [{ slug: $slug }]
 			type: DEBIT
 			kind: [CONTRIBUTION, ADDED_FUNDS]
+			isRefund: false
 			dateFrom: $from
 			limit: $limit
 			offset: $offset
@@ -264,6 +269,7 @@ const FUND_GIVING_QUERY = /* GraphQL */ `
 			includeChildrenTransactions: true
 			type: DEBIT
 			kind: [CONTRIBUTION, ADDED_FUNDS, EXPENSE]
+			isRefund: false
 			dateFrom: $from
 			limit: $limit
 			offset: $offset
@@ -302,8 +308,7 @@ export interface Funded extends OwnFund {
  * into Chrome's fund, Season of Docs and its other funds, which is not given to anyone until they
  * give it. A fund moves money to its own projects in turn, so those are followed as well.
  *
- * `funded` is what it moved into each of its funds. Gifts a fund made in another currency than the
- * collective's are left out, as amounts are added as they are.
+ * `funded` is what it moved into each of its funds.
  */
 async function throughOwnFunds({
 	slug,
@@ -351,7 +356,7 @@ async function throughOwnFunds({
 		const gifts = paid.filter((node) => !node.expense || isFundGift(node));
 		given.push(
 			...gifts
-				.filter((node) => node.netAmount.currency === currency)
+				.filter((node) => countsIn(node, currency))
 				.map((node) => ({
 					...node,
 					toPerson: !!node.expense && node.oppositeAccount?.type === 'INDIVIDUAL',
@@ -455,6 +460,7 @@ const STATS_QUERY = /* GraphQL */ `
 			account: [{ slug: $slug }]
 			type: DEBIT
 			kind: [CONTRIBUTION, ADDED_FUNDS]
+			isRefund: false
 			dateFrom: $from
 			limit: $limit
 		) {
@@ -497,7 +503,7 @@ interface StatsResult {
 
 /** Monthly balance, income and spending for the collective, from Open Collective's public stats. */
 const loadStats = perKey({
-	cacheKey: (slug) => `stats:v18:${slug}`,
+	cacheKey: (slug) => `stats:v19:${slug}`,
 	maxAgeMs: CACHE_MS,
 	load: async (slug, ask) => {
 		const from = '2016-01-01T00:00:00Z';
@@ -536,16 +542,17 @@ const loadStats = perKey({
 				})
 			]);
 			// Gifts paid as expenses are the collective's giving, not what it costs to run.
-			const expenses = [...result.payouts.nodes, ...morePayouts];
+			const expenses = [...result.payouts.nodes, ...morePayouts].filter((node) => !node.isRefunded);
+			const currency = result.account?.currency ?? '';
 			payouts = expenses.filter((node) => !isGift({ node, slug }));
 			grants = [
 				...result.grants.nodes,
 				...moreGrants,
 				...expenses.filter((node) => isGift({ node, slug })).map(giftToGrant)
-			];
+			].filter((node) => countsIn(node, currency));
 			({ grants, funded } = await throughOwnFunds({
 				slug,
-				currency: result.account?.currency ?? '',
+				currency,
 				grants,
 				from,
 				ask

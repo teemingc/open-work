@@ -23,7 +23,9 @@ export interface Month {
 export interface PayoutNode {
 	createdAt: string;
 	/** Negative, and includes payment processor fees. */
-	netAmount: { value: number };
+	netAmount: { value: number; currency?: string };
+	/** Paid back since. */
+	isRefunded?: boolean;
 	/** `type` is INDIVIDUAL for a person, else such as ORGANIZATION or COLLECTIVE. */
 	oppositeAccount: {
 		slug: string;

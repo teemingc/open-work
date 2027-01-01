@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Month, PayoutNode } from './financials';
 import {
+	countsIn,
 	giftToGrant,
 	givingAhead,
 	givingHistory,
@@ -90,6 +91,18 @@ describe('toCommitments', () => {
 			{ slug: 'b', name: 'B', monthly: 500 },
 			{ slug: 'a', name: 'A', monthly: 100 }
 		]);
+	});
+});
+
+describe('countsIn', () => {
+	it('leaves out gifts refunded since or in another currency', () => {
+		const given = (currency: string, isRefunded = false) => ({
+			isRefunded,
+			netAmount: { value: -20, currency }
+		});
+		expect(countsIn(given('USD'), 'USD')).toBe(true);
+		expect(countsIn(given('EUR'), 'USD')).toBe(false);
+		expect(countsIn(given('USD', true), 'USD')).toBe(false);
 	});
 });
 
