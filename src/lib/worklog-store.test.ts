@@ -50,7 +50,9 @@ describe('two tabs', () => {
 		try {
 			const { open, save } = browser(
 				log({
-					clients: [{ id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', updatedAt: at }],
+					clients: [
+						{ id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', openCollective: false }
+					],
 					// Neither has a start, so nothing but the order they were logged in tells them apart.
 					entries: [entry('a'), entry('b')]
 				})
@@ -75,7 +77,14 @@ describe('two tabs', () => {
 
 describe('VAT', () => {
 	const vat = (rate: number) => ({ category: 'standard' as const, rate });
-	const client = { id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', tax: vat(20) };
+	const client = {
+		id: 'zenos',
+		name: 'Zenos',
+		rate: 40,
+		currency: 'USD',
+		openCollective: false,
+		tax: vat(20)
+	};
 	const invoice = (id: string, status: 'draft' | 'sent') => ({
 		id,
 		clientId: 'zenos',

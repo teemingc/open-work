@@ -3,7 +3,7 @@ import { emptyWorkLog, type Invoice, type WorkLogData } from '#lib/worklog.js';
 import { WorkLogStore } from '#lib/worklog-store.svelte.js';
 import { Draft } from './draft.svelte';
 
-const zenos = { id: 'zenos', name: 'Zenos', rate: 42, currency: 'USD' };
+const zenos = { id: 'zenos', name: 'Zenos', rate: 42, currency: 'USD', openCollective: false };
 const paid: Invoice = {
 	id: 'sep',
 	clientId: 'zenos',

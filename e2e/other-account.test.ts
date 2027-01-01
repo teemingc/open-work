@@ -21,7 +21,7 @@ test('another Google account does not replace changes the last one never got unt
 	await page.evaluate(() => localStorage.setItem('open-work:drive-account', 'old@example.com'));
 	await seed(page, {
 		...emptyWorkLog(),
-		clients: [{ id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD' }],
+		clients: [{ id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', openCollective: false }],
 		entries: [{ id: 'one', date: '2026-10-15', clientId: 'zenos', items: [] }]
 	});
 

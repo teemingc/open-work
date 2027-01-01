@@ -21,8 +21,7 @@ vi.mock('./drive.remote', () => ({
 	removeMonthFile: async () => {}
 }));
 
-const at = '2026-10-01T00:00:00.000Z';
-const client = { id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', updatedAt: at };
+const client = { id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', openCollective: false };
 const entry = { date: '2026-10-15', clientId: 'zenos', start: '09:00', end: '10:00', items: [] };
 
 function openStore(partial: Partial<WorkLogData> = {}) {
