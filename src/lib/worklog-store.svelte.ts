@@ -6,6 +6,7 @@ import {
 	workedOn,
 	nowIso,
 	type FieldStamps,
+	nameForYear,
 	orderedDeductions,
 	WorkLogSchema,
 	type Allowance,
@@ -567,15 +568,45 @@ export class WorkLogStore {
 		const index = ordered.findIndex((deduction) => deduction.id === id);
 		const other = ordered[index + by];
 		if (index === -1 || !other) return;
-		// Renumbered in place, so equal orders from older copies come apart too.
-		const at = nowIso();
 		const swapped = [...ordered];
 		[swapped[index], swapped[index + by]] = [other, ordered[index]];
-		swapped.forEach((deduction, position) => {
+		this.#renumberDeductions(swapped);
+		this.#save();
+	}
+
+	/**
+	 * Change a deduction from `year` on: it ends the year before, unless it already ended, and a copy
+	 * to edit is taken in its place. A year in its name becomes the new one.
+	 */
+	changeDeductionFrom({ id, year }: { id: string; year: number }): Deduction | undefined {
+		const ordered = orderedDeductions(this.data.deductions);
+		const index = ordered.findIndex((deduction) => deduction.id === id);
+		const earlier = ordered[index];
+		if (!earlier) return;
+		const later: Deduction = {
+			...$state.snapshot(earlier),
+			id: crypto.randomUUID(),
+			updatedAt: nowIso(),
+			name: nameForYear({ name: earlier.name, year }),
+			fromYear: year,
+			toYear: undefined
+		};
+		if (earlier.toYear === undefined) {
+			Object.assign(earlier, { toYear: year - 1, updatedAt: nowIso() });
+		}
+		this.data.deductions.push(later);
+		this.#renumberDeductions(ordered.toSpliced(index + 1, 0, later));
+		this.#save();
+		return later;
+	}
+
+	/** Renumbered in place, so equal orders from older copies come apart too. */
+	#renumberDeductions(ordered: Deduction[]) {
+		const at = nowIso();
+		ordered.forEach((deduction, position) => {
 			const stored = this.data.deductions.find((one) => one.id === deduction.id)!;
 			if (stored.order !== position) Object.assign(stored, { order: position, updatedAt: at });
 		});
-		this.#save();
 	}
 
 	removeDeduction(id: string) {

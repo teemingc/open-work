@@ -1538,6 +1538,36 @@ export function orderedDeductions(deductions: Deduction[]): Deduction[] {
 	return [...deductions].sort((a, b) => a.order - b.order);
 }
 
+/** A deduction's name for another year: "Income tax 2026" becomes "Income tax 2027". */
+export function nameForYear({ name, year }: { name: string; year: number }): string {
+	return name.replace(/\b20\d{2}\b/, String(year));
+}
+
+/**
+ * The years a deduction can be changed from: the one after it ends, or else this year and the next,
+ * when a new year's rates are known. None once another already carries it on.
+ */
+export function yearsToChangeFrom({
+	deduction,
+	deductions,
+	thisYear
+}: {
+	deduction: Deduction;
+	deductions: Deduction[];
+	thisYear: number;
+}): number[] {
+	const { name, fromYear = -Infinity, toYear } = deduction;
+	if (toYear === undefined) {
+		const years = [thisYear, thisYear + 1].filter((year) => year > fromYear);
+		return years.length > 0 ? years : [fromYear + 1];
+	}
+	const year = toYear + 1;
+	const carriedOn = deductions.some(
+		(other) => other.fromYear === year && other.name === nameForYear({ name, year })
+	);
+	return carriedOn ? [] : [year];
+}
+
 /** What each deduction takes from a month's gross pay, in order, and what is left. */
 export function takeHome({ gross, deductions }: { gross: number; deductions: Deduction[] }): {
 	lines: { deduction: Deduction; amount: number }[];

@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test';
+import type { WorkLogData } from '../src/lib/worklog';
+import { seed } from './seed';
+
+const AT = '2027-01-01T12:00:00';
+
+const LOG = {
+	version: 1,
+	updatedAt: AT,
+	hoursPerDay: 8,
+	replaceHolidays: true,
+	invoices: [],
+	hiddenTasks: [],
+	deleted: [],
+	holidays: [],
+	clients: [],
+	entries: [],
+	deductions: [
+		{
+			id: 'tax',
+			updatedAt: AT,
+			name: 'Income tax 2026',
+			kind: 'bands',
+			yearly: true,
+			base: 'gross',
+			order: 0,
+			bands: [{ upTo: 5000, rate: 0 }, { rate: 19 }]
+		},
+		{ id: 'epf', updatedAt: AT, name: 'EPF', kind: 'percent', rate: 11, base: 'gross', order: 1 }
+	]
+} as unknown as WorkLogData;
+
+test('changing a deduction for a new year keeps the old one and copies its bands', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date(AT));
+	await page.goto('/privacy');
+	await seed(page, LOG);
+	await page.goto('/settings/hours');
+
+	const cards = page.locator('li').filter({ has: page.getByLabel('Name') });
+	await cards.first().getByRole('button', { name: 'Change for a new year' }).click();
+	await page.getByRole('menuitem', { name: 'From 2027' }).click();
+
+	await expect(cards).toHaveCount(3);
+	const [old, copy, epf] = [cards.nth(0), cards.nth(1), cards.nth(2)];
+	await expect(old.getByLabel('Last year')).toHaveValue('2026');
+	// Another copy for 2027 would be taxed on top of the first.
+	await expect(old.getByRole('button', { name: 'Change for a new year' })).toHaveCount(0);
+	await expect(copy).toBeFocused();
+	await expect(copy.getByLabel('Name')).toHaveValue('Income tax 2027');
+	await expect(copy.getByLabel('First year')).toHaveValue('2027');
+	await expect(copy.getByLabel('From 0 up to')).toHaveValue('5000');
+	await expect(epf.getByLabel('Name')).toHaveValue('EPF');
+
+	await copy.getByLabel('Rate (%)').nth(1).fill('18');
+	await copy.getByLabel('Rate (%)').nth(1).blur();
+	await expect(old.getByLabel('Rate (%)').nth(1)).toHaveValue('19');
+});

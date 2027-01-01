@@ -1,18 +1,20 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import {
 		orderedDeductions,
+		yearsToChangeFrom,
 		type Band,
 		type Deduction,
 		type DeductionKind
 	} from '#lib/worklog.js';
 	import NewBand from './NewBand.svelte';
-	import { ArrowDown, ArrowUp, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, CalendarPlus, Trash2 } from '@lucide/svelte';
 
 	let { store, currency }: { store: WorkLogStore; currency: string } = $props();
 
@@ -27,6 +29,12 @@
 	};
 
 	const deductions = $derived(orderedDeductions(store.data.deductions));
+
+	const thisYear = new Date().getFullYear();
+
+	/** The copy just made for a new year, shown once the menu that made it has closed. */
+	let added: string | undefined;
+	let justAdded = $state<string>();
 
 	/** The deduction as stored right now, so quick edits in a row build on each other. */
 	function change(deduction: Deduction, patch: Partial<Deduction>) {
@@ -63,8 +71,17 @@
 {#if deductions.length > 0}
 	<ul class="space-y-3">
 		{#each deductions as deduction, index (deduction.id)}
-			<li class="@container/card space-y-3 rounded-lg border bg-card p-3">
-				<div class="grid gap-3 @lg/card:grid-cols-[minmax(0,1fr)_12rem_auto] @lg/card:items-end">
+			{const years = $derived(yearsToChangeFrom({ deduction, deductions, thisYear }))}
+			<li
+				id="{deduction.id}-deduction"
+				tabindex="-1"
+				class={[
+					'@container/card scroll-mt-20 space-y-3 rounded-lg border bg-card p-3',
+					deduction.id === justAdded && 'just-added'
+				]}
+			>
+				<!-- Every row is the same two halves, so the fields line up down the card. -->
+				<div class="grid gap-3 @xl/card:grid-cols-2 @xl/card:items-end">
 					<div class="space-y-1.5">
 						<Label for="{deduction.id}-name">Name</Label>
 						<Input
@@ -74,100 +91,108 @@
 							onchange={(event) => change(deduction, { name: event.currentTarget.value.trim() })}
 						/>
 					</div>
-					<div class="space-y-1.5">
-						<Label for="{deduction.id}-kind">Kind</Label>
-						<Select.Root
-							type="single"
-							value={deduction.kind}
-							onValueChange={(kind) => change(deduction, { kind: kind as DeductionKind })}
-						>
-							<Select.Trigger id="{deduction.id}-kind" class="w-full">
-								{KINDS[deduction.kind]}
-							</Select.Trigger>
-							<Select.Content>
-								{#each Object.entries(KINDS) as [value, label] (value)}
-									<Select.Item {value}>{label}</Select.Item>
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
-					<div class="flex">
-						<Button
-							variant="ghost"
-							size="icon"
-							disabled={index === 0}
-							onclick={() => store.moveDeduction({ id: deduction.id, by: -1 })}
-						>
-							<ArrowUp size={16} />
-							<span class="sr-only">Take {deduction.name || 'this deduction'} earlier</span>
-						</Button>
-						<Button
-							variant="ghost"
-							size="icon"
-							disabled={index === deductions.length - 1}
-							onclick={() => store.moveDeduction({ id: deduction.id, by: 1 })}
-						>
-							<ArrowDown size={16} />
-							<span class="sr-only">Take {deduction.name || 'this deduction'} later</span>
-						</Button>
-						<Button variant="ghost" size="icon" onclick={() => store.removeDeduction(deduction.id)}>
-							<Trash2 size={16} />
-							<span class="sr-only">Remove {deduction.name || 'this deduction'}</span>
-						</Button>
-					</div>
-				</div>
-
-				<div class="grid gap-3 @md/card:grid-cols-2 @md/card:items-end">
-					{#if deduction.kind === 'percent'}
-						<div class="space-y-1.5">
-							<Label for="{deduction.id}-rate">Rate (%)</Label>
-							<Input
-								id="{deduction.id}-rate"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								max="100"
-								step="0.1"
-								class="tabular-nums"
-								value={deduction.rate ?? ''}
-								onchange={(event) => change(deduction, { rate: percent(event) })}
-							/>
-						</div>
-					{:else if deduction.kind === 'fixed'}
-						<div class="space-y-1.5">
-							<Label for="{deduction.id}-amount">Each month ({currency})</Label>
-							<Input
-								id="{deduction.id}-amount"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								step="0.01"
-								class="tabular-nums"
-								value={deduction.amount ?? ''}
-								onchange={(event) => change(deduction, { amount: number(event) })}
-							/>
-						</div>
-					{/if}
-					{#if index > 0}
-						<div class="space-y-1.5">
-							<Label for="{deduction.id}-base">Worked out on</Label>
+					<div class="flex flex-wrap items-end gap-1">
+						<div class="min-w-36 flex-1 space-y-1.5">
+							<Label for="{deduction.id}-kind">Kind</Label>
 							<Select.Root
 								type="single"
-								value={deduction.base}
-								onValueChange={(base) => change(deduction, { base: base as Deduction['base'] })}
+								value={deduction.kind}
+								onValueChange={(kind) => change(deduction, { kind: kind as DeductionKind })}
 							>
-								<Select.Trigger id="{deduction.id}-base" class="w-full">
-									{BASES[deduction.base]}
+								<Select.Trigger id="{deduction.id}-kind" class="w-full">
+									{KINDS[deduction.kind]}
 								</Select.Trigger>
 								<Select.Content>
-									{#each Object.entries(BASES) as [value, label] (value)}
+									{#each Object.entries(KINDS) as [value, label] (value)}
 										<Select.Item {value}>{label}</Select.Item>
 									{/each}
 								</Select.Content>
 							</Select.Root>
 						</div>
-					{/if}
+						<div class="flex">
+							<Button
+								variant="ghost"
+								size="icon"
+								disabled={index === 0}
+								onclick={() => store.moveDeduction({ id: deduction.id, by: -1 })}
+							>
+								<ArrowUp size={16} />
+								<span class="sr-only">Take {deduction.name || 'this deduction'} earlier</span>
+							</Button>
+							<Button
+								variant="ghost"
+								size="icon"
+								disabled={index === deductions.length - 1}
+								onclick={() => store.moveDeduction({ id: deduction.id, by: 1 })}
+							>
+								<ArrowDown size={16} />
+								<span class="sr-only">Take {deduction.name || 'this deduction'} later</span>
+							</Button>
+							<Button
+								variant="ghost"
+								size="icon"
+								onclick={() => store.removeDeduction(deduction.id)}
+							>
+								<Trash2 size={16} />
+								<span class="sr-only">Remove {deduction.name || 'this deduction'}</span>
+							</Button>
+						</div>
+					</div>
 				</div>
+
+				{#if deduction.kind !== 'bands' || index > 0}
+					<div class="grid gap-3 @md/card:grid-cols-2 @md/card:items-end">
+						{#if deduction.kind === 'percent'}
+							<div class="space-y-1.5">
+								<Label for="{deduction.id}-rate">Rate (%)</Label>
+								<Input
+									id="{deduction.id}-rate"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									max="100"
+									step="0.1"
+									class="tabular-nums"
+									value={deduction.rate ?? ''}
+									onchange={(event) => change(deduction, { rate: percent(event) })}
+								/>
+							</div>
+						{:else if deduction.kind === 'fixed'}
+							<div class="space-y-1.5">
+								<Label for="{deduction.id}-amount">Each month ({currency})</Label>
+								<Input
+									id="{deduction.id}-amount"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									step="0.01"
+									class="tabular-nums"
+									value={deduction.amount ?? ''}
+									onchange={(event) => change(deduction, { amount: number(event) })}
+								/>
+							</div>
+						{/if}
+						{#if index > 0}
+							<div class="space-y-1.5">
+								<Label for="{deduction.id}-base">Worked out on</Label>
+								<Select.Root
+									type="single"
+									value={deduction.base}
+									onValueChange={(base) => change(deduction, { base: base as Deduction['base'] })}
+								>
+									<Select.Trigger id="{deduction.id}-base" class="w-full">
+										{BASES[deduction.base]}
+									</Select.Trigger>
+									<Select.Content>
+										{#each Object.entries(BASES) as [value, label] (value)}
+											<Select.Item {value}>{label}</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</div>
+						{/if}
+					</div>
+				{/if}
 
 				<div class="grid grid-cols-2 items-end gap-3">
 					<div class="space-y-1.5">
@@ -278,6 +303,38 @@
 							</Label>
 						</div>
 					</fieldset>
+				{/if}
+
+				{#if years.length > 0}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<Button {...props} variant="outline" size="sm">
+									<CalendarPlus /> Change for a new year
+								</Button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content
+							align="start"
+							onCloseAutoFocus={(event) => {
+								if (!added) return;
+								event.preventDefault();
+								document.getElementById(`${added}-deduction`)?.focus();
+								added = undefined;
+							}}
+						>
+							{#each years as from (from)}
+								<DropdownMenu.Item
+									onclick={() => {
+										added = store.changeDeductionFrom({ id: deduction.id, year: from })?.id;
+										justAdded = added;
+									}}
+								>
+									From {from}
+								</DropdownMenu.Item>
+							{/each}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
 				{/if}
 			</li>
 		{/each}
