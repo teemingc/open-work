@@ -4,7 +4,7 @@
  */
 
 import * as v from 'valibot';
-import { addDays, formatDMY, parseIsoDate, toIsoDate } from './format';
+import { addDays, formatDMY, parseIsoDate, toIsoDate, totalCents } from './format';
 import { SettingsSchema } from './settings';
 
 /* ---------------------------------- Shape ---------------------------------- */
@@ -181,6 +181,8 @@ const InvoiceSchema = v.object({
 	hours: v.pipe(v.number(), v.minValue(0)),
 	/** Per hour: the one rate billed, or the average when the hours were billed at several. */
 	rate: Rate,
+	/** The hours at each rate, when they were billed at several. */
+	lines: v.optional(v.array(v.object({ hours: v.pipe(v.number(), v.minValue(0)), rate: Rate }))),
 	amount: v.pipe(v.number(), v.minValue(0)),
 	currency: Currency,
 	adjustments: v.optional(v.array(AdjustmentSchema)),
@@ -885,6 +887,54 @@ export function earnings({
 				? [...rates][0]
 				: round2(amount / hours);
 	return { hours, amount, rate, mixedRates: rates.size > 1 };
+}
+
+/** Hours billed at one rate. */
+export interface RateLine {
+	hours: number;
+	rate: number;
+}
+
+/** Hours that come from whole minutes, without what adding fractions of them left over. */
+const tidyHours = (hours: number) => {
+	const minutes = Math.round(hours * 60);
+	return Math.abs(hours * 60 - minutes) < 1e-6 ? minutes / 60 : hours;
+};
+
+/** The exact hours to bill at each rate, in the order the rates were first used. */
+export function linesToBill({
+	client,
+	entries
+}: {
+	client: Pick<Client, 'rate' | 'rates'>;
+	entries: WorkLogEntry[];
+}): RateLine[] {
+	const hours = new Map<number, number>();
+	for (const entry of entries) {
+		const rate = entryRate({ client, entry });
+		const worked = entryHours(entry);
+		if (worked > 0) hours.set(rate, (hours.get(rate) ?? 0) + worked);
+	}
+	return [...hours].map(([rate, total]) => ({ hours: tidyHours(total), rate }));
+}
+
+/** An invoice's hours at each rate and what they come to, which add up to its amount. */
+export function billedLines({
+	hours,
+	rate,
+	amount,
+	lines
+}: Pick<Invoice, 'hours' | 'rate' | 'amount' | 'lines'>): (RateLine & { amount: number })[] {
+	if (lines) {
+		return lines.map((line) => ({ ...line, amount: totalCents(line) / 100 }));
+	}
+	// Hours used to be saved with two decimals, though the exact minutes were billed.
+	const exact = Math.round(hours * 60) / 60;
+	const billed = [exact, hours].find(
+		(hours) => totalCents({ hours, rate }) === Math.round(amount * 100)
+	);
+	// Several rates used to be saved as their average, rounded, so it takes the amount to tell.
+	return [{ hours: billed ?? hours, rate: billed || !hours ? rate : amount / hours, amount }];
 }
 
 /**

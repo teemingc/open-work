@@ -3,11 +3,13 @@ import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 import {
 	activeClients,
 	availableCredit,
+	billedLines,
 	clientTax,
 	defaultClient,
 	earnings,
 	entriesFor,
 	invoiceTotals,
+	linesToBill,
 	suggestedInvoiceNumber,
 	type Adjustment,
 	type Invoice,
@@ -99,11 +101,20 @@ export class Draft {
 		}
 		return earnings({ client: this.client, entries: this.entries, date: this.endDate });
 	});
-	loggedHours = $derived(this.logged.hours);
+	/** The exact hours logged at each rate. */
+	#loggedLines = $derived.by(() =>
+		this.client ? linesToBill({ client: this.client, entries: this.entries }) : []
+	);
+	loggedHours = $derived(this.#loggedLines.reduce((sum, { hours }) => sum + hours, 0));
 	hours = $derived(this.hoursOverride ?? this.loggedHours);
 	rate = $derived(this.rateOverride ?? this.logged.rate);
 	/** The logged hours were billed at more than one rate, and `rate` is their average. */
 	averagedRate = $derived(this.rateOverride === undefined && this.logged.mixedRates);
+
+	/** The hours at each rate, billed as a line each, when the log has several and you typed neither. */
+	lines = $derived(
+		this.averagedRate && this.hoursOverride === undefined ? this.#loggedLines : undefined
+	);
 
 	title = $derived(
 		this.titleOverride ?? invoiceTitle({ startDate: this.startDate, endDate: this.endDate })
@@ -111,18 +122,17 @@ export class Draft {
 	itemDescription = $derived(
 		this.descriptionOverride ??
 			lineItemDescription({
-				hours: this.hours,
-				rate: this.rate,
+				lines: this.lines ?? [{ hours: this.hours, rate: this.rate }],
 				currency: this.currency,
 				startDate: this.startDate,
-				endDate: this.endDate,
-				averaged: this.averagedRate
+				endDate: this.endDate
 			})
 	);
 	cents = $derived(
-		this.hoursOverride === undefined && this.rateOverride === undefined && this.client
-			? Math.round(this.logged.amount * 100)
-			: totalCents({ hours: this.hours, rate: this.rate })
+		(this.lines ?? [{ hours: this.hours, rate: this.rate }]).reduce(
+			(sum, line) => sum + totalCents(line),
+			0
+		)
 	);
 
 	/** The VAT the invoice was sent with. Not sent yet, it goes by the client's. */
@@ -195,7 +205,10 @@ export class Draft {
 		this.endDate = invoice.endDate;
 		this.currency = invoice.currency;
 		this.numberOverride = invoice.number;
-		if (invoice.hours !== this.loggedHours) this.hoursOverride = invoice.hours;
+		// Saved with two decimals before, so compared that way.
+		if (invoice.hours.toFixed(2) !== this.loggedHours.toFixed(2)) {
+			this.hoursOverride = invoice.lines ? invoice.hours : billedLines(invoice)[0].hours;
+		}
 		if (invoice.rate !== this.logged.rate) this.rateOverride = invoice.rate;
 		this.adjustments = (invoice.adjustments ?? []).map((adjustment) => ({ ...adjustment }));
 		// The credit it was saved with, so what it billed stays put.
@@ -220,6 +233,7 @@ export class Draft {
 			endDate: this.endDate,
 			hours: this.hours,
 			rate: this.rate,
+			...(this.lines && { lines: this.lines }),
 			amount: this.cents / 100,
 			currency: this.currency,
 			...(this.byEmail &&

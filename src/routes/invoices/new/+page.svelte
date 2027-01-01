@@ -101,7 +101,8 @@
 	}
 
 	const hoursInput = overrideInput({
-		shown: () => draft.hours,
+		// Two decimals of a third of an hour are enough to read; the exact minutes are billed.
+		shown: () => Math.round(draft.hours * 100) / 100,
 		override: (value) => (draft.hoursOverride = value)
 	});
 	const rateInput = overrideInput({

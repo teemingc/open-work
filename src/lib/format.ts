@@ -166,23 +166,49 @@ export function periodFromTitle(title: string): { startDate: string; endDate: st
 	return { startDate: `${y1}-${m1}-${d1}`, endDate: `${y2}-${m2}-${d2}` };
 }
 
+/** Hours and minutes, or `undefined` for hours typed with a decimal that is no whole minute. */
+function wholeMinutes(hours: number): { hours: number; minutes: number } | undefined {
+	const minutes = Math.round(hours * 60);
+	if (Math.abs(hours * 60 - minutes) > 1e-6) return undefined;
+	return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
+/** The exact time, like "7 h 20 min", for a bill. Elsewhere `formatHours` rounds it. */
+export function formatDuration(hours: number): string {
+	const time = wholeMinutes(hours);
+	if (!time) return `${hours} h`;
+	if (time.minutes === 0) return `${time.hours} h`;
+	return time.hours === 0 ? `${time.minutes} min` : `${time.hours} h ${time.minutes} min`;
+}
+
+/** The exact time in words, like "7 hours and 20 minutes". */
+function spellDuration(hours: number): string {
+	const time = wholeMinutes(hours);
+	if (!time) return `${hours} hours`;
+	const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+	if (time.minutes === 0) return count(time.hours, 'hour');
+	const minutes = count(time.minutes, 'minute');
+	return time.hours === 0 ? minutes : `${count(time.hours, 'hour')} and ${minutes}`;
+}
+
 export function lineItemDescription({
-	hours,
-	rate,
+	lines: [first = { hours: 0, rate: 0 }, ...others],
 	currency,
 	startDate,
-	endDate,
-	averaged = false
+	endDate
 }: {
-	hours: number;
-	rate: number;
+	/** The exact hours at each rate. */
+	lines: { hours: number; rate: number }[];
 	currency: string;
 	startDate: string;
 	endDate: string;
-	/** The hours were billed at more than one rate, and `rate` is their average. */
-	averaged?: boolean;
 }): string {
-	return `${formatHours(hours)} hours of work from ${formatLongDate(startDate)} to ${formatLongDate(endDate)} at ${averaged ? 'an average rate' : 'a rate'} of ${rate} ${currency} per hour`;
+	return [
+		`${spellDuration(first.hours)} of work from ${formatLongDate(startDate)} to ${formatLongDate(endDate)} at a rate of ${first.rate} ${currency} per hour`,
+		...others.map(
+			({ hours, rate }) => `and ${spellDuration(hours)} at a rate of ${rate} ${currency} per hour`
+		)
+	].join(', ');
 }
 
 /* ---------------------------------- Work log ---------------------------------- */

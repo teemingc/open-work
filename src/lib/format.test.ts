@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	endOfPeriod,
+	formatDuration,
 	formatLongDate,
 	invoiceTitle,
 	lineItemDescription,
@@ -17,14 +18,40 @@ describe('invoice text', () => {
 		);
 		expect(
 			lineItemDescription({
-				hours: 41,
-				rate: 40,
+				lines: [{ hours: 41, rate: 40 }],
 				currency: 'USD',
 				startDate: '2026-10-01',
 				endDate: '2026-10-15'
 			})
 		).toBe(
 			'41 hours of work from 1st October 2026 to 15th October 2026 at a rate of 40 USD per hour'
+		);
+	});
+
+	it('says the exact time billed', () => {
+		expect(formatDuration(41)).toBe('41 h');
+		expect(formatDuration(7 + 20 / 60)).toBe('7 h 20 min');
+		expect(formatDuration(0.75)).toBe('45 min');
+		// Typed, and no whole number of minutes.
+		expect(formatDuration(7.33)).toBe('7.33 h');
+		const text = (lines: { hours: number; rate: number }[]) =>
+			lineItemDescription({
+				lines,
+				currency: 'USD',
+				startDate: '2026-10-01',
+				endDate: '2026-10-15'
+			});
+		const period = 'of work from 1st October 2026 to 15th October 2026 at a rate of';
+		expect(text([{ hours: 22 / 3, rate: 40 }])).toBe(
+			`7 hours and 20 minutes ${period} 40 USD per hour`
+		);
+		expect(
+			text([
+				{ hours: 1, rate: 40 },
+				{ hours: 22 / 3, rate: 45 }
+			])
+		).toBe(
+			`1 hour ${period} 40 USD per hour, and 7 hours and 20 minutes at a rate of 45 USD per hour`
 		);
 	});
 

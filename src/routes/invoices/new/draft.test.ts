@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyWorkLog, type Invoice, type WorkLogData } from '#lib/worklog.js';
+import { emptyWorkLog, type Invoice, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
 import { WorkLogStore } from '#lib/worklog-store.svelte.js';
 import { Draft } from './draft.svelte';
 
@@ -55,5 +55,46 @@ describe('editing a saved invoice', () => {
 		const unsent: Invoice = { ...paid, status: 'draft' };
 		const other = openStore({ clients: [{ ...zenos, tax: vat }], invoices: [unsent] });
 		expect(edit(other, unsent).totals.tax).toBe(105);
+	});
+});
+
+describe('billing the work log', () => {
+	const log = (...entries: Partial<WorkLogEntry>[]) =>
+		entries.map((entry, index) => ({
+			id: String(index),
+			date: '2026-09-01',
+			clientId: 'zenos',
+			items: [],
+			...entry
+		}));
+	const start = (entries: WorkLogEntry[]) =>
+		new Draft({
+			store: openStore({ entries, clients: [{ ...zenos, rate: 40 }] }),
+			startDate: '2026-09-01',
+			endDate: '2026-09-30',
+			fallback: { rate: 0, currency: 'USD' }
+		});
+
+	it('bills the exact time, with the log’s rate or a typed one', () => {
+		const draft = start(log({ start: '09:00', end: '16:20' }));
+		expect(draft.cents).toBe(29333);
+		expect(draft.itemDescription).toMatch(/^7 hours and 20 minutes of work/);
+		draft.rateOverride = 30;
+		expect(draft.cents).toBe(22000);
+		draft.hoursOverride = 7.33;
+		expect(draft.cents).toBe(21990);
+		expect(draft.itemDescription).toMatch(/^7.33 hours of work/);
+	});
+
+	it('bills a line for each rate, which add up to the amount', () => {
+		const draft = start(
+			log({ start: '09:00', end: '09:20' }, { start: '10:00', end: '10:20', rate: 50 })
+		);
+		const invoice = draft.toInvoice({ status: 'draft', today: '2026-10-01' });
+		expect(invoice.lines).toEqual([
+			{ hours: 1 / 3, rate: 40 },
+			{ hours: 1 / 3, rate: 50 }
+		]);
+		expect(invoice.amount).toBe(13.33 + 16.67);
 	});
 });

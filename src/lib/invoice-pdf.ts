@@ -6,8 +6,9 @@
 
 import * as fontkit from 'fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
-import { formatHours, formatMoney } from '#lib/format.js';
+import { formatDuration, formatMoney } from '#lib/format.js';
 import {
+	billedLines,
 	DEFAULT_LINE_ITEM,
 	invoiceDates,
 	invoiceTotals,
@@ -276,7 +277,7 @@ export async function drawInvoicePdf({
 	const plain = (amount: number) => amount.toFixed(2);
 	w.y -= 32;
 	w.text({ text: 'Description', size: 9, color: MUTED });
-	w.text({ text: 'Hours', x: columns.hours, size: 9, color: MUTED, align: 'right' });
+	w.text({ text: 'Time', x: columns.hours, size: 9, color: MUTED, align: 'right' });
 	w.text({
 		text: `Rate (${invoice.currency}/hr)`,
 		x: columns.rate,
@@ -293,15 +294,14 @@ export async function drawInvoicePdf({
 	});
 	w.y -= 8;
 	w.rule();
-	w.y -= 18;
-	w.text({ text: client.lineItem?.trim() || DEFAULT_LINE_ITEM });
-	w.text({ text: formatHours(invoice.hours), x: columns.hours, align: 'right' });
-	w.text({
-		text: plain(invoice.hours > 0 ? totals.lines / invoice.hours : invoice.rate),
-		x: columns.rate,
-		align: 'right'
-	});
-	w.text({ text: plain(totals.lines), x: columns.amount, align: 'right' });
+	w.y += 4;
+	for (const line of billedLines(invoice)) {
+		w.y -= 22;
+		w.text({ text: client.lineItem?.trim() || DEFAULT_LINE_ITEM });
+		w.text({ text: formatDuration(line.hours), x: columns.hours, align: 'right' });
+		w.text({ text: plain(line.rate), x: columns.rate, align: 'right' });
+		w.text({ text: plain(line.amount), x: columns.amount, align: 'right' });
+	}
 	// Each adjustment is a line of its own, taken off or added.
 	for (const adjustment of invoice.adjustments ?? []) {
 		const lines = w.wrap({

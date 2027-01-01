@@ -5,6 +5,7 @@
 
 import type { Invoice as EInvoice } from '@e-invoice-eu/core';
 import {
+	billedLines,
 	DEFAULT_LINE_ITEM,
 	countryCode,
 	invoiceDates,
@@ -198,26 +199,34 @@ export function toEInvoice({
 				...(totals.credit > 0 && withCurrency('PrepaidAmount', totals.credit)),
 				...withCurrency('PayableAmount', totals.due)
 			},
-			'cac:InvoiceLine': [
-				{
-					'cbc:ID': '1',
-					// HUR is the UN/ECE code for an hour.
-					'cbc:InvoicedQuantity': String(invoice.hours),
-					'cbc:InvoicedQuantity@unitCode': 'HUR',
-					...withCurrency('LineExtensionAmount', totals.lines),
+			'cac:InvoiceLine': billedLines(invoice).map((line, index) => {
+				// Odd minutes have no exact decimal in hours, so they are billed as minutes, priced per 60.
+				const minutes = Math.round(line.hours * 60);
+				const inMinutes = minutes % 15 !== 0 && Math.abs(line.hours * 60 - minutes) < 1e-6;
+				// UN/ECE codes for a minute and an hour.
+				const unit = inMinutes ? 'MIN' : 'HUR';
+				return {
+					'cbc:ID': String(index + 1),
+					'cbc:InvoicedQuantity': String(inMinutes ? minutes : line.hours),
+					'cbc:InvoicedQuantity@unitCode': unit,
+					...withCurrency('LineExtensionAmount', line.amount),
 					'cac:Item': {
 						'cbc:Description': periodLabel(invoice),
 						'cbc:Name': client.lineItem?.trim() || DEFAULT_LINE_ITEM,
 						'cac:ClassifiedTaxCategory': category
 					},
 					'cac:Price': {
-						// The hours times the rate makes the line, to the cent.
-						'cbc:PriceAmount':
-							invoice.hours > 0 ? (totals.lines / invoice.hours).toFixed(4) : money(invoice.rate),
-						'cbc:PriceAmount@currencyID': currency
+						'cbc:PriceAmount': Number.isInteger(line.rate * 100)
+							? money(line.rate)
+							: line.rate.toFixed(4),
+						'cbc:PriceAmount@currencyID': currency,
+						...(inMinutes && {
+							'cbc:BaseQuantity': '60',
+							'cbc:BaseQuantity@unitCode': unit
+						})
 					}
-				}
-			]
+				};
+			})
 		}
 	};
 	// Checked against the standard's schema by the library, which also types it far stricter than

@@ -91,15 +91,15 @@ If you would rather paste into the Open Collective form yourself, "Copy fields t
 
 ## What gets sent
 
-| Open Collective field          | Value                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| Type                           | Invoice                                                                                   |
-| Title                          | `Maintenance and Development (DD/MM/YYYY-DD/MM/YYYY)`                                     |
-| Item description               | `N hours of work from 1st October 2026 to 15th October 2026 at a rate of 40 USD per hour` |
-| Item amount                    | hours × rate                                                                              |
-| Additional invoice information | The invoice note from Settings, if any                                                    |
-| Additional notes               | The work log                                                                              |
-| Payee, payout method           | From Settings                                                                             |
+| Open Collective field          | Value                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Type                           | Invoice                                                                                                                                    |
+| Title                          | `Maintenance and Development (DD/MM/YYYY-DD/MM/YYYY)`                                                                                      |
+| Item description               | `N hours of work from 1st October 2026 to 15th October 2026 at a rate of 40 USD per hour`, in hours and minutes when it is not whole hours |
+| Item amount                    | the exact time × rate                                                                                                                      |
+| Additional invoice information | The invoice note from Settings, if any                                                                                                     |
+| Additional notes               | The work log                                                                                                                               |
+| Payee, payout method           | From Settings                                                                                                                              |
 
 The title and item description can be edited per invoice under "Edit the wording".
 

@@ -80,6 +80,35 @@ describe('e-invoice', () => {
 		expect(JSON.stringify(ubl)).not.toContain('"cbc:ID":"VAT"}},{');
 	});
 
+	it('bills odd minutes as minutes, and a line for each rate', async () => {
+		const mixed: Invoice = {
+			...invoice,
+			lines: [
+				{ hours: 22 / 3, rate: 40 },
+				{ hours: 2, rate: 50 }
+			],
+			hours: 28 / 3,
+			rate: 42.14,
+			amount: 393.33
+		};
+		const data = toEInvoice({ invoice: mixed, client, invoicing, today: '2026-11-20' });
+		const xml = await new InvoiceService({ log() {}, warn() {}, error() {} }).generate(data, {
+			format: 'CII',
+			lang: 'en-us'
+		});
+		const text = String(xml).replace(/>\s+</g, '><');
+		expect(text).toContain('<ram:BilledQuantity unitCode="MIN">440</ram:BilledQuantity>');
+		expect(text).toContain(
+			'<ram:ChargeAmount>40.00</ram:ChargeAmount><ram:BasisQuantity unitCode="MIN">60</ram:BasisQuantity>'
+		);
+		expect(text).toContain('<ram:BilledQuantity unitCode="HUR">2</ram:BilledQuantity>');
+		expect(text.match(/<ram:LineTotalAmount>[\d.]+/g)).toEqual([
+			'<ram:LineTotalAmount>293.33',
+			'<ram:LineTotalAmount>100.00',
+			'<ram:LineTotalAmount>393.33'
+		]);
+	});
+
 	it('adds VAT at the client’s rate', () => {
 		expect(
 			invoiceTotals({ invoice, client: { ...client, tax: { category: 'standard', rate: 19 } } })

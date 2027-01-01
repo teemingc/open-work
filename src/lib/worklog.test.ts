@@ -35,6 +35,7 @@ import {
 	overlapping,
 	startsPastMidnight,
 	availableCredit,
+	billedLines,
 	invoiceEmailHref,
 	invoiceTotals,
 	invoiceFileName,
@@ -42,6 +43,7 @@ import {
 	invoiceLogLines,
 	periodLabel,
 	lastInvoicedEnd,
+	linesToBill,
 	suggestedInvoiceNumber,
 	mergeDaysOff,
 	observedHolidays,
@@ -723,6 +725,37 @@ describe('credits and adjustments', () => {
 			availableCredit({ invoices: [billed({ status: 'paid', paidAmount: 420 })], client: zenos })
 		).toBe(0);
 		expect(availableCredit({ invoices: [may], client: svelte })).toBe(0);
+	});
+});
+
+describe('billed lines', () => {
+	const billed = { hours: 42.5, rate: 42, amount: 1785 };
+
+	it('are the exact time at each rate, adding up to what is billed', () => {
+		const entries = [
+			entry({ date: '2026-10-01', start: '09:00', end: '09:20' }),
+			entry({ date: '2026-10-02', start: '09:00', end: '10:00', rate: 50 }),
+			entry({ date: '2026-10-03', start: '09:00', end: '16:00' })
+		];
+		const lines = linesToBill({ client: { rate: 40 }, entries });
+		expect(lines).toEqual([
+			{ hours: 22 / 3, rate: 40 },
+			{ hours: 1, rate: 50 }
+		]);
+		expect(billedLines({ ...billed, lines })).toEqual([
+			{ hours: 22 / 3, rate: 40, amount: 293.33 },
+			{ hours: 1, rate: 50, amount: 50 }
+		]);
+	});
+
+	it('read the minutes back from hours saved with two decimals', () => {
+		expect(billedLines({ hours: 7.33, rate: 40, amount: 293.33 })).toEqual([
+			{ hours: 22 / 3, rate: 40, amount: 293.33 }
+		]);
+		// 7.33 hours as typed come to less, so they stay as typed.
+		expect(billedLines({ hours: 7.33, rate: 40, amount: 293.2 })).toEqual([
+			{ hours: 7.33, rate: 40, amount: 293.2 }
+		]);
 	});
 });
 
