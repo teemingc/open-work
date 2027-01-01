@@ -1818,7 +1818,8 @@ export function monthPace({
  * The month's earnings so far, and where they could end if the hours still expected are worked:
  * at each client's share of the hours (average), all at the lowest rate, or all at the highest.
  * Hours short that days off cover are not expected to be made up, nor are December's days off
- * still to take, and `remaining` is the hours that are. In your home currency, or `undefined`
+ * still to take, and `remaining` is the hours that are. A rate that changes mid-month counts as
+ * the whole month's, on purpose: a mid-month raise applies to the whole month. In your home currency, or `undefined`
  * when the clients' currencies cannot be added up.
  */
 export function monthProjection({
