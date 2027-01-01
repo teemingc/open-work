@@ -1754,6 +1754,23 @@ function countedMonths({ data, year }: { data: WorkLogData; year: number }): str
 	);
 }
 
+/** The days off allowance in hours, or 0 without one. */
+function allowanceHours({ allowance, hoursPerDay }: WorkLogData): number {
+	return (allowance?.days ?? 0) * hoursPerDay;
+}
+
+/** The hours months are short by the end of today, as a pace counts them: below zero when over. */
+function hoursShort(months: MonthSummary[]): number {
+	return months.reduce((sum, month) => sum + (month.expectedSoFar - month.logged), 0);
+}
+
+/** The hours days are short before today, for what is left to work, as today can still be worked. */
+function hoursShortBefore({ days, today }: { days: DaySummary[]; today: string }): number {
+	return days
+		.filter((day) => day.date < today)
+		.reduce((sum, day) => sum + day.expected - day.logged, 0);
+}
+
 /**
  * The hours of the days off allowance still free for a month: what the hours short in the year's
  * earlier months have not used up.
@@ -1770,9 +1787,8 @@ function allowanceLeft({
 	if (!data.allowance) return 0;
 	const earlier = countedMonths({ data, year: yearOf(month) })
 		.filter((other) => other < month)
-		.map((other) => summarizeMonth({ data, month: other, today }))
-		.reduce((sum, other) => sum + other.expectedSoFar - other.logged, 0);
-	return Math.max(0, data.allowance.days * data.hoursPerDay - Math.max(0, earlier));
+		.map((other) => summarizeMonth({ data, month: other, today }));
+	return Math.max(0, allowanceHours(data) - Math.max(0, hoursShort(earlier)));
 }
 
 /**
@@ -1788,9 +1804,7 @@ function coveredShortfall({
 	summary: MonthSummary;
 	today: string;
 }): number {
-	const short = summary.days
-		.filter((day) => day.date < today)
-		.reduce((sum, day) => sum + day.expected - day.logged, 0);
+	const short = hoursShortBefore({ days: summary.days, today });
 	if (short <= 0) return 0;
 	return round2(Math.min(short, allowanceLeft({ data, month: summary.month, today })));
 }
@@ -2196,10 +2210,7 @@ export function summarizeYear({
 			hours += month.remaining;
 			short += summary.remaining - month.remaining;
 		}
-		const daysOff = Math.max(
-			0,
-			(data.allowance?.days ?? 0) * data.hoursPerDay - Math.max(0, short)
-		);
+		const daysOff = Math.max(0, allowanceHours(data) - Math.max(0, short));
 		if (hours > 0) projected += (ahead * Math.max(0, hours - daysOff)) / hours;
 		earnings = {
 			currency: earned.currency,
@@ -2238,11 +2249,9 @@ export function yearPace({
 	summary: YearSummary;
 	today: string;
 }): { remaining: number; daysOffToTake: number; workingDaysLeft: number; neededPerDay: number } {
-	const allowance = Math.max(0, (data.allowance?.days ?? 0) * data.hoursPerDay);
+	const allowance = allowanceHours(data);
 	const days = summary.months.flatMap((month) => month.days);
-	const short = days
-		.filter((day) => day.date < today)
-		.reduce((sum, day) => sum + day.expected - day.logged, 0);
+	const short = hoursShortBefore({ days, today });
 	const covered = Math.min(Math.max(0, short), allowance);
 	const left = Math.max(0, round2(summary.remaining - covered));
 	const toTake = Math.min(allowance - covered, left);
@@ -2451,18 +2460,13 @@ export function daysOffBudget({
 		? [...observedHolidays(data).dates.keys()].filter((date) => date.startsWith(prefix))
 		: [];
 	const holidaysLeft = holidays.filter((date) => date >= today).length;
-	const lastMonth = today.startsWith(prefix) ? Number(today.slice(5, 7)) : 12;
-	const firstMonth = data.entries.reduce(
-		(first, entry) => (monthOf(entry.date) < first ? monthOf(entry.date) : first),
-		'9999-12'
+	const thisMonth = monthOf(today);
+	const shortHours = hoursShort(
+		countedMonths({ data, year })
+			// Looking back at a past month, hours logged since would count as days off earned.
+			.filter((month) => year !== yearOf(today) || month <= thisMonth)
+			.map((month) => summarizeMonth({ data, month, today }))
 	);
-	let shortHours = 0;
-	for (let index = 1; index <= lastMonth; index++) {
-		const month = `${prefix}-${String(index).padStart(2, '0')}`;
-		if (month < firstMonth) continue;
-		const summary = summarizeMonth({ data, month, today });
-		shortHours += summary.expectedSoFar - summary.logged;
-	}
 	const short = data.hoursPerDay > 0 ? Math.round((shortHours / data.hoursPerDay) * 10) / 10 : 0;
 	return {
 		total: allowance.days + holidays.length,
@@ -2470,6 +2474,6 @@ export function daysOffBudget({
 		holidaysLeft,
 		short,
 		left: Math.round((allowance.days - short + holidaysLeft) * 10) / 10,
-		coveredHours: round2(Math.min(Math.max(shortHours, 0), allowance.days * data.hoursPerDay))
+		coveredHours: round2(Math.min(Math.max(shortHours, 0), allowanceHours(data)))
 	};
 }
