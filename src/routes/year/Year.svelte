@@ -201,7 +201,7 @@
 			]}
 		>
 			<YearHours {summary} clients={store.data.clients} />
-			<YearTakeHome data={store.data} {summary} {average} />
+			<YearTakeHome data={store.data} {summary} {today} {average} />
 		</div>
 		<YearCalendar {summary} hoursPerDay={store.data.hoursPerDay} {today} />
 		<YearMonths data={store.data} {summary} {today} {average} />
