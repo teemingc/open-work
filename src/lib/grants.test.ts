@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Month, PayoutNode } from './financials';
 import {
-	countsIn,
+	inCurrency,
 	giftToGrant,
 	givingAhead,
 	givingHistory,
@@ -94,15 +94,22 @@ describe('toCommitments', () => {
 	});
 });
 
-describe('countsIn', () => {
-	it('leaves out gifts refunded since or in another currency', () => {
-		const given = (currency: string, isRefunded = false) => ({
-			isRefunded,
-			netAmount: { value: -20, currency }
+describe('inCurrency', () => {
+	it('converts gifts in another currency, and counts those it cannot', () => {
+		const gift = (value: number, currency: string, rest: Partial<GrantNode> = {}): GrantNode => ({
+			...grant('2026-10-08', 'cdli', value),
+			netAmount: { value: -value, currency },
+			...rest
 		});
-		expect(countsIn(given('USD'), 'USD')).toBe(true);
-		expect(countsIn(given('EUR'), 'USD')).toBe(false);
-		expect(countsIn(given('USD', true), 'USD')).toBe(false);
+		const nodes = [
+			gift(20, 'USD'),
+			gift(4000, 'GBP', { netAmountInHostCurrency: { value: -4476.15, currency: 'USD' } }),
+			gift(50, 'GBP', { netAmountInHostCurrency: { value: -58, currency: 'EUR' } }),
+			gift(30, 'USD', { isRefunded: true })
+		];
+		const { gifts, uncounted } = inCurrency(nodes, 'USD');
+		expect(gifts.map((node) => node.netAmount.value)).toEqual([-20, -4476.15]);
+		expect(uncounted).toBe(1);
 	});
 });
 

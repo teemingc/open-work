@@ -10,6 +10,8 @@ export interface GrantNode {
 	createdAt: string;
 	/** Negative, and includes payment processor fees. */
 	netAmount: { value: number; currency?: string };
+	/** The same as its host converted it. */
+	netAmountInHostCurrency?: { value: number; currency: string } | null;
 	/** Given back since. */
 	isRefunded?: boolean;
 	oppositeAccount: {
@@ -88,14 +90,22 @@ export interface Commitment {
 }
 
 /**
- * Whether a gift counts towards what an account that holds `currency` gave. One refunded since does
- * not, nor does one in another currency, as amounts are added as they are.
+ * The gifts that count towards what an account that holds `currency` gave, without those refunded
+ * since. One given in another currency, as Google gave CDLI £4,000, counts as what Open Collective
+ * converted it to. `uncounted` is how many it has no amount in `currency` for.
  */
-export function countsIn(
-	{ isRefunded, netAmount }: Pick<GrantNode, 'isRefunded' | 'netAmount'>,
+export function inCurrency<T extends GrantNode>(
+	nodes: T[],
 	currency: string
-): boolean {
-	return !isRefunded && netAmount.currency === currency;
+): { gifts: T[]; uncounted: number } {
+	const kept = nodes.filter((node) => !node.isRefunded);
+	const gifts = kept.flatMap((node) => {
+		const netAmount = [node.netAmount, node.netAmountInHostCurrency].find(
+			(amount) => amount?.currency === currency
+		);
+		return netAmount ? [{ ...node, netAmount }] : [];
+	});
+	return { gifts, uncounted: kept.length - gifts.length };
 }
 
 export function toGrants(nodes: GrantNode[]): Grant[] {
@@ -357,6 +367,7 @@ export function giftToGrant(node: PayoutNode): GrantNode {
 	return {
 		createdAt: node.createdAt,
 		netAmount: node.netAmount,
+		netAmountInHostCurrency: node.netAmountInHostCurrency,
 		isRefunded: node.isRefunded,
 		oppositeAccount: node.oppositeAccount && {
 			slug: node.oppositeAccount.slug,

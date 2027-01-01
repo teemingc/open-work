@@ -31,7 +31,7 @@ import {
 	type Unpaid
 } from './financials';
 import {
-	countsIn,
+	inCurrency,
 	giftToGrant,
 	isGift,
 	findOwnFunds,
@@ -156,6 +156,10 @@ const PAYOUT_NODES = /* GraphQL */ `
 			value
 			currency
 		}
+		netAmountInHostCurrency {
+			value
+			currency
+		}
 		oppositeAccount {
 			slug
 			name
@@ -197,6 +201,10 @@ const GRANT_FIELDS = /* GraphQL */ `
 	createdAt
 	isRefunded
 	netAmount {
+		value
+		currency
+	}
+	netAmountInHostCurrency {
 		value
 		currency
 	}
@@ -308,7 +316,8 @@ export interface Funded extends OwnFund {
  * into Chrome's fund, Season of Docs and its other funds, which is not given to anyone until they
  * give it. A fund moves money to its own projects in turn, so those are followed as well.
  *
- * `funded` is what it moved into each of its funds.
+ * `funded` is what it moved into each of its funds, and `uncounted` how many gifts are left out as
+ * there is no amount for them in the collective's currency.
  */
 async function throughOwnFunds({
 	slug,
@@ -322,13 +331,15 @@ async function throughOwnFunds({
 	grants: GrantNode[];
 	from: string;
 	ask: Ask;
-}): Promise<{ grants: GrantNode[]; funded: Funded[] }> {
+}): Promise<{ grants: GrantNode[]; funded: Funded[]; uncounted: number }> {
 	/** Every account whose giving is the collective's own: itself, then its funds as they are found. */
 	const family = new Set([slug]);
 	const known = { slugs: family, admins: new Set<string>() };
 	const seen = new Set<string>();
-	const given = [...grants];
-	let funds = await findOwnFunds({ nodes: grants, ask, family: known });
+	const direct = inCurrency(grants, currency);
+	const given = [...direct.gifts];
+	let { uncounted } = direct;
+	let funds = await findOwnFunds({ nodes: direct.gifts, ask, family: known });
 	for (let depth = 0; funds.length; depth++) {
 		for (const fund of funds) family.add(fund.slug);
 		if (depth === FUND_DEPTH) break;
@@ -353,15 +364,18 @@ async function throughOwnFunds({
 			seen.add(node.id);
 			family.add(node.account.slug);
 		}
-		const gifts = paid.filter((node) => !node.expense || isFundGift(node));
+		const counted = inCurrency(
+			paid.filter((node) => !node.expense || isFundGift(node)),
+			currency
+		);
+		const { gifts } = counted;
+		uncounted += counted.uncounted;
 		given.push(
-			...gifts
-				.filter((node) => countsIn(node, currency))
-				.map((node) => ({
-					...node,
-					toPerson: !!node.expense && node.oppositeAccount?.type === 'INDIVIDUAL',
-					via: node.account
-				}))
+			...gifts.map((node) => ({
+				...node,
+				toPerson: !!node.expense && node.oppositeAccount?.type === 'INDIVIDUAL',
+				via: node.account
+			}))
 		);
 		funds = (await findOwnFunds({ nodes: gifts, ask, family: known })).filter(
 			(fund) => !family.has(fund.slug)
@@ -378,7 +392,8 @@ async function throughOwnFunds({
 	}
 	return {
 		grants: given.filter((node) => !family.has(node.oppositeAccount?.slug ?? '')),
-		funded: [...moved.values()].sort((a, b) => b.amount - a.amount)
+		funded: [...moved.values()].sort((a, b) => b.amount - a.amount),
+		uncounted
 	};
 }
 
@@ -503,7 +518,7 @@ interface StatsResult {
 
 /** Monthly balance, income and spending for the collective, from Open Collective's public stats. */
 const loadStats = perKey({
-	cacheKey: (slug) => `stats:v19:${slug}`,
+	cacheKey: (slug) => `stats:v20:${slug}`,
 	maxAgeMs: CACHE_MS,
 	load: async (slug, ask) => {
 		const from = '2016-01-01T00:00:00Z';
@@ -512,6 +527,7 @@ const loadStats = perKey({
 		let payouts: PayoutNode[];
 		let grants: GrantNode[];
 		let funded: Funded[];
+		let uncounted: number;
 		try {
 			let commitmentsResult: { account: { commitments: { nodes: CommitmentNode[] } } | null };
 			[result, commitmentsResult] = await Promise.all([
@@ -549,8 +565,8 @@ const loadStats = perKey({
 				...result.grants.nodes,
 				...moreGrants,
 				...expenses.filter((node) => isGift({ node, slug })).map(giftToGrant)
-			].filter((node) => countsIn(node, currency));
-			({ grants, funded } = await throughOwnFunds({
+			];
+			({ grants, funded, uncounted } = await throughOwnFunds({
 				slug,
 				currency,
 				grants,
@@ -581,6 +597,7 @@ const loadStats = perKey({
 			payouts: toPayouts(payouts),
 			grants: toGrants(grants),
 			funded,
+			uncounted,
 			commitments: toCommitments(commitments),
 			payeeImages: accountImages(payouts),
 			unpaid: result.unpaid.nodes.map((expense): Unpaid => ({

@@ -118,7 +118,11 @@
 			label: 'Contributed',
 			tone: 'text-chart-expenses',
 			value: money.format(granted),
-			note: `To ${recipientCount({ count: recipients.length, people })}`
+			note:
+				`To ${recipientCount({ count: recipients.length, people })}` +
+				(data.uncounted
+					? `, without ${data.uncounted} gift${data.uncounted === 1 ? '' : 's'} in other currencies`
+					: '')
 		},
 		...(throughFunds > 0
 			? [

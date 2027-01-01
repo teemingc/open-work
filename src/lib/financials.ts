@@ -24,6 +24,8 @@ export interface PayoutNode {
 	createdAt: string;
 	/** Negative, and includes payment processor fees. */
 	netAmount: { value: number; currency?: string };
+	/** The same as its host converted it. */
+	netAmountInHostCurrency?: { value: number; currency: string } | null;
 	/** Paid back since. */
 	isRefunded?: boolean;
 	/** `type` is INDIVIDUAL for a person, else such as ORGANIZATION or COLLECTIVE. */
