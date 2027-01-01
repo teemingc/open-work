@@ -1543,6 +1543,15 @@ export function nameForYear({ name, year }: { name: string; year: number }): str
 	return name.replace(/\b20\d{2}\b/, String(year));
 }
 
+/** Whether a deduction takes over from another the year after it ends, like 2027's income tax from 2026's. */
+export function carriesOn({ earlier, later }: { earlier: Deduction; later: Deduction }): boolean {
+	return (
+		later.fromYear !== undefined &&
+		later.fromYear - 1 === earlier.toYear &&
+		later.name === nameForYear({ name: earlier.name, year: later.fromYear })
+	);
+}
+
 /**
  * The years a deduction can be changed from: the one after it ends, or else this year and the next,
  * when a new year's rates are known. None once another already carries it on.
@@ -1556,16 +1565,12 @@ export function yearsToChangeFrom({
 	deductions: Deduction[];
 	thisYear: number;
 }): number[] {
-	const { name, fromYear = -Infinity, toYear } = deduction;
+	const { fromYear = -Infinity, toYear } = deduction;
 	if (toYear === undefined) {
 		const years = [thisYear, thisYear + 1].filter((year) => year > fromYear);
 		return years.length > 0 ? years : [fromYear + 1];
 	}
-	const year = toYear + 1;
-	const carriedOn = deductions.some(
-		(other) => other.fromYear === year && other.name === nameForYear({ name, year })
-	);
-	return carriedOn ? [] : [year];
+	return deductions.some((later) => carriesOn({ earlier: deduction, later })) ? [] : [toYear + 1];
 }
 
 /** What each deduction takes from a month's gross pay, in order, and what is left. */

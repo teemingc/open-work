@@ -6,6 +6,7 @@ import {
 	workedOn,
 	nowIso,
 	type FieldStamps,
+	carriesOn,
 	nameForYear,
 	orderedDeductions,
 	WorkLogSchema,
@@ -609,10 +610,13 @@ export class WorkLogStore {
 		});
 	}
 
+	/** Remove a deduction. One it took over from goes on in its place, as if never changed. */
 	removeDeduction(id: string) {
 		const index = this.data.deductions.findIndex((deduction) => deduction.id === id);
 		if (index === -1) return;
-		this.data.deductions.splice(index, 1);
+		const [later] = this.data.deductions.splice(index, 1);
+		const earlier = this.data.deductions.find((other) => carriesOn({ earlier: other, later }));
+		if (earlier) Object.assign(earlier, { toYear: later.toYear, updatedAt: nowIso() });
 		this.#bury('deduction', id);
 		this.#save();
 	}

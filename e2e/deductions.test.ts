@@ -44,16 +44,22 @@ test('changing a deduction for a new year keeps the old one and copies its bands
 
 	await expect(cards).toHaveCount(3);
 	const [old, copy, epf] = [cards.nth(0), cards.nth(1), cards.nth(2)];
-	await expect(old.getByLabel('Last year')).toHaveValue('2026');
+	await expect(old.getByText('2026 and before')).toBeVisible();
 	// Another copy for 2027 would be taxed on top of the first.
 	await expect(old.getByRole('button', { name: 'Change for a new year' })).toHaveCount(0);
 	await expect(copy).toBeFocused();
 	await expect(copy.getByLabel('Name')).toHaveValue('Income tax 2027');
-	await expect(copy.getByLabel('First year')).toHaveValue('2027');
+	await expect(copy.getByText('From 2027')).toBeVisible();
 	await expect(copy.getByLabel('From 0 up to')).toHaveValue('5000');
 	await expect(epf.getByLabel('Name')).toHaveValue('EPF');
 
 	await copy.getByLabel('Rate (%)').nth(1).fill('18');
 	await copy.getByLabel('Rate (%)').nth(1).blur();
 	await expect(old.getByLabel('Rate (%)').nth(1)).toHaveValue('19');
+
+	// Without the copy, the old one goes on, or 2027 would have no income tax.
+	await copy.getByRole('button', { name: 'Remove Income tax 2027' }).click();
+	await expect(cards).toHaveCount(2);
+	await expect(old.getByText('2026 and before')).toHaveCount(0);
+	await expect(old.getByRole('button', { name: 'Change for a new year' })).toBeVisible();
 });
