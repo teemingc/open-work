@@ -10,5 +10,10 @@ minimumReleaseAgeExclude:
   - prettier-plugin-svelte
   - svelte
   - svelte-check
+# Raised past versions with known security holes, which these packages still ask for.
+overrides:
+  '@cloudflare/vite-plugin>ws': ^8.23.4
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
+  'miniflare>ws': ^8.23.4
 patchedDependencies:
   bits-ui@2.21.0: patches/bits-ui@2.21.0.patch

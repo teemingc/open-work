@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
-	"packageManager": "pnpm@12.9.1",
+	"packageManager": "pnpm@12.31.0",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "pnpm types --check && vite build",
@@ -22,7 +22,7 @@
 	},
 	"devDependencies": {
 		"@cf-wasm/resvg": "^0.4.0",
-		"@cf-wasm/satori": "0.4.2",
+		"@cf-wasm/satori": "^0.6.0",
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
 		"@internationalized/date": "^3.12.4",
@@ -44,7 +44,7 @@
 		"bits-ui": "^2.21.0",
 		"clsx": "^2.1.1",
 		"d3-scale": "^4.0.3",
-		"eslint": "^10.15.0",
+		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.14.0",
@@ -64,7 +64,7 @@
 		"vaul-svelte": "1.0.0-next.7",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.0",
-		"wrangler": "^4.164.0"
+		"wrangler": "^4.177.0"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
