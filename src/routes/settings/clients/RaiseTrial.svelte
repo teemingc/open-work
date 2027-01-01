@@ -105,11 +105,16 @@
 	);
 	const year = $derived(yearOf(monthOf(from || today)));
 	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
-	/** A year's pay after deductions, in the currency your pay is shown in. */
+	/** Whether the take-home is a whole year's, rather than its average month. */
+	let wholeYear = $state(false);
+	/** Your pay after deductions, in the currency your pay is shown in. */
 	const takeHome = $derived.by(() => {
 		const result = raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year });
 		if (!result) return undefined;
-		const scale = exchange && shownIn.currency !== result.currency ? 1 / exchange.rate : 1;
+		// Worked out on the year, as tax is, and then averaged over its months.
+		const scale =
+			(exchange && shownIn.currency !== result.currency ? 1 / exchange.rate : 1) /
+			(wholeYear ? 1 : 12);
 		const shown = ({ gross, lines, net }: typeof result.now) => ({
 			gross: gross * scale,
 			lines: lines.map((line) => ({ ...line, amount: line.amount * scale })),
@@ -328,7 +333,25 @@
 				class="min-w-0 space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-4"
 				aria-labelledby="{client.id}-raise-take-home"
 			>
-				<h3 id="{client.id}-raise-take-home" class="font-medium">A year after deductions</h3>
+				<div class="flex min-h-7 items-center justify-between gap-3 pointer-coarse:min-h-10">
+					<h3 id="{client.id}-raise-take-home" class="font-medium">After deductions</h3>
+					{#if deductions.length > 0 && takeHome}
+						<span id="{client.id}-raise-period" class="sr-only">Show your take-home for</span>
+						<ToggleGroup.Root
+							type="single"
+							variant="outline"
+							size="sm"
+							aria-labelledby="{client.id}-raise-period"
+							bind:value={
+								() => (wholeYear ? 'year' : 'month'),
+								(period) => period && (wholeYear = period === 'year')
+							}
+						>
+							<ToggleGroup.Item value="month">A month</ToggleGroup.Item>
+							<ToggleGroup.Item value="year">A year</ToggleGroup.Item>
+						</ToggleGroup.Root>
+					{/if}
+				</div>
 				{#if deductions.length === 0}
 					<a
 						href={resolve('/settings/hours')}
@@ -354,13 +377,11 @@
 						{#if Math.round(kept.amount) === 0}
 							Your take-home stays the same.
 						{:else if kept.amount > 0}
-							You keep {money.format(kept.amount)} of the raise, or {wholePercent.format(
-								kept.share
-							)}.
+							You keep {money.format(kept.amount)}
+							{wholeYear ? 'a year' : 'a month'} of the raise, or {wholePercent.format(kept.share)}.
 						{:else}
-							Your take-home falls by {money.format(-kept.amount)}, or {wholePercent.format(
-								kept.share
-							)} of the cut.
+							Your take-home falls by {money.format(-kept.amount)}
+							{wholeYear ? 'a year' : 'a month'}, or {wholePercent.format(kept.share)} of the cut.
 						{/if}
 					</p>
 				{:else}
