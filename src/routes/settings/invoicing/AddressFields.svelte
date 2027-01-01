@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import type { Address } from '#lib/worklog.js';
+	import { countryCode, type Address } from '#lib/worklog.js';
 	import type { FullAutoFill } from 'svelte/elements';
 
 	let {
@@ -29,12 +29,8 @@
 	const fill = (token: FullAutoFill) => (own ? token : 'off');
 
 	const countryName = $derived.by(() => {
-		if (!/^[A-Z]{2}$/.test(current.country)) return undefined;
-		try {
-			return new Intl.DisplayNames(['en'], { type: 'region' }).of(current.country);
-		} catch {
-			return undefined;
-		}
+		const code = countryCode(current.country);
+		return code && new Intl.DisplayNames(['en'], { type: 'region' }).of(code);
 	});
 </script>
 

@@ -6,6 +6,7 @@
 import type { Invoice as EInvoice } from '@e-invoice-eu/core';
 import {
 	DEFAULT_LINE_ITEM,
+	countryCode,
 	invoiceDates,
 	invoiceTotals,
 	periodLabel,
@@ -34,7 +35,7 @@ function postalAddress(address: Address): Record<string, unknown> {
 		'cbc:CityName': address.city.trim(),
 		...(address.postcode.trim() && { 'cbc:PostalZone': address.postcode.trim() }),
 		...(address.region.trim() && { 'cbc:CountrySubentity': address.region.trim() }),
-		'cac:Country': { 'cbc:IdentificationCode': address.country.trim() }
+		'cac:Country': { 'cbc:IdentificationCode': countryCode(address.country) }
 	};
 }
 
