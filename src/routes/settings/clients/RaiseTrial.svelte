@@ -1,23 +1,26 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { moneyFormat } from '#lib/chart-format.js';
 	import DetailPanel from '#lib/components/DetailPanel.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { Toggle } from '#lib/components/ui/toggle/index.js';
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
 	import {
 		addMonths,
+		deductionsIn,
 		monthOf,
 		rateOn,
 		withRates,
+		yearOf,
 		type Client,
 		type WorkLogData
 	} from '#lib/worklog.js';
-	import { ArrowLeftRight, ChevronRight } from '@lucide/svelte';
-	import { raisePay, yearlyHours } from './raise';
+	import { ChevronRight } from '@lucide/svelte';
+	import { raisePay, raiseTakeHome, yearlyHours } from './raise';
 	import RaiseFigure from './RaiseFigure.svelte';
 	import RaiseRunway from './RaiseRunway.svelte';
 	import RateHistory from './RateHistory.svelte';
@@ -87,6 +90,41 @@
 	/** Whole hours with a thousands separator: "1,004". */
 	const hours = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+	const wholePercent = new Intl.NumberFormat('en-US', {
+		style: 'percent',
+		maximumFractionDigits: 0
+	});
+	/** Every client you work for, as tax is charged on the pay from all of them. */
+	const paces = $derived(
+		data.clients
+			.filter((other) => !other.archived || other.id === client.id)
+			.map((other) => ({
+				client: other,
+				hours: yearlyHours({ data, clientId: other.id, today })?.hours ?? 0
+			}))
+	);
+	const year = $derived(yearOf(monthOf(from || today)));
+	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
+	/** A year's pay after deductions, in the currency your pay is shown in. */
+	const takeHome = $derived.by(() => {
+		const result = raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year });
+		if (!result) return undefined;
+		const scale = exchange && shownIn.currency !== result.currency ? 1 / exchange.rate : 1;
+		const shown = ({ gross, lines, net }: typeof result.now) => ({
+			gross: gross * scale,
+			lines: lines.map((line) => ({ ...line, amount: line.amount * scale })),
+			net: net * scale
+		});
+		return { now: shown(result.now), then: shown(result.then) };
+	});
+	/** What the raise changes your take-home by, and the share of the raise that is. */
+	const kept = $derived.by(() => {
+		if (!takeHome) return undefined;
+		const amount = takeHome.then.net - takeHome.now.net;
+		const gross = takeHome.then.gross - takeHome.now.gross;
+		return { amount, share: gross === 0 ? 0 : amount / gross };
+	});
+
 	/** An amount already formatted without its sign, with the sign of the raise. */
 	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
 
@@ -218,22 +256,27 @@
 			class="space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-2"
 			aria-labelledby="{client.id}-raise-pay"
 		>
-			<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+			<!-- As tall as the switch with or without one, so the boxes of both sections start level. -->
+			<div class="flex min-h-7 items-center justify-between gap-3 pointer-coarse:min-h-10">
 				<h3 id="{client.id}-raise-pay" class="font-medium">Your pay</h3>
-				<!-- What a month and a year are counted from, which the figures cannot say. -->
-				{#if pace}
-					<Badge variant="outline" class="font-normal text-muted-foreground tabular-nums">
-						{#if pace.days < 365}
-							About {hours.format(pace.hours)} h a year, from {pace.days === 1
-								? 'a day'
-								: `${pace.days} days`} logged
-						{:else}
-							{hours.format(pace.hours)} h a year
-						{/if}
-					</Badge>
+				{#if exchange}
+					<span id="{client.id}-raise-currency" class="sr-only">Show your pay in</span>
+					<ToggleGroup.Root
+						type="single"
+						variant="outline"
+						size="sm"
+						aria-labelledby="{client.id}-raise-currency"
+						bind:value={
+							() => shownIn.currency,
+							(currency) => currency && (original = currency === client.currency)
+						}
+					>
+						<ToggleGroup.Item value={exchange.to}>{exchange.to}</ToggleGroup.Item>
+						<ToggleGroup.Item value={client.currency}>{client.currency}</ToggleGroup.Item>
+					</ToggleGroup.Root>
 				{/if}
 			</div>
-			<div class="@container/pay relative">
+			<div class="@container/pay">
 				<!-- In one column where half of it is too narrow for a year's pay, like "MYR 511,034". -->
 				<dl class="grid gap-px overflow-hidden rounded-lg border bg-border @xs/pay:grid-cols-2">
 					<RaiseFigure
@@ -267,26 +310,66 @@
 						/>
 					{/if}
 				</dl>
-				{#if exchange}
-					<!-- In the corner of the first figure, so the boxes of both sections start level. -->
-					<Toggle
-						variant="outline"
-						size="sm"
-						class="absolute top-2 right-2"
-						bind:pressed={original}
-					>
-						<ArrowLeftRight />
-						<span class="sr-only">Show your pay in</span>
-						{client.currency}
-					</Toggle>
-				{/if}
 			</div>
-			{#if !pace}
-				<p class="text-sm text-muted-foreground">
+			<!-- What a month and a year are counted from, which the figures cannot say. -->
+			<p class="text-sm text-muted-foreground tabular-nums">
+				{#if !pace}
 					Log four weeks of time for {client.name} to see a month and a year.
-				</p>
-			{/if}
+				{:else if pace.days < 365}
+					About {hours.format(pace.hours)} h a year, from {pace.days} days logged
+				{:else}
+					{hours.format(pace.hours)} h a year
+				{/if}
+			</p>
 		</section>
+
+		{#if pace}
+			<section
+				class="min-w-0 space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-4"
+				aria-labelledby="{client.id}-raise-take-home"
+			>
+				<h3 id="{client.id}-raise-take-home" class="font-medium">A year after deductions</h3>
+				{#if deductions.length === 0}
+					<a
+						href={resolve('/settings/hours')}
+						class="inline-block text-sm text-muted-foreground underline hover:text-foreground"
+					>
+						Add deductions like income tax
+					</a>
+				{:else if takeHome && kept}
+					<!-- Undoes the table's reach into a card's padding, so its rules line up with the history's. -->
+					<div class="px-2 sm:px-3">
+						<TakeHomeTable
+							currency={shownIn.currency}
+							soFar={takeHome.now}
+							projected={takeHome.then}
+							grossLabel={paces.filter(({ hours }) => hours > 0).length > 1
+								? 'All clients'
+								: 'Gross'}
+							earnedLabel="Now"
+							projectedLabel="New rate"
+						/>
+					</div>
+					<p class="text-sm tabular-nums">
+						{#if Math.round(kept.amount) === 0}
+							Your take-home stays the same.
+						{:else if kept.amount > 0}
+							You keep {money.format(kept.amount)} of the raise, or {wholePercent.format(
+								kept.share
+							)}.
+						{:else}
+							Your take-home falls by {money.format(-kept.amount)}, or {wholePercent.format(
+								kept.share
+							)} of the cut.
+						{/if}
+					</p>
+				{:else}
+					<p class="text-sm text-muted-foreground">
+						Your clients' pay needs an exchange rate to add up.
+					</p>
+				{/if}
+			</section>
+		{/if}
 
 		{#if client.collective && pace}
 			<RaiseRunway
@@ -320,7 +403,7 @@
 			</Button>
 		</form>
 
-		<div class={[sideBySide && '@xl/panel:col-span-2 @xl/panel:row-start-4']}>
+		<div class={[sideBySide && 'min-w-0 @xl/panel:col-start-2 @xl/panel:row-start-4']}>
 			<RateHistory {client} bind:saved {onchange} />
 		</div>
 	</div>

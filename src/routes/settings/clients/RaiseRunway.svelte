@@ -215,7 +215,9 @@
 		class="space-y-3 @xl/panel:col-start-2 @xl/panel:row-start-2"
 		aria-labelledby="{slug}-raise-runway"
 	>
-		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+		<div
+			class="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pointer-coarse:min-h-10"
+		>
 			<!-- The heading is the way to the collective's page, with a 40px hit area. -->
 			<h3 id="{slug}-raise-runway" class="font-medium">
 				<a
@@ -263,7 +265,7 @@
 					change={spentChange}
 					direction={whole}
 					from={money.format(runway.now.avgExpenses)}
-					note="against {money.format(runway.now.avgIncome)} of income"
+					note="{money.format(runway.now.avgIncome)} a month coming in"
 				/>
 			</dl>
 		{/if}

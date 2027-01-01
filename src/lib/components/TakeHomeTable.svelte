@@ -12,7 +12,10 @@
 		currency,
 		soFar,
 		projected,
-		average
+		average,
+		grossLabel = 'Gross',
+		earnedLabel = projected ? 'So far' : 'Earned',
+		projectedLabel = 'Projected'
 	}: {
 		currency: string;
 		soFar: Pay;
@@ -20,9 +23,10 @@
 		projected?: Pay;
 		/** The period's average month, where it has months to average. */
 		average?: Pay;
+		grossLabel?: string;
+		earnedLabel?: string;
+		projectedLabel?: string;
 	} = $props();
-
-	const earnedLabel = $derived(projected ? 'So far' : 'Earned');
 
 	// The table names the currency once, in its corner, so its figures fit a phone.
 	const amount = (value: number) => formatAmount(value, currency);
@@ -38,7 +42,7 @@
 				</th>
 				<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">{earnedLabel}</th>
 				{#if projected}
-					<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">Projected</th>
+					<th scope="col" class="px-2 py-2 text-right font-medium sm:px-3">{projectedLabel}</th>
 				{/if}
 				{#if average}
 					<th scope="col" class="px-2 py-2 text-right font-medium whitespace-nowrap sm:px-3">
@@ -49,10 +53,10 @@
 		</thead>
 		<tbody class="tabular-nums">
 			<tr>
-				<th scope="row" class="px-2 py-2 text-left font-normal sm:px-3">Gross</th>
+				<th scope="row" class="px-2 py-2 text-left font-normal sm:px-3">{grossLabel}</th>
 				<td data-label={earnedLabel} class="px-2 py-2 text-right sm:px-3">{amount(soFar.gross)}</td>
 				{#if projected}
-					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
+					<td data-label={projectedLabel} class="px-2 py-2 text-right sm:px-3">
 						{amount(projected.gross)}
 					</td>
 				{/if}
@@ -74,7 +78,10 @@
 						−{amount(line.amount)}
 					</td>
 					{#if projected}
-						<td data-label="Projected" class="px-2 py-2 text-right text-muted-foreground sm:px-3">
+						<td
+							data-label={projectedLabel}
+							class="px-2 py-2 text-right text-muted-foreground sm:px-3"
+						>
 							−{amount(projected.lines[index].amount)}
 						</td>
 					{/if}
@@ -90,7 +97,7 @@
 				<th scope="row" class="px-2 py-2 text-left whitespace-nowrap sm:px-3">Take-home</th>
 				<td data-label={earnedLabel} class="px-2 py-2 text-right sm:px-3">{amount(soFar.net)}</td>
 				{#if projected}
-					<td data-label="Projected" class="px-2 py-2 text-right sm:px-3">
+					<td data-label={projectedLabel} class="px-2 py-2 text-right sm:px-3">
 						{amount(projected.net)}
 					</td>
 				{/if}
