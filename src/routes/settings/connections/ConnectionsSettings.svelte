@@ -16,8 +16,9 @@
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { Check, CircleAlert, CircleCheck } from '@lucide/svelte';
 	import { isHttpError } from '@sveltejs/kit';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import ChipInput from './ChipInput.svelte';
+	import GoogleDrive from './GoogleDrive.svelte';
 
 	let { data }: { data: { settings: Settings; store: WorkLogStore } } = $props();
 
@@ -30,6 +31,13 @@
 	const fields = saveSettings.fields;
 	const values = $derived(fields.value());
 	const repositories = $state(untrack(() => [...data.settings.repositories]));
+
+	// The chips are a copy, so they follow settings synced from another device by hand.
+	onMount(() =>
+		data.store.onReplace(() => {
+			repositories.splice(0, repositories.length, ...data.store.settings.repositories);
+		})
+	);
 
 	let verifying = $state(false);
 	let githubMessage = $state<{ ok: boolean; text: string } | undefined>();
@@ -126,6 +134,8 @@
 				{/if}
 			</div>
 		</SettingsSection>
+
+		<GoogleDrive store={data.store} />
 
 		<SettingsSection
 			title="GitHub"

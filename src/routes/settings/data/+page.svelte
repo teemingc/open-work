@@ -7,13 +7,10 @@
 <svelte:head>
 	<title>Data · Settings · Open Work</title>
 	<meta property="og:title" content="Data · Settings · Open Work" />
-	<meta
-		name="description"
-		content="Keep the work log in Google Drive, back it up with your settings, or delete everything."
-	/>
+	<meta name="description" content="Back up, restore or delete your work log and settings." />
 	<meta
 		property="og:description"
-		content="Keep the work log in Google Drive, back it up with your settings, or delete everything."
+		content="Back up, restore or delete your work log and settings."
 	/>
 </svelte:head>
 
@@ -22,6 +19,6 @@
 	<DataSettings store={(await openWorkLogWithSettings()).store} />
 
 	{#snippet pending()}
-		<SettingsSkeleton label="Loading data" heights={['h-23', 'h-23', 'h-9']} />
+		<SettingsSkeleton label="Loading data" heights={['h-23', 'h-9']} />
 	{/snippet}
 </svelte:boundary>

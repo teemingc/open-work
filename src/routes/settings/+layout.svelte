@@ -3,14 +3,17 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
+	import { googleAccount, loadGoogleAccount } from '#lib/drive-sync.svelte.js';
 	import { getMe } from '#lib/opencollective.remote.js';
 	import { saveSettings } from '#lib/settings.remote.js';
+	import { hasSession } from '#lib/session.remote.js';
 	import { settingsStatus } from '#lib/settings-status.svelte.js';
-	import { ArrowLeft, Check, ChevronDown, CircleAlert } from '@lucide/svelte';
+	import { ArrowLeft, Check, ChevronDown, CircleAlert, LogOut } from '@lucide/svelte';
 	import type { ResolvedPathname } from '$app/types';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { fade } from 'svelte/transition';
+	import SignOut from './SignOut.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -27,6 +30,12 @@
 	const meQuery = getMe();
 	/** Connections is where Open Collective is connected, so it carries the header's dot. */
 	const needsSetup = $derived(meQuery.current === null);
+
+	onMount(loadGoogleAccount);
+
+	/** The cookies say so before Open Collective or Google answer. */
+	const signedIn = $derived(!!hasSession().current || !!meQuery.current || !!googleAccount());
+	let signOutOpen = $state(false);
 
 	/** Where you came from, named as the header names it. */
 	const PAGES = [
@@ -135,6 +144,17 @@
 			</li>
 		{/each}
 	</ul>
+	{#if signedIn}
+		<div class="mt-1 border-t pt-1">
+			<button
+				type="button"
+				class="flex min-h-9 w-full items-center gap-2 rounded-r-md border-l-2 border-transparent px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-10"
+				onclick={() => (signOutOpen = true)}
+			>
+				<LogOut size={15} class="shrink-0" /> Sign out
+			</button>
+		</div>
+	{/if}
 {/snippet}
 
 <!--
@@ -172,3 +192,5 @@
 
 	<div class="@container/settings min-w-0" {@attach revealLinked}>{@render children()}</div>
 </div>
+
+<SignOut bind:open={signOutOpen} />

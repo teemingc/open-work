@@ -34,7 +34,7 @@ test('there is nothing to sign out of until you sign in', async ({ page }) => {
 	await page.route('**/_app/remote/*/getDriveStatus', (route) =>
 		route.fulfill(remoteResult({ available: true, account: null }))
 	);
-	await page.goto('/settings/data');
+	await page.goto('/settings/connections');
 	await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 });
@@ -79,4 +79,19 @@ test('when Drive cannot be reached, nothing is cleared until you say so', async 
 	await dialog.getByRole('button', { name: 'Clear anyway' }).click();
 	await expect(dialog.getByRole('heading', { name: 'Signed out of Open Work' })).toBeVisible();
 	expect(calls).toContain('clear');
+});
+
+test('disconnecting Google Drive leaves nothing to sign out of', async ({ page }) => {
+	await signInToGoogle(page);
+	let session = true;
+	await page.route('**/_app/remote/*/hasSession*', (route) => route.fulfill(remoteResult(session)));
+	await page.route('**/api/auth/sign-out', (route) => {
+		session = false;
+		return route.fulfill({ json: { success: true } });
+	});
+	await page.goto('/settings/connections');
+	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Disconnect' }).click();
+	await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 });

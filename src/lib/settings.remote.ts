@@ -58,6 +58,7 @@ export const saveSettings = form(
 export const disconnect = form(async () => {
 	clearToken(getRequestEvent().cookies);
 	void getMe().refresh();
+	void hasSession().refresh();
 });
 
 /**

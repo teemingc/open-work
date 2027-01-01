@@ -2,31 +2,18 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import SettingsSection from '#lib/components/SettingsSection.svelte';
-	import {
-		driveSync,
-		googleAccount,
-		loadGoogleAccount,
-		type DriveSync
-	} from '#lib/drive-sync.svelte.js';
+	import { driveSync, googleAccount, type DriveSync } from '#lib/drive-sync.svelte.js';
 	import { forgetThisBrowser } from '#lib/forget-browser.js';
 	import { openWorkLogWithSettings } from '#lib/open-work-log.js';
 	import { clearAllData } from '#lib/settings.remote.js';
-	import { getMe } from '#lib/opencollective.remote.js';
-	import { hasSession } from '#lib/session.remote.js';
-	import { CircleAlert, LogOut } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { CircleAlert } from '@lucide/svelte';
 
-	const meQuery = getMe();
-	const openCollective = $derived(!!meQuery.current);
-
-	onMount(loadGoogleAccount);
+	let { open = $bindable() }: { open: boolean } = $props();
 
 	const google = $derived(!!googleAccount());
 
 	const form = clearAllData.for('sign-out');
 
-	let open = $state(false);
 	let error = $state<string>();
 	/** Drive could not take your latest changes, and you were told so. */
 	let unsynced = $state(false);
@@ -78,17 +65,6 @@
 		signedOutOfGoogle = false;
 	}
 </script>
-
-<!-- The cookies say so in the first render, before Open Collective or Google answer. -->
-{#if (await hasSession()) || openCollective || google}
-	<SettingsSection title="Sign out" description="Signs you out and clears this browser.">
-		<div>
-			<Button variant="outline" class="w-full @md/settings:w-auto" onclick={() => (open = true)}>
-				<LogOut /> Sign out
-			</Button>
-		</div>
-	</SettingsSection>
-{/if}
 
 <Dialog.Root bind:open={() => open, (value) => !value && close()}>
 	<Dialog.Content>

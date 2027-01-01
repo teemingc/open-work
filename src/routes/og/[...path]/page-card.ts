@@ -59,13 +59,12 @@ export const PAGES: Record<string, { title: string; description: string; motif: 
 	},
 	'settings/connections': {
 		title: 'Connections',
-		description: 'Connect Open Collective and find your work on GitHub.',
+		description: 'Connect Open Collective, Google Drive and GitHub.',
 		motif: 'tiles'
 	},
 	'settings/data': {
 		title: 'Data',
-		description:
-			'Keep the work log in Google Drive, back it up with your settings, or delete everything.',
+		description: 'Back up, restore or delete your work log and settings.',
 		motif: 'tiles'
 	},
 	privacy: {

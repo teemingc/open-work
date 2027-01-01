@@ -258,9 +258,12 @@ export class WorkLogStore {
 		return this.#writes;
 	}
 
-	/** Calls back after another copy replaces this one, from Drive or a backup. */
-	onReplace(listener: () => void) {
+	/** Calls back after another copy replaces this one, from Drive or a backup. Returns a cleanup function. */
+	onReplace(listener: () => void): () => void {
 		this.#replacedListeners.push(listener);
+		return () => {
+			this.#replacedListeners = this.#replacedListeners.filter((other) => other !== listener);
+		};
 	}
 
 	#save() {
