@@ -7,10 +7,11 @@ import {
 	monthEnd,
 	monthsBetween,
 	unpaidTotals,
+	withRecurringIncome,
 	type Forecast
 } from '#lib/financials.js';
 import { givingYear, recipientCount, toRecipients, type Recipient } from '#lib/grants.js';
-import type { CollectiveStats } from '#lib/collective-stats.remote.js';
+import type { CollectiveStats, IncomeSources } from '#lib/collective-stats.remote.js';
 import {
 	BORDER,
 	DESTRUCTIVE,
@@ -55,10 +56,11 @@ interface Outlook {
 interface Projection {
 	now: Date;
 	available: number;
-	result: Forecast;
+	/** Missing while the contributions it rests on are still being fetched. */
+	result: Forecast | undefined;
 }
 
-function project(stats: CollectiveStats): Projection {
+function project(stats: CollectiveStats, income: IncomeSources | undefined): Projection {
 	const now = new Date(stats.fetchedAt);
 	const balance = stats.months.at(-1)?.balance ?? 0;
 	// Approved expenses are taken out first, as on the dashboard.
@@ -66,7 +68,15 @@ function project(stats: CollectiveStats): Projection {
 	return {
 		now,
 		available,
-		result: forecast({ months: stats.months, basis: BASIS, now, start: available })
+		// On recurring income alone, as on the dashboard, so one big gift does not stretch the runway.
+		result:
+			income &&
+			forecast({
+				months: withRecurringIncome({ months: stats.months, contributions: income.months }),
+				basis: BASIS,
+				now,
+				start: available
+			})
 	};
 }
 
@@ -75,7 +85,7 @@ function outlook(stats: CollectiveStats, { now, available, result }: Projection)
 	const money = (amount: number) =>
 		formatMoney(Math.round(amount), stats.currency).replace(/\.00$/, '');
 
-	if (result.zeroDate) {
+	if (result?.zeroDate) {
 		const months = monthsBetween(now, result.zeroDate);
 		const years = Math.floor(months / 12);
 		// Said as how long it is funded for rather than when the money runs out: the picture invites
@@ -88,7 +98,7 @@ function outlook(stats: CollectiveStats, { now, available, result }: Projection)
 			after: '.'
 		};
 	}
-	if (result.basis === 0 || result.avgNet <= 0) {
+	if (!result?.basis || result.avgNet <= 0) {
 		return { before: 'has', figure: money(available), after: ' available.' };
 	}
 	return {
@@ -98,8 +108,17 @@ function outlook(stats: CollectiveStats, { now, available, result }: Projection)
 	};
 }
 
-export function collectiveCard(stats: CollectiveStats, image: string | undefined): VNode {
-	const projection = project(stats);
+export function collectiveCard({
+	stats,
+	income,
+	image
+}: {
+	stats: CollectiveStats;
+	/** Without it the card says what is available and forecasts nothing. */
+	income: IncomeSources | undefined;
+	image: string | undefined;
+}): VNode {
+	const projection = project(stats, income);
 	const { before, figure, after } = outlook(stats, projection);
 
 	// One sentence, read in a glance: who, then how they are doing, with the logo just above it. The
@@ -294,10 +313,10 @@ function chart(stats: CollectiveStats, { now, available, result }: Projection): 
 		.map((m) => ({ date: m.partial ? now : monthEnd(m.key), balance: m.balance }));
 	if (history.length < 2) return [];
 	// The full span ahead, as on the dashboard, but ending where the money runs out within it.
-	const horizon = forecastDates({ now, horizon: AHEAD }).at(-1) ?? now;
-	const ahead = result.points.filter((p) => p.date <= horizon);
+	const horizon = (result && forecastDates({ now, horizon: AHEAD }).at(-1)) ?? now;
+	const ahead = result?.points.filter((p) => p.date <= horizon) ?? [];
 	const projection = [{ date: now, balance: available }, ...ahead.slice(1)];
-	const end = result.zeroDate && result.zeroDate < horizon ? result.zeroDate : horizon;
+	const end = result?.zeroDate && result.zeroDate < horizon ? result.zeroDate : horizon;
 
 	const key = (date: Date) => date.toISOString().slice(0, 7);
 	const byMonth = new Map([
@@ -355,7 +374,7 @@ function chart(stats: CollectiveStats, { now, available, result }: Projection): 
 		<path d="${yearBefore}" fill="none" stroke="${MUTED}" stroke-width="3" stroke-dasharray="5 7.5"/>
 		<path d="${line}" fill="none" stroke="${NAVY}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 		</g>
-		<line x1="${today}" y1="0" x2="${today}" y2="${BAND}" stroke="${MUTED}" stroke-opacity="0.6" stroke-width="3" stroke-dasharray="5 7.5"/>
+		${result ? `<line x1="${today}" y1="0" x2="${today}" y2="${BAND}" stroke="${MUTED}" stroke-opacity="0.6" stroke-width="3" stroke-dasharray="5 7.5"/>` : ''}
 	</svg>`;
 	return [
 		h('img', {

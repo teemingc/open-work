@@ -8,7 +8,7 @@ import { env, waitUntil } from 'cloudflare:workers';
 import type { Font } from '@cf-wasm/satori';
 import { collectiveImageVersion } from '#lib/share-image.js';
 import { isFund } from '#lib/grants.js';
-import { getCollectiveStats } from '#lib/collective-stats.remote.js';
+import { getCollectiveStats, getIncomeSources } from '#lib/collective-stats.remote.js';
 import type { RequestHandler } from './$types';
 import { collectiveCard, fundCard, given, logo } from './collective-card';
 import { HEIGHT, WIDTH } from './draw';
@@ -68,6 +68,19 @@ async function storeCard(slug: string, version: string, png: Uint8Array): Promis
 	}
 }
 
+/**
+ * How long a card waits for a collective's contributions, which can take far longer the first time.
+ * They go on being fetched after that, and are there for the next card.
+ */
+const INCOME_WAIT_MS = 5000;
+
+async function incomeInTime(slug: string) {
+	return Promise.race([
+		getIncomeSources(slug).catch(() => undefined),
+		new Promise<undefined>((resolve) => setTimeout(resolve, INCOME_WAIT_MS))
+	]);
+}
+
 export const GET: RequestHandler = async ({ params, url }) => {
 	const path = params.path.replace(/\/+$/, '').toLowerCase();
 	// Cloudflare's shared cache, missing outside a Worker.
@@ -99,14 +112,16 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	const [stats, image] = slug
 		? await Promise.all([getCollectiveStats(slug).catch(() => undefined), logo(slug)])
 		: [];
+	const fund = !!stats && isFund(stats);
+	const income = slug && stats && !fund ? await incomeInTime(slug) : undefined;
 	const page = PAGES[path];
 	const element = !stats
 		? page
 			? pageCard(page)
 			: homeCard()
-		: isFund(stats)
+		: fund
 			? fundCard(stats, image, await given(stats))
-			: collectiveCard(stats, image);
+			: collectiveCard({ stats, income, image });
 
 	// Loaded here, as Node can't load the Worker builds' WebAssembly when SvelteKit analyses the build.
 	const [{ satori }, { Resvg }] = await Promise.all([
@@ -116,7 +131,8 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	const svg = await satori(element, { width: WIDTH, height: HEIGHT, fonts: await loadFonts() });
 	const png = (await Resvg.async(svg)).render().asPng() as Uint8Array<ArrayBuffer>;
 
-	if (slug && stats) {
+	// Without its contributions a card has no forecast, so the next one is drawn soon.
+	if (slug && stats && (fund || income)) {
 		// Kept only when asked for by its version, which was just found missing, so it is written once.
 		if (requested === collectiveImageVersion(stats)) {
 			waitUntil(storeCard(slug, requested, png));
