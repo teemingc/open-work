@@ -219,7 +219,8 @@ export class Draft {
 			status,
 			sentOn: status === 'draft' ? undefined : (saved?.sentOn ?? today),
 			dueOn: status === 'draft' ? undefined : saved?.dueOn,
-			paidOn: status === 'paid' ? saved?.paidOn : undefined
+			paidOn: status === 'paid' ? saved?.paidOn : undefined,
+			paidAmount: status === 'paid' ? saved?.paidAmount : undefined
 		};
 	}
 
