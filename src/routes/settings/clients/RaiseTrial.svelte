@@ -71,12 +71,23 @@
 	/** An amount already formatted without its sign, with the sign of the raise. */
 	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
 
-	/** An amount of your pay in the currency earnings are also shown in, unless the client pays in it. */
-	function inSecondCurrency(amount: number, format: (amount: number, currency: string) => string) {
+	/** Your pay and its change in the currency earnings are also shown in, unless the client pays in it. */
+	function inSecondCurrency({
+		amount,
+		change,
+		format
+	}: {
+		amount: number;
+		change: number;
+		format: (amount: number, currency: string) => string;
+	}) {
 		const to = data.exchange?.to;
 		if (!to || to === client.currency) return undefined;
-		const total = converted({ data, amounts: { [client.currency]: amount } });
-		return total === undefined ? undefined : format(total, to);
+		const inTo = (amount: number) => converted({ data, amounts: { [client.currency]: amount } });
+		const value = inTo(amount);
+		const more = inTo(Math.abs(change));
+		if (value === undefined || more === undefined) return undefined;
+		return { value: format(value, to), change: signed(format(more, to)) };
 	}
 	const wholeMoney = (amount: number, currency: string) => moneyFormat(currency).format(amount);
 
@@ -229,7 +240,11 @@
 					good="up"
 					label="An hour"
 					value={formatMoney(newRate, client.currency)}
-					converted={inSecondCurrency(newRate, formatMoney)}
+					converted={inSecondCurrency({
+						amount: newRate,
+						change: pay.increase,
+						format: formatMoney
+					})}
 					change="{signed(formatMoney(Math.abs(pay.increase), client.currency))}{pay.change ===
 					undefined
 						? ''
@@ -242,7 +257,11 @@
 						good="up"
 						label="A month"
 						value={money.format(pay.yearThen / 12)}
-						converted={inSecondCurrency(pay.yearThen / 12, wholeMoney)}
+						converted={inSecondCurrency({
+							amount: pay.yearThen / 12,
+							change: pay.monthly,
+							format: wholeMoney
+						})}
 						change={signed(money.format(Math.abs(pay.monthly)))}
 						direction={Math.round(pay.monthly)}
 						from={money.format(pay.yearNow / 12)}
@@ -251,7 +270,11 @@
 						good="up"
 						label="A year"
 						value={money.format(pay.yearThen)}
-						converted={inSecondCurrency(pay.yearThen, wholeMoney)}
+						converted={inSecondCurrency({
+							amount: pay.yearThen,
+							change: pay.yearThen - pay.yearNow,
+							format: wholeMoney
+						})}
 						change={signed(money.format(Math.abs(pay.yearThen - pay.yearNow)))}
 						direction={Math.round(pay.yearThen - pay.yearNow)}
 						from={money.format(pay.yearNow)}

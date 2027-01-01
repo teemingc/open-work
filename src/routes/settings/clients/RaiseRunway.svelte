@@ -230,21 +230,16 @@
 					direction={runwayChange.direction}
 					from={runway.now.zeroDate ? fundedUntil(runway.now.zeroDate) : 'no end date'}
 				/>
+				<!-- With the income it is set against, as a net figure would repeat the same change. -->
 				<RaiseFigure
+					wide
 					good="down"
 					label="Spent a month"
 					value={money.format(runway.now.avgExpenses + monthly)}
 					change={spentChange}
 					direction={whole}
 					from={money.format(runway.now.avgExpenses)}
-				/>
-				<RaiseFigure
-					good="up"
-					label="Net a month"
-					value={signed(runway.now.avgNet - monthly)}
-					change={signed(-monthly)}
-					direction={-whole}
-					from={signed(runway.now.avgNet)}
+					note="against {money.format(runway.now.avgIncome)} of income"
 				/>
 			</dl>
 		{/if}
