@@ -432,7 +432,6 @@ export function backerStatus({
 	return days <= GRACE_DAYS.YEARLY ? 'Yearly' : 'Stopped';
 }
 
-/** How many backers started or stopped recurring contributions in one month. */
 /** A backer as a tooltip names them: their name, and their avatar or logo if they have one. */
 export interface Backer {
 	slug: string;
@@ -440,6 +439,7 @@ export interface Backer {
 	imageUrl: string | null;
 }
 
+/** How many backers started or stopped recurring contributions in one month. */
 export interface RecurringChange {
 	/** YYYY-MM */
 	month: string;
@@ -603,10 +603,6 @@ export function paidTo({
 	return paid;
 }
 
-/**
- * The accounts with the most money in `months` (all months if omitted), biggest first.
- * Everyone past `limit` is summed into one row with an empty slug.
- */
 /** Each account's total in the given months, biggest first. */
 export function accountTotals({
 	rows,
@@ -626,6 +622,10 @@ export function accountTotals({
 	return [...bySlug.values()].sort((a, b) => b.amount - a.amount);
 }
 
+/**
+ * The accounts with the most money in `months` (all months if omitted), biggest first.
+ * Everyone past `limit` is summed into one row with an empty slug.
+ */
 export function topAccounts({
 	rows,
 	months,

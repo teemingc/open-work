@@ -1703,27 +1703,44 @@ export function yearsToChangeFrom({
 	return years.length > 0 ? years : [fromYear + 1];
 }
 
-/** What each deduction takes from a month's gross pay, in order, and what is left. */
-export function takeHome({ gross, deductions }: { gross: number; deductions: Deduction[] }): {
-	lines: { deduction: Deduction; amount: number }[];
-	net: number;
-} {
+/** What each deduction takes from a gross pay, in order, and what is left. */
+function deduct({
+	gross,
+	months,
+	perYear,
+	deductions
+}: {
+	gross: number;
+	/** The months the pay is for, as a fixed amount is taken in each. */
+	months: number;
+	/** How many of this pay make the year that yearly bands are taken from. */
+	perYear: number;
+	deductions: Deduction[];
+}): { lines: { deduction: Deduction; amount: number }[]; net: number } {
 	let left = gross;
 	const lines = orderedDeductions(deductions).map((deduction) => {
 		const base = deduction.base === 'remaining' ? left : gross;
+		const { bands = [] } = deduction;
 		const raw =
 			deduction.kind === 'percent'
 				? (base * (deduction.rate ?? 0)) / 100
 				: deduction.kind === 'fixed'
-					? (deduction.amount ?? 0)
+					? (deduction.amount ?? 0) * months
 					: deduction.yearly
-						? bandsTax({ income: base * 12, bands: deduction.bands ?? [] }) / 12
-						: bandsTax({ income: base, bands: deduction.bands ?? [] });
+						? bandsTax({ income: base * perYear, bands }) / perYear
+						: months > 0
+							? bandsTax({ income: base / months, bands }) * months
+							: 0;
 		const amount = round2(Math.max(0, raw));
 		left = round2(left - amount);
 		return { deduction, amount };
 	});
 	return { lines, net: left };
+}
+
+/** What each deduction takes from a month's gross pay, in order, and what is left. */
+export function takeHome({ gross, deductions }: { gross: number; deductions: Deduction[] }) {
+	return deduct({ gross, months: 1, perYear: 12, deductions });
 }
 
 /** A year's months from the first one logged, like "2026-10". */
@@ -2087,25 +2104,8 @@ export function yearTakeHome({
 	gross: number;
 	months: number;
 	deductions: Deduction[];
-}): { lines: { deduction: Deduction; amount: number }[]; net: number } {
-	let left = gross;
-	const lines = orderedDeductions(deductions).map((deduction) => {
-		const base = deduction.base === 'remaining' ? left : gross;
-		const raw =
-			deduction.kind === 'percent'
-				? (base * (deduction.rate ?? 0)) / 100
-				: deduction.kind === 'fixed'
-					? (deduction.amount ?? 0) * months
-					: deduction.yearly
-						? bandsTax({ income: base, bands: deduction.bands ?? [] })
-						: months > 0
-							? bandsTax({ income: base / months, bands: deduction.bands ?? [] }) * months
-							: 0;
-		const amount = round2(Math.max(0, raw));
-		left = round2(left - amount);
-		return { deduction, amount };
-	});
-	return { lines, net: left };
+}) {
+	return deduct({ gross, months, perYear: 1, deductions });
 }
 
 /** A year's hours against what you expected, and its earnings, from the first month you logged. */

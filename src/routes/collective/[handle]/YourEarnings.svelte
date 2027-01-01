@@ -13,6 +13,7 @@
 		periodPhrase
 	} from '#lib/chart-format.js';
 	import { lastMonthKeys, transactionsUrl, type Payout, type Unpaid } from '#lib/financials.js';
+	import LazyChart from '#lib/components/LazyChart.svelte';
 	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
@@ -82,7 +83,6 @@
 		paid: { label: 'Paid', color: 'var(--color-chart-expenses)' },
 		unpaid: { label: 'Not paid yet', color: 'var(--color-chart-expenses-muted)' }
 	} satisfies ChartConfig;
-	import LazyChart from '#lib/components/LazyChart.svelte';
 </script>
 
 {#snippet row({ value, name, item }: { value: unknown; name: string; item: { color?: string } })}

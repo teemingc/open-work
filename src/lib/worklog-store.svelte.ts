@@ -129,6 +129,18 @@ function openDatabase(): Promise<IDBDatabase> {
 	return database;
 }
 
+/** Changes the stored log, and resolves once the change is kept. */
+async function write(change: (log: IDBObjectStore) => void): Promise<void> {
+	const db = await openDatabase();
+	const transaction = db.transaction(DB_STORE, 'readwrite');
+	change(transaction.objectStore(DB_STORE));
+	await new Promise<void>((resolve, reject) => {
+		transaction.oncomplete = () => resolve();
+		transaction.onerror = () => reject(transaction.error);
+		transaction.onabort = () => reject(transaction.error);
+	});
+}
+
 /**
  * IndexedDB: no 5MB cap like localStorage, and reads and writes never block the page. The
  * whole log is one record; a year of work is a few hundred kilobytes.
@@ -153,25 +165,11 @@ export const indexedDbBackend: WorkLogBackend = {
 		return data;
 	},
 	async save(data) {
-		const db = await openDatabase();
-		const transaction = db.transaction(DB_STORE, 'readwrite');
-		transaction.objectStore(DB_STORE).put(data, DB_KEY);
-		await new Promise<void>((resolve, reject) => {
-			transaction.oncomplete = () => resolve();
-			transaction.onerror = () => reject(transaction.error);
-			transaction.onabort = () => reject(transaction.error);
-		});
+		await write((log) => log.put(data, DB_KEY));
 		tabs().postMessage('saved' satisfies TabChange);
 	},
 	async clear() {
-		const db = await openDatabase();
-		const transaction = db.transaction(DB_STORE, 'readwrite');
-		transaction.objectStore(DB_STORE).delete(DB_KEY);
-		await new Promise<void>((resolve, reject) => {
-			transaction.oncomplete = () => resolve();
-			transaction.onerror = () => reject(transaction.error);
-			transaction.onabort = () => reject(transaction.error);
-		});
+		await write((log) => log.delete(DB_KEY));
 		try {
 			localStorage.removeItem(LEGACY_STORAGE_KEY);
 			localStorage.removeItem(LEGACY_HIDDEN_TASKS_KEY);
@@ -322,50 +320,46 @@ export class WorkLogStore {
 
 	/* Entries */
 
+	/** Put an entry where it goes in date and start-time order. */
+	#insertEntry(entry: WorkLogEntry) {
+		this.data.entries.splice(insertionIndex({ entries: this.data.entries, entry }), 0, entry);
+	}
+
+	/** Take an entry out of the log, if it is there. */
+	#takeEntry(id: string): WorkLogEntry | undefined {
+		const index = this.data.entries.findIndex((entry) => entry.id === id);
+		return index === -1 ? undefined : this.data.entries.splice(index, 1)[0];
+	}
+
 	addEntry(entry: Omit<WorkLogEntry, 'id' | 'updatedAt'>): WorkLogEntry {
 		const created = { ...entry, id: crypto.randomUUID(), updatedAt: nowIso() };
 		this.#showTasks(entry.items);
-		this.data.entries.splice(
-			insertionIndex({ entries: this.data.entries, entry: created }),
-			0,
-			created
-		);
+		this.#insertEntry(created);
 		this.#save();
 		return created;
 	}
 
 	updateEntry(entry: WorkLogEntry) {
-		const index = this.data.entries.findIndex((other) => other.id === entry.id);
-		if (index === -1) return;
-		const previous = this.data.entries[index];
+		const previous = this.#takeEntry(entry.id);
+		if (!previous) return;
 		const updated = { ...entry, updatedAt: nowIso() };
 		// The form knows nothing of it, so an edit that keeps the day keeps it after midnight.
 		if (previous.afterMidnight && previous.date === entry.date && !('afterMidnight' in entry)) {
 			updated.afterMidnight = true;
 		}
 		this.#showTasks(entry.items);
-		this.data.entries.splice(index, 1);
-		this.data.entries.splice(
-			insertionIndex({ entries: this.data.entries, entry: updated }),
-			0,
-			updated
-		);
+		this.#insertEntry(updated);
 		this.#save();
 	}
 
 	/** Log several entries on another day at once, keeping their times. */
 	moveEntries({ ids, date }: { ids: string[]; date: string }) {
 		for (const id of ids) {
-			const index = this.data.entries.findIndex((other) => other.id === id);
-			if (index === -1) continue;
-			const [entry] = this.data.entries.splice(index, 1);
+			const entry = this.#takeEntry(id);
+			if (!entry) continue;
 			const moved: WorkLogEntry = { ...entry, date, updatedAt: nowIso() };
 			delete moved.afterMidnight;
-			this.data.entries.splice(
-				insertionIndex({ entries: this.data.entries, entry: moved }),
-				0,
-				moved
-			);
+			this.#insertEntry(moved);
 		}
 		this.#save();
 	}
@@ -376,9 +370,8 @@ export class WorkLogStore {
 	 */
 	countTowardDayBefore({ ids, dayBefore }: { ids: string[]; dayBefore: boolean }) {
 		for (const id of ids) {
-			const index = this.data.entries.findIndex((other) => other.id === id);
-			if (index === -1) continue;
-			const [entry] = this.data.entries.splice(index, 1);
+			const entry = this.#takeEntry(id);
+			if (!entry) continue;
 			const day = workedOn(entry);
 			const moved: WorkLogEntry = { ...entry, date: day, updatedAt: nowIso() };
 			delete moved.afterMidnight;
@@ -386,19 +379,13 @@ export class WorkLogStore {
 				moved.date = addDays(day, -1);
 				moved.afterMidnight = true;
 			}
-			this.data.entries.splice(
-				insertionIndex({ entries: this.data.entries, entry: moved }),
-				0,
-				moved
-			);
+			this.#insertEntry(moved);
 		}
 		this.#save();
 	}
 
 	removeEntry(id: string) {
-		const index = this.data.entries.findIndex((entry) => entry.id === id);
-		if (index === -1) return;
-		this.data.entries.splice(index, 1);
+		if (!this.#takeEntry(id)) return;
 		this.#bury('entry', id);
 		this.#save();
 	}
@@ -414,7 +401,7 @@ export class WorkLogStore {
 			existing.updatedAt = nowIso();
 		} else {
 			const entry = { id: crypto.randomUUID(), date, clientId, items, updatedAt: nowIso() };
-			this.data.entries.splice(insertionIndex({ entries: this.data.entries, entry }), 0, entry);
+			this.#insertEntry(entry);
 		}
 		this.#save();
 	}
@@ -485,8 +472,10 @@ export class WorkLogStore {
 		return saved;
 	}
 
-	/** Move an invoice on to sent or paid, noting the day, or back to an earlier status. */
-	/** `dueOn` is kept from when the invoice is first sent, so later payment days leave it be. */
+	/**
+	 * Move an invoice on to sent or paid, noting the day, or back to an earlier status. `dueOn` is
+	 * kept from when the invoice is first sent, so later payment days leave it be.
+	 */
 	setInvoiceStatus({
 		id,
 		status,

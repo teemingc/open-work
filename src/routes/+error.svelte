@@ -6,9 +6,9 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	const notFound = $derived(page.status === 404);
-	/** What went wrong in a few words. A page that did not load says so already, so this names the side at fault. */
 	/** A collective page that exists, for a collective that does not. */
 	const noCollective = $derived(notFound && !!page.route.id?.startsWith('/collective'));
+	/** What went wrong in a few words. A page that did not load says so already, so this names the side at fault. */
 	const heading = $derived(
 		noCollective
 			? 'Collective not found'

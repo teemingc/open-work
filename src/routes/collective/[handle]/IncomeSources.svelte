@@ -20,6 +20,8 @@
 	import BackerWaffle from './BackerWaffle.svelte';
 	import LogoMark from './LogoMark.svelte';
 	import { stackMarks } from './mark-stack.js';
+	import LazyChart from '#lib/components/LazyChart.svelte';
+	import YearOnYearLegend from './YearOnYearLegend.svelte';
 	import MoneyRow from '#lib/components/MoneyRow.svelte';
 	import { getGivingNow, type IncomeSources } from '#lib/collective-stats.remote.js';
 
@@ -54,7 +56,6 @@
 	let legendHeight = $state(20);
 
 	const CONTRIBUTION_KINDS = ['CONTRIBUTION', 'ADDED_FUNDS', 'BALANCE_TRANSFER'];
-	/** Gave the most, then less, then least: fading shades of the income colour. */
 	/** The others' size tiers as recurring and one-off giving, recurring first, each with its totals. */
 	function givingGroups(tiers: SizeTier[]) {
 		return [true, false]
@@ -248,8 +249,6 @@
 		started: { label: 'Started', color: 'var(--color-chart-income)' },
 		stopped: { label: 'Stopped', color: 'var(--color-chart-expenses)' }
 	} satisfies ChartConfig;
-	import LazyChart from '#lib/components/LazyChart.svelte';
-	import YearOnYearLegend from './YearOnYearLegend.svelte';
 </script>
 
 <!--

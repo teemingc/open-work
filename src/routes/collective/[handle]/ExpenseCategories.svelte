@@ -13,6 +13,7 @@
 		periodPhrase
 	} from '#lib/chart-format.js';
 	import { categoriesByMonth, transactionsUrl, type Payout } from '#lib/financials.js';
+	import LazyChart from '#lib/components/LazyChart.svelte';
 	import MoneyRow from '#lib/components/MoneyRow.svelte';
 
 	let {
@@ -93,7 +94,6 @@
 	const link = new TooltipLink(({ month }: { month: string }) =>
 		transactionsUrl({ slug, month, kinds: ['EXPENSE'] })
 	);
-	import LazyChart from '#lib/components/LazyChart.svelte';
 </script>
 
 {#snippet row({

@@ -397,8 +397,6 @@ async function throughOwnFunds({
 	};
 }
 
-// `net: true` takes fees out of what was received and adds payment processor fees to what was
-// spent, so each month's balance change is exactly income minus expenses.
 /** Stops with a not-found page that names the collective asked for. */
 function missing(slug: string): never {
 	error(404, `There is no collective called "${slug}" on Open Collective.`);
@@ -428,6 +426,8 @@ const COMMITMENTS_QUERY = /* GraphQL */ `
 	}
 `;
 
+// `net: true` takes fees out of what was received and adds payment processor fees to what was
+// spent, so each month's balance change is exactly income minus expenses.
 const STATS_QUERY = /* GraphQL */ `
 	query CollectiveStats($slug: String!, $from: DateTime!, $limit: Int!) {
 		account(slug: $slug) {

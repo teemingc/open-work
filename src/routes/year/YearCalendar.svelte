@@ -4,6 +4,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
 	import { dayStatus, HEAT, heatShade, onTarget } from '#lib/heat.js';
+	import { SquareTouch } from '#lib/square-touch.js';
 	import { dayHabits, type YearSummary } from '#lib/worklog.js';
 
 	let {
@@ -103,12 +104,7 @@
 			})
 	);
 
-	/**
-	 * A finger has no hover, so a touch shows a day's tooltip and leaves it up until the next touch
-	 * lands somewhere else. The last touch on a square is kept to tell it from one anywhere else, with
-	 * what hides the tooltip it brought up.
-	 */
-	let touched: { event: PointerEvent; hide: () => void } | undefined;
+	const touch = new SquareTouch();
 
 	/** How wide the card gives the calendar. */
 	let width = $state(0);
@@ -140,14 +136,7 @@
 	const star = $derived(Math.floor(cell * 0.6));
 </script>
 
-<svelte:document
-	onpointerdown={(event) => {
-		if (touched && touched.event !== event) {
-			touched.hide();
-			touched = undefined;
-		}
-	}}
-/>
+<svelte:document onpointerdown={touch.release} />
 
 <!--
 	The year as a calendar, a square for each day and a column for each week, in the work log's
@@ -192,25 +181,7 @@
 																? 'var(--muted)'
 																: heatShade({ hours, hoursPerDay, kind })}
 															class="touch-pan-y stroke-border"
-															onpointerdown={(event: PointerEvent) => {
-																if (event.pointerType === 'mouse') return;
-																// A touch is held by the square it lands on. Let go, the squares it is
-																// dragged across each get it in turn.
-																const held = event.currentTarget as Element;
-																if (held.hasPointerCapture(event.pointerId)) {
-																	held.releasePointerCapture(event.pointerId);
-																}
-																touched = { event, hide: () => context.tooltip.hide() };
-																context.tooltip.show(event, square.data);
-															}}
-															onpointermove={(event: PointerEvent) =>
-																context.tooltip.show(event, square.data)}
-															onpointerleave={(event: PointerEvent) => {
-																// Lifting a finger leaves the square too, and would take the tooltip
-																// away as soon as a tap brought it up.
-																if (event.pointerType === 'mouse') context.tooltip.hide();
-															}}
-															onpointercancel={() => context.tooltip.hide()}
+															{...touch.handlers({ context, data: square.data })}
 														/>
 														{#if star >= STAR && hours != null && onTarget( { hours, hoursPerDay, kind } )}
 															<Star

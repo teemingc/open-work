@@ -139,13 +139,13 @@
 		return `${first}, ${second} and ${rest.length} more`;
 	};
 
-	/** Everyone it had contributed to by the end of each day it gave on, the most given first. */
 	/** The gifts by name when few, else how many there were. */
 	const whom = (gifts: RoundGift[]) =>
 		gifts.length <= NAMED
 			? names(gifts)
 			: recipientCount({ count: gifts.length, people: gifts.some((gift) => gift.toPerson) });
 
+	/** Everyone it had contributed to by the end of each day it gave on, the most given first. */
 	const tallies = $derived.by(() => {
 		const totals: Record<string, RoundGift> = {};
 		let total = 0;
