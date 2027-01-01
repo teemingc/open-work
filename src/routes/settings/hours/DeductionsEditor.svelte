@@ -15,7 +15,7 @@
 		type DeductionKind
 	} from '#lib/worklog.js';
 	import NewBand from './NewBand.svelte';
-	import { ArrowDown, ArrowUp, CalendarPlus, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, Trash2 } from '@lucide/svelte';
 
 	let { store, currency }: { store: WorkLogStore; currency: string } = $props();
 
@@ -23,6 +23,12 @@
 		percent: 'Percentage',
 		fixed: 'Fixed amount',
 		bands: 'Income bands'
+	};
+	/** What a new year changes in each kind. */
+	const TAKES: Record<DeductionKind, string> = {
+		percent: 'rate',
+		fixed: 'amount',
+		bands: 'bands'
 	};
 	const BASES: Record<Deduction['base'], string> = {
 		gross: 'Gross pay',
@@ -285,7 +291,7 @@
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
 								<Button {...props} variant="outline" size="sm">
-									<CalendarPlus /> Change for a new year
+									Add another year’s {TAKES[deduction.kind]}
 								</Button>
 							{/snippet}
 						</DropdownMenu.Trigger>
