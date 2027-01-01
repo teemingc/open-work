@@ -1,5 +1,5 @@
 /** What a raise for one client does to your pay and to its collective's runway. */
-import { forecast, type Forecast, type Month } from '#lib/financials.js';
+import { DAYS_PER_MONTH, forecast, type Forecast, type Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
 import {
 	entriesFor,
@@ -9,6 +9,7 @@ import {
 	type WorkLogData
 } from '#lib/worklog.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_DAYS = 365;
 /** Whole weeks, so a pace scaled up from them counts weekends in their share. */
 const FEWEST_DAYS = 28;
@@ -140,22 +141,39 @@ export interface RaiseRunway {
 
 /**
  * The collective's forecast as its page works it out, and the same with `monthly` more spent each
- * month. Your pay at the rate now is already in the months the average is taken from.
+ * month from the day the new rate starts. Your pay at the rate now is already in the months the
+ * average is taken from.
  */
 export function raiseRunway({
 	months,
 	now,
 	start,
-	monthly
+	monthly,
+	from = now
 }: {
 	months: Month[];
 	now: Date;
 	/** What the collective has to spend today. */
 	start: number;
 	monthly: number;
+	/** When the new rate starts, which is now for one that already has. */
+	from?: Date;
 }): RaiseRunway {
 	const before = forecast({ months, basis: BASIS, now, start });
-	const after = forecast({ months, basis: BASIS, now, start, net: before.avgNet - monthly });
+	let after = before;
+	// Money gone before the new rate starts is gone on the same day either way.
+	if (!before.zeroDate || before.zeroDate > from) {
+		const starts = from > now ? from : now;
+		const days = (starts.getTime() - now.getTime()) / DAY_MS;
+		after = forecast({
+			months,
+			basis: BASIS,
+			now: starts,
+			start: start + (before.avgNet / DAYS_PER_MONTH) * days,
+			net: before.avgNet - monthly
+		});
+		after.points.unshift(...before.points.filter((point) => point.date < starts));
+	}
 	return {
 		now: before,
 		then: after,

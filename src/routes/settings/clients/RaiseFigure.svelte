@@ -4,7 +4,6 @@
 	let {
 		label,
 		value,
-		converted,
 		change,
 		direction,
 		from,
@@ -16,8 +15,6 @@
 		label: string;
 		/** The figure with the raise. */
 		value: string;
-		/** The figure and its change in the currency earnings are also shown in, if there is one. */
-		converted?: { value: string; change: string };
 		/** How far that is from the figure now, like "+$8.50 (+10%)". */
 		change: string;
 		/** Whether the figure went up, down or nowhere, which the arrow shows. */
@@ -37,11 +34,6 @@
 		good?: 'up' | 'down';
 	} = $props();
 
-	const tone = $derived(
-		direction === 0
-			? 'text-muted-foreground'
-			: good && (direction > 0 === (good === 'up') ? 'text-status-paid' : 'text-destructive')
-	);
 	const Icon = $derived(direction > 0 ? TrendingUp : direction < 0 ? TrendingDown : Minus);
 </script>
 
@@ -50,7 +42,7 @@
 	carries its day's change. The change is there at every rate, "No change" included, so typing a
 	rate moves nothing.
 -->
-<div class={['min-w-0 bg-card px-3 py-2.5', wide && 'col-span-2']}>
+<div class={['min-w-0 bg-card px-3 py-2.5', wide && 'col-span-full']}>
 	<dt class="text-sm text-muted-foreground">{label}</dt>
 	<dd
 		class={['font-display leading-tight font-medium tabular-nums', lead ? 'text-3xl' : 'text-xl']}
@@ -59,19 +51,19 @@
 	</dd>
 	<!-- On one line beside the main figure, and on two in a half-width cell, where one would wrap as the figures grow. -->
 	<dd class={['mt-1 flex gap-x-2 text-sm tabular-nums', wide ? 'flex-wrap' : 'flex-col']}>
-		<span class={['inline-flex flex-wrap items-center gap-1 font-medium', tone]}>
+		<span
+			class={[
+				'inline-flex flex-wrap items-center gap-1 font-medium',
+				direction === 0
+					? 'text-muted-foreground'
+					: good && (direction > 0 === (good === 'up') ? 'text-status-paid' : 'text-destructive')
+			]}
+		>
 			<Icon size={14} aria-hidden="true" />
 			{direction === 0 ? 'No change' : change}
 		</span>
 		<span class="text-muted-foreground">from {from}</span>
 	</dd>
-	{#if converted}
-		<dd class={['mt-1 flex gap-x-2 text-sm tabular-nums', wide ? 'flex-wrap' : 'flex-col']}>
-			<span>{converted.value}</span>
-			<!-- Keeps its line with no change, so typing a rate moves nothing. -->
-			<span class={['font-medium', tone, direction === 0 && 'invisible']}>{converted.change}</span>
-		</dd>
-	{/if}
 	{#if note}
 		<dd class="text-sm text-muted-foreground tabular-nums">{note}</dd>
 	{/if}

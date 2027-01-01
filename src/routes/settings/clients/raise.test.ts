@@ -158,6 +158,20 @@ describe('raiseRunway', () => {
 		expect(sooner).toBe(24);
 	});
 
+	it('spends no more until the new rate starts', () => {
+		const from = new Date('2027-12-11T00:00:00Z');
+		const run = (start: number) =>
+			raiseRunway({ months: months(4000, 5000), now, start, monthly: 1000, from });
+		// A year at 1,000 a month leaves 36,000 of the 48,000, which lasts 18 months at 2,000.
+		const { now: before, then, sooner } = run(48000);
+		expect(then.zeroDate?.toISOString().slice(0, 7)).toBe('2029-06');
+		expect(sooner).toBe(18);
+		const until = (points: typeof then.points) => points.filter((point) => point.date < from);
+		expect(until(then.points)).toEqual(until(before.points));
+		// 6,000 is gone in six months, before it starts.
+		expect(run(6000).sooner).toBe(0);
+	});
+
 	it('counts the change in the months the dates are shown as', () => {
 		// 51,700 lasts into the first days of April 2031, and three days less with 2 more spent a month.
 		const months1000 = months(4000, 5000);

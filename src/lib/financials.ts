@@ -112,7 +112,7 @@ export interface Forecast {
 	points: { date: Date; balance: number }[];
 }
 
-const DAYS_PER_MONTH = 365.25 / 12;
+export const DAYS_PER_MONTH = 365.25 / 12;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const monthKey = (iso: string) => iso.slice(0, 7);

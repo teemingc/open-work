@@ -19,7 +19,8 @@
 		name,
 		slug,
 		currency,
-		monthly
+		monthly,
+		from
 	}: {
 		/** The client, as you call it. */
 		name: string;
@@ -29,6 +30,8 @@
 		currency: string;
 		/** What the raise adds to the collective's spending each month. */
 		monthly: number;
+		/** The day the new rate would start, or nothing while the field is empty. */
+		from: string;
 	} = $props();
 
 	const stats = $derived(getCollectiveStats(slug));
@@ -69,6 +72,8 @@
 	});
 
 	const now = $derived(new Date(data?.fetchedAt ?? 0));
+	/** When the new rate starts, or now for one that would already have. */
+	const starts = $derived(new Date(Math.max(now.getTime(), Date.parse(from) || 0)));
 	const runway = $derived.by(() => {
 		if (!data || unknown) return undefined;
 		const contributions = income.current?.months;
@@ -78,7 +83,8 @@
 				: data.months,
 			now,
 			start: spendable,
-			monthly
+			monthly,
+			from: starts
 		});
 	});
 
@@ -158,9 +164,27 @@
 	);
 	const top = $derived(Math.max(0, ...lines.map((row) => Math.max(row.now ?? 0, row.then ?? 0))));
 
+	/** Where a line reaches nothing, when that is on the chart. */
+	const endOf = (date: Date | null | undefined) => (date && date <= chartEnd ? date : undefined);
+	const nowEnd = $derived(endOf(runway?.now.zeroDate));
+	const thenEnd = $derived(endOf(runway?.then.zeroDate));
+	/** The months between the two ends, lost to a raise or won by a cut. */
+	const gap = $derived.by(() => {
+		if (!runway?.sooner || !runway.now.zeroDate || !runway.then.zeroDate) return undefined;
+		const [first, last] = [runway.now.zeroDate, runway.then.zeroDate].sort((a, b) => +a - +b);
+		if (first >= chartEnd) return undefined;
+		return { x: [first, last < chartEnd ? last : chartEnd], lost: runway.sooner > 0 };
+	});
+	/** The new rate's start, with its label on the side that has the room. */
+	const startMark = $derived.by(() => {
+		if (starts <= now || starts >= chartEnd) return undefined;
+		const early = +starts - +now < (+chartEnd - +now) / 2;
+		return { at: starts, placement: early ? ('top-right' as const) : ('top-left' as const) };
+	});
+
 	const config = {
 		now: { label: 'Rate now', color: 'var(--color-chart-balance)' },
-		then: { label: 'With the raise', color: 'var(--color-chart-expenses)' }
+		then: { label: 'New rate', color: 'var(--color-chart-expenses)' }
 	} satisfies ChartConfig;
 
 	let legendHeight = $state(20);
@@ -220,7 +244,7 @@
 		{:else if unknown}
 			<p class="text-sm text-muted-foreground">{unknown}</p>
 		{:else if runway}
-			<dl class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border">
+			<dl class="grid gap-px overflow-hidden rounded-lg border bg-border">
 				<RaiseFigure
 					lead
 					good="up"
@@ -248,7 +272,15 @@
 		<div class="flex min-h-0 flex-col gap-3 @xl/panel:col-span-2 @xl/panel:row-start-3">
 			{#if nowLine.length > 1}
 				<LazyChart class="max-h-[28rem] min-h-40 flex-1">
-					{#snippet children({ LineChart, Chart, Legend, legendMotion })}
+					{#snippet children({
+						AnnotationLine,
+						AnnotationPoint,
+						AnnotationRange,
+						LineChart,
+						Chart,
+						Legend,
+						legendMotion
+					})}
 						<Chart.Container {config} class="aspect-auto h-full min-h-40 w-full">
 							<LineChart
 								padding={chartPadding({ legend: legendHeight })}
@@ -291,6 +323,68 @@
 									}
 								}}
 							>
+								{#snippet belowMarks()}
+									{#if gap}
+										<AnnotationRange
+											x={gap.x}
+											class={gap.lost ? 'fill-destructive/10' : 'fill-status-paid/10'}
+										/>
+									{/if}
+									{#if startMark}
+										<!-- Its label stands over the plot, clear of the lines, which start at the top. -->
+										<AnnotationLine
+											x={startMark.at}
+											label="New rate"
+											labelPlacement={startMark.placement}
+											props={{
+												line: { class: 'stroke-muted-foreground! [stroke-dasharray:2_3]' },
+												label: {
+													verticalAnchor: 'end',
+													class: 'fill-muted-foreground text-xs'
+												}
+											}}
+										/>
+									{/if}
+								{/snippet}
+								{#snippet aboveMarks()}
+									{#if nowEnd}
+										<AnnotationPoint
+											x={nowEnd}
+											y={0}
+											r={4}
+											props={{
+												circle: { class: 'fill-background stroke-(--color-chart-balance) stroke-2' }
+											}}
+										/>
+									{/if}
+									{#if thenEnd}
+										<AnnotationPoint
+											x={thenEnd}
+											y={0}
+											r={4}
+											props={{
+												circle: {
+													class: 'fill-background stroke-(--color-chart-expenses) stroke-2'
+												}
+											}}
+										/>
+									{/if}
+									{#if gap}
+										<!-- At the top right, which lines that run out leave empty. -->
+										<AnnotationRange
+											x={gap.x}
+											label={runwayChange.text}
+											labelPlacement="top-right"
+											labelXOffset={4}
+											labelYOffset={6}
+											props={{
+												label: {
+													class: `text-xs font-medium ${gap.lost ? 'fill-destructive' : 'fill-status-paid'}`
+												}
+											}}
+										/>
+									{/if}
+								{/snippet}
 								{#snippet tooltip()}
 									<Chart.Tooltip
 										labelFormatter={(d: Date) => monthYear.format(d)}

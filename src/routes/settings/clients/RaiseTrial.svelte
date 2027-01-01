@@ -6,17 +6,17 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
 	import {
 		addMonths,
-		converted,
 		monthOf,
 		rateOn,
 		withRates,
 		type Client,
 		type WorkLogData
 	} from '#lib/worklog.js';
-	import { ChevronRight } from '@lucide/svelte';
+	import { ArrowLeftRight, ChevronRight } from '@lucide/svelte';
 	import { raisePay, yearlyHours } from './raise';
 	import RaiseFigure from './RaiseFigure.svelte';
 	import RaiseRunway from './RaiseRunway.svelte';
@@ -63,33 +63,32 @@
 	const unchanged = $derived(newRate === rateOn(client, from || today));
 
 	const pace = $derived(yearlyHours({ data, clientId: client.id, today }));
-	const pay = $derived(raisePay({ rate, newRate, hours: pace?.hours ?? 0 }));
-	const money = $derived(moneyFormat(client.currency));
+	/** The currency earnings are shown in, when there is an exchange rate to it from the client's. */
+	const exchange = $derived(
+		data.exchange?.from === client.currency && data.exchange.to !== client.currency
+			? data.exchange
+			: undefined
+	);
+	/** Whether your pay is shown in the currency the client pays in, rather than yours. */
+	let original = $state(false);
+	const shownIn = $derived(
+		exchange && !original
+			? { currency: exchange.to, rate: exchange.rate }
+			: { currency: client.currency, rate: 1 }
+	);
+	const payAt = (exchangeRate: number) =>
+		raisePay({
+			rate: rate * exchangeRate,
+			newRate: newRate * exchangeRate,
+			hours: pace?.hours ?? 0
+		});
+	const pay = $derived(payAt(shownIn.rate));
+	const money = $derived(moneyFormat(shownIn.currency));
 	/** Whole hours with a thousands separator: "1,004". */
 	const hours = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 	/** An amount already formatted without its sign, with the sign of the raise. */
 	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
-
-	/** Your pay and its change in the currency earnings are also shown in, unless the client pays in it. */
-	function inSecondCurrency({
-		amount,
-		change,
-		format
-	}: {
-		amount: number;
-		change: number;
-		format: (amount: number, currency: string) => string;
-	}) {
-		const to = data.exchange?.to;
-		if (!to || to === client.currency) return undefined;
-		const inTo = (amount: number) => converted({ data, amounts: { [client.currency]: amount } });
-		const value = inTo(amount);
-		const more = inTo(Math.abs(change));
-		if (value === undefined || more === undefined) return undefined;
-		return { value: format(value, to), change: signed(format(more, to)) };
-	}
-	const wholeMoney = (amount: number, currency: string) => moneyFormat(currency).format(amount);
 
 	/** Whether there is a collective to show beside your pay. */
 	const sideBySide = $derived(!!client.collective && !!pace);
@@ -234,53 +233,54 @@
 					</Badge>
 				{/if}
 			</div>
-			<dl class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border">
-				<RaiseFigure
-					lead
-					good="up"
-					label="An hour"
-					value={formatMoney(newRate, client.currency)}
-					converted={inSecondCurrency({
-						amount: newRate,
-						change: pay.increase,
-						format: formatMoney
-					})}
-					change="{signed(formatMoney(Math.abs(pay.increase), client.currency))}{pay.change ===
-					undefined
-						? ''
-						: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
-					direction={pay.increase}
-					from={formatMoney(rate, client.currency)}
-				/>
-				{#if pace}
+			<div class="@container/pay relative">
+				<!-- In one column where half of it is too narrow for a year's pay, like "MYR 511,034". -->
+				<dl class="grid gap-px overflow-hidden rounded-lg border bg-border @xs/pay:grid-cols-2">
 					<RaiseFigure
+						lead
 						good="up"
-						label="A month"
-						value={money.format(pay.yearThen / 12)}
-						converted={inSecondCurrency({
-							amount: pay.yearThen / 12,
-							change: pay.monthly,
-							format: wholeMoney
-						})}
-						change={signed(money.format(Math.abs(pay.monthly)))}
-						direction={Math.round(pay.monthly)}
-						from={money.format(pay.yearNow / 12)}
+						label="An hour"
+						value={formatMoney(newRate * shownIn.rate, shownIn.currency)}
+						change="{signed(formatMoney(Math.abs(pay.increase), shownIn.currency))}{pay.change ===
+						undefined
+							? ''
+							: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
+						direction={pay.increase}
+						from={formatMoney(rate * shownIn.rate, shownIn.currency)}
 					/>
-					<RaiseFigure
-						good="up"
-						label="A year"
-						value={money.format(pay.yearThen)}
-						converted={inSecondCurrency({
-							amount: pay.yearThen,
-							change: pay.yearThen - pay.yearNow,
-							format: wholeMoney
-						})}
-						change={signed(money.format(Math.abs(pay.yearThen - pay.yearNow)))}
-						direction={Math.round(pay.yearThen - pay.yearNow)}
-						from={money.format(pay.yearNow)}
-					/>
+					{#if pace}
+						<RaiseFigure
+							good="up"
+							label="A month"
+							value={money.format(pay.yearThen / 12)}
+							change={signed(money.format(Math.abs(pay.monthly)))}
+							direction={Math.round(pay.monthly)}
+							from={money.format(pay.yearNow / 12)}
+						/>
+						<RaiseFigure
+							good="up"
+							label="A year"
+							value={money.format(pay.yearThen)}
+							change={signed(money.format(Math.abs(pay.yearThen - pay.yearNow)))}
+							direction={Math.round(pay.yearThen - pay.yearNow)}
+							from={money.format(pay.yearNow)}
+						/>
+					{/if}
+				</dl>
+				{#if exchange}
+					<!-- In the corner of the first figure, so the boxes of both sections start level. -->
+					<Toggle
+						variant="outline"
+						size="sm"
+						class="absolute top-2 right-2"
+						bind:pressed={original}
+					>
+						<ArrowLeftRight />
+						<span class="sr-only">Show your pay in</span>
+						{client.currency}
+					</Toggle>
 				{/if}
-			</dl>
+			</div>
 			{#if !pace}
 				<p class="text-sm text-muted-foreground">
 					Log four weeks of time for {client.name} to see a month and a year.
@@ -293,7 +293,8 @@
 				name={client.name}
 				slug={client.collective}
 				currency={client.currency}
-				monthly={pay.monthly}
+				monthly={payAt(1).monthly}
+				{from}
 			/>
 		{/if}
 
