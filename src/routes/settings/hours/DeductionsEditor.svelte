@@ -64,8 +64,8 @@
 
 	/** The years a deduction is for, or `undefined` when it is for all of them. */
 	function yearsLabel({ fromYear, toYear }: Deduction): string | undefined {
-		if (fromYear === undefined) return toYear === undefined ? undefined : `${toYear} and before`;
-		if (toYear === undefined) return `From ${fromYear}`;
+		if (fromYear === undefined) return toYear === undefined ? undefined : `${toYear} and earlier`;
+		if (toYear === undefined) return `${fromYear} and later`;
 		return fromYear === toYear ? `${fromYear} only` : `${fromYear} to ${toYear}`;
 	}
 
@@ -311,7 +311,7 @@
 										justAdded = added;
 									}}
 								>
-									From {from}
+									{from}
 								</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Content>
