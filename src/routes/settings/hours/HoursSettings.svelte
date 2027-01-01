@@ -38,10 +38,10 @@
 			class="w-32 tabular-nums"
 			value={store.data.hoursPerDay}
 			onchange={(event) => {
-				const hoursPerDay = Number(event.currentTarget.value);
+				const hoursPerDay = event.currentTarget.valueAsNumber;
 				if (hoursPerDay >= 0 && hoursPerDay <= 24) {
 					store.setSchedule({ hoursPerDay, exchange: $state.snapshot(store.data.exchange) });
-				}
+				} else event.currentTarget.value = String(store.data.hoursPerDay);
 			}}
 		/>
 	</div>

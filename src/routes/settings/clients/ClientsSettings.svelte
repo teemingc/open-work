@@ -406,16 +406,14 @@
 											class="min-w-0 rounded-r-none tabular-nums focus-visible:z-10"
 											value={rateOn(client, toIsoDate(new Date()))}
 											onchange={(event) => {
-												const rate = Number(event.currentTarget.value);
-												if (Number.isFinite(rate) && rate >= 0) {
+												const today = toIsoDate(new Date());
+												const rate = event.currentTarget.valueAsNumber;
+												// An emptied field reads as no number, and goes back to the rate there was.
+												if (rate >= 0) {
 													store.updateClient(
-														withCurrentRate({
-															client: latest(client),
-															rate,
-															today: toIsoDate(new Date())
-														})
+														withCurrentRate({ client: latest(client), rate, today })
 													);
-												}
+												} else event.currentTarget.value = String(rateOn(client, today));
 											}}
 										/>
 										<Select.Root
