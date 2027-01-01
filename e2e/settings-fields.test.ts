@@ -26,3 +26,35 @@ test('an emptied rate or hours a day goes back to what it was', async ({ page })
 	await page.reload();
 	await expect(hours).toHaveValue('8');
 });
+
+test('a holiday’s date can be typed, and is saved once you leave it', async ({ page }) => {
+	const year = new Date().getFullYear();
+	await open({
+		page,
+		path: '/settings/time-off',
+		log: {
+			holidays: [
+				{ date: `${year}-03-02`, name: 'First' },
+				{ date: `${year}-05-04`, name: 'Second' }
+			]
+		}
+	});
+	const dates = page.getByRole('listitem').getByLabel('Date');
+	const names = page.getByRole('listitem').getByLabel('Name');
+	await expect(dates).toHaveCount(2);
+	await dates.first().click({ position: { x: 20, y: 15 } });
+	await page.keyboard.type(`0605${year}`);
+	await expect(names.first()).toHaveValue('First');
+	await names.first().focus();
+
+	// It moves after the other, and the field gone to keeps focus.
+	await expect(names.last()).toHaveValue('First');
+	await expect(dates.last()).toHaveValue(`${year}-06-05`);
+	await expect(names.last()).toBeFocused();
+
+	await dates.last().fill(`${year}-05-04`);
+	await dates.last().blur();
+	await expect(page.getByRole('alert')).toContainText('is already Second');
+	await expect(dates.last()).toHaveValue(`${year}-06-05`);
+	await expect(dates).toHaveCount(2);
+});

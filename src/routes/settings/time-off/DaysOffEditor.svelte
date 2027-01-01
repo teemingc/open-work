@@ -5,7 +5,9 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { formatLongDate } from '#lib/format.js';
-	import { isWeekday, observedHolidays, parseDaysOff } from '#lib/worklog.js';
+	import { tick } from 'svelte';
+	import { isWeekday, observedHolidays, parseDaysOff, type DayOff } from '#lib/worklog.js';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { ChevronRight, ClipboardPaste, Plus, Trash2, Upload } from '@lucide/svelte';
 
 	let { store, year }: { store: WorkLogStore; year: string } = $props();
@@ -24,6 +26,46 @@
 	let newDate = $state('');
 	let newName = $state('');
 
+	/** Each holiday's row by its date, so a row keeps its place under the cursor as its date changes. */
+	const rows = new SvelteMap<string, string>();
+	const rowOf = (date: string) => rows.get(date) ?? date;
+	let moves = 0;
+	/** A date not taken, as another holiday has it. */
+	let taken = $state<{ row: string; name: string; date: string } | undefined>();
+
+	/**
+	 * Saves a date once you are done with it: Chrome calls each digit of a year typed a change, so
+	 * 2026 was saved as the years 2, 20 and 202 on the way.
+	 */
+	async function saveDate({
+		input,
+		index,
+		day,
+		focus
+	}: {
+		input: HTMLInputElement;
+		index: number;
+		day: DayOff;
+		/** What has focus next, which it loses when the row moves to its new place in the list. */
+		focus: EventTarget | null;
+	}) {
+		const date = input.value;
+		if (date === day.date) return;
+		const other = store.data.holidays.find((holiday) => holiday.date === date);
+		const row = rowOf(day.date);
+		taken = other && { row, name: other.name || 'another holiday', date };
+		if (!date || other) {
+			input.value = day.date;
+			return;
+		}
+		rows.set(date, row);
+		// The old date is free again, for a row of its own.
+		rows.set(day.date, `${day.date} ${++moves}`);
+		store.updateHoliday({ index, day: { ...day, date } });
+		await tick();
+		if (focus instanceof HTMLElement && focus.isConnected) focus.focus();
+	}
+
 	function importText(text: string) {
 		const { days: parsed, skipped } = parseDaysOff(text);
 		const added = store.addHolidays(parsed);
@@ -31,7 +73,7 @@
 		message =
 			`Added ${added}${replaced ? `, updated ${replaced}` : ''}.` +
 			(skipped.length > 0
-				? ` Skipped ${skipped.length} ${skipped.length === 1 ? 'line' : 'lines'} without a date: ${skipped.slice(0, 3).join('; ')}${skipped.length > 3 ? '…' : ''}`
+				? ` Skipped ${skipped.length} ${skipped.length === 1 ? 'line' : 'lines'} without a valid date: ${skipped.slice(0, 3).join('; ')}${skipped.length > 3 ? '…' : ''}`
 				: '');
 	}
 
@@ -61,7 +103,7 @@
 			<span>Name</span>
 		</div>
 		<ul class="divide-y rounded-lg border bg-card">
-			{#each days as { day, index } (day.date)}
+			{#each days as { day, index } (rowOf(day.date))}
 				<!-- The name has a line of its own on a phone, and the weekend note sits under it on any screen. -->
 				<li
 					class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-2 @md/holidays:grid-cols-[10rem_minmax(0,1fr)_auto]"
@@ -78,9 +120,18 @@
 							type="date"
 							class="w-40 @md/holidays:w-full"
 							value={day.date}
-							onchange={(event) => {
-								const date = event.currentTarget.value;
-								if (date) store.updateHoliday({ index, day: { ...day, date } });
+							aria-describedby={taken?.row === rowOf(day.date) ? `${id}-taken` : undefined}
+							onblur={(event) =>
+								saveDate({
+									input: event.currentTarget,
+									index,
+									day,
+									focus: event.relatedTarget
+								})}
+							onkeydown={(event) => {
+								if (event.key !== 'Enter') return;
+								const input = event.currentTarget;
+								saveDate({ input, index, day, focus: input });
 							}}
 						/>
 					</div>
@@ -100,6 +151,15 @@
 								store.updateHoliday({ index, day: { ...day, name: event.currentTarget.value } })}
 						/>
 					</div>
+					{#if taken?.row === rowOf(day.date)}
+						<p
+							id="{id}-taken"
+							role="alert"
+							class="col-span-2 text-xs text-destructive @md/holidays:col-start-1 @md/holidays:col-end-3"
+						>
+							{formatLongDate(taken.date)} is already {taken.name}.
+						</p>
+					{/if}
 					{#if !isWeekday(day.date)}
 						{const replacement = $derived(replacedOn.get(day.date))}
 						<span
