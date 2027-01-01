@@ -42,8 +42,9 @@ test('a holiday’s date can be typed, and is saved once you leave it', async ({
 	const dates = page.getByRole('listitem').getByLabel('Date');
 	const names = page.getByRole('listitem').getByLabel('Name');
 	await expect(dates).toHaveCount(2);
-	await dates.first().click({ position: { x: 20, y: 15 } });
-	await page.keyboard.type(`0605${year}`);
+	// Focused rather than clicked, so typing starts at the month, and typed no faster than a person can.
+	await dates.first().focus();
+	await page.keyboard.type(`0605${year}`, { delay: 60 });
 	await expect(names.first()).toHaveValue('First');
 	await names.first().focus();
 
