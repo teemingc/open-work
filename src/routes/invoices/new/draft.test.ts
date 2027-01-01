@@ -43,4 +43,17 @@ describe('editing a saved invoice', () => {
 		const invoice = edit(store, paid).toInvoice({ status: 'paid', today: '2026-11-01' });
 		expect(invoice.paidAmount).toBe(500);
 	});
+
+	it('keeps the VAT it was sent with, and takes the client’s own until it is sent', () => {
+		const vat = { category: 'standard' as const, rate: 25 };
+		const sent: Invoice = { ...paid, tax: { category: 'standard', rate: 20 } };
+		const store = openStore({ clients: [{ ...zenos, tax: vat }], invoices: [sent] });
+		const draft = edit(store, sent);
+		expect(draft.totals.tax).toBe(84);
+		expect(draft.toInvoice({ status: 'paid', today: '2026-11-01' }).tax).toEqual(sent.tax);
+
+		const unsent: Invoice = { ...paid, status: 'draft' };
+		const other = openStore({ clients: [{ ...zenos, tax: vat }], invoices: [unsent] });
+		expect(edit(other, unsent).totals.tax).toBe(105);
+	});
 });

@@ -3,6 +3,7 @@ import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 import {
 	activeClients,
 	availableCredit,
+	clientTax,
 	defaultClient,
 	earnings,
 	entriesFor,
@@ -124,6 +125,13 @@ export class Draft {
 			: totalCents({ hours: this.hours, rate: this.rate })
 	);
 
+	/** The VAT the invoice was sent with. Not sent yet, it goes by the client's. */
+	tax = $derived.by(() => {
+		const saved = this.invoiceId ? this.#store.invoice(this.invoiceId) : undefined;
+		if (!this.client || !saved || saved.status === 'draft') return undefined;
+		return (saved.clientId === this.clientId && saved.tax) || clientTax(this.client);
+	});
+
 	/** What the client overpaid before, less what other invoices have used. */
 	availableCredit = $derived.by(() =>
 		this.client && this.byEmail
@@ -140,7 +148,8 @@ export class Draft {
 			invoice: {
 				amount: this.cents / 100,
 				adjustments: this.byEmail ? this.adjustments : [],
-				credit: this.byEmail ? (this.creditOverride ?? this.availableCredit) : 0
+				credit: this.byEmail ? (this.creditOverride ?? this.availableCredit) : 0,
+				tax: this.tax
 			},
 			client: this.client ?? {}
 		})
@@ -216,6 +225,7 @@ export class Draft {
 			...(this.byEmail &&
 				this.adjustments.length > 0 && { adjustments: $state.snapshot(this.adjustments) }),
 			...(this.totals.credit > 0 && { credit: this.totals.credit }),
+			...(this.tax && { tax: $state.snapshot(this.tax) }),
 			status,
 			sentOn: status === 'draft' ? undefined : (saved?.sentOn ?? today),
 			dueOn: status === 'draft' ? undefined : saved?.dueOn,

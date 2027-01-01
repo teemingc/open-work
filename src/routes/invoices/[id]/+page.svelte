@@ -44,7 +44,11 @@
 	const invoicing = $derived(store.data.invoicing ?? emptyInvoicing());
 	const today = toIsoDate(new Date());
 	let paying = $state(false);
-	const missing = $derived(client ? invoiceMissing({ invoicing, client }) : []);
+	const missing = $derived(
+		invoice && client
+			? invoiceMissing({ invoicing, client: { ...client, tax: invoice.tax ?? client.tax } })
+			: []
+	);
 	const fileName = $derived(
 		invoice && client ? `${invoiceFileName({ client, invoice })}.pdf` : 'invoice.pdf'
 	);

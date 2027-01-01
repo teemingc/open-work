@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import {
+	clientTax,
 	emptyWorkLog,
 	insertionIndex,
 	mergeDaysOff,
@@ -442,6 +443,14 @@ export class WorkLogStore {
 	updateClient(client: Client) {
 		const index = this.data.clients.findIndex((other) => other.id === client.id);
 		if (index === -1) return;
+		const before = clientTax(this.data.clients[index]);
+		if (JSON.stringify(before) !== JSON.stringify(clientTax(client))) {
+			// Invoices sent before they kept their own VAT went out with the one that changes now.
+			for (const invoice of this.data.invoices) {
+				if (invoice.clientId !== client.id || invoice.status === 'draft' || invoice.tax) continue;
+				Object.assign(invoice, { tax: $state.snapshot(before), updatedAt: nowIso() });
+			}
+		}
 		this.data.clients[index] = { ...client, updatedAt: nowIso() };
 		this.#save();
 	}
@@ -493,6 +502,11 @@ export class WorkLogStore {
 	}) {
 		const invoice = this.invoice(id);
 		if (!invoice) return;
+		const client = this.client(invoice.clientId);
+		invoice.tax =
+			status === 'draft'
+				? undefined
+				: (invoice.tax ?? (client && $state.snapshot(clientTax(client))));
 		invoice.status = status;
 		invoice.sentOn = status === 'draft' ? undefined : (invoice.sentOn ?? on);
 		invoice.dueOn = status === 'draft' ? undefined : (invoice.dueOn ?? dueOn);

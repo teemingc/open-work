@@ -186,6 +186,8 @@ const InvoiceSchema = v.object({
 	adjustments: v.optional(v.array(AdjustmentSchema)),
 	/** Credit from the client's earlier overpayments, used up on this invoice. */
 	credit: v.optional(v.pipe(v.number(), v.minValue(0))),
+	/** The client's VAT when it was sent. A draft has none, and goes by the client's. */
+	tax: v.optional(TaxSchema),
 	status: InvoiceStatusSchema,
 	/** Also the invoice's date of issue. */
 	sentOn: v.optional(IsoDate),
@@ -1021,12 +1023,17 @@ export function periodLabel({
 
 export const DEFAULT_PAYMENT_DAYS = 14;
 
+/** The VAT a client is charged now. */
+export function clientTax(client: Pick<Client, 'tax'>): Tax {
+	return client.tax ?? { category: 'outside-scope' };
+}
+
 /** What an invoice comes to, step by step, in whole cents so the parts always add up. */
 export function invoiceTotals({
 	invoice,
 	client
 }: {
-	invoice: Pick<Invoice, 'amount' | 'adjustments' | 'credit'>;
+	invoice: Pick<Invoice, 'amount' | 'adjustments' | 'credit' | 'tax'>;
 	client: Pick<Client, 'tax'>;
 }): {
 	/** The hours at their rates. */
@@ -1045,8 +1052,8 @@ export function invoiceTotals({
 	category: TaxCategory;
 } {
 	const cents = (amount: number) => Math.round(amount * 100);
-	const category = client.tax?.category ?? 'outside-scope';
-	const rate = category === 'standard' ? (client.tax?.rate ?? 0) : 0;
+	const { category, rate: percent = 0 } = invoice.tax ?? clientTax(client);
+	const rate = category === 'standard' ? percent : 0;
 	const lines = cents(invoice.amount);
 	let allowances = 0;
 	let charges = 0;
@@ -1198,7 +1205,7 @@ export function invoiceEmailHref({
 	client: Pick<Client, 'email' | 'emailSubject' | 'emailMessage' | 'tax' | 'currency'>;
 	invoice: Pick<
 		Invoice,
-		'startDate' | 'endDate' | 'number' | 'amount' | 'adjustments' | 'credit' | 'currency'
+		'startDate' | 'endDate' | 'number' | 'amount' | 'adjustments' | 'credit' | 'tax' | 'currency'
 	>;
 	invoicing: Pick<Invoicing, 'name'> | undefined;
 }): string {

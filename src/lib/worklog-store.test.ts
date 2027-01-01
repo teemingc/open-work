@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { emptyWorkLog, type WorkLogData } from './worklog';
+import { emptyWorkLog, invoiceTotals, type WorkLogData } from './worklog';
 import {
 	validateWorkLog,
 	WorkLogStore,
@@ -70,5 +70,39 @@ describe('two tabs', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('VAT', () => {
+	const vat = (rate: number) => ({ category: 'standard' as const, rate });
+	const client = { id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', tax: vat(20) };
+	const invoice = (id: string, status: 'draft' | 'sent') => ({
+		id,
+		clientId: 'zenos',
+		startDate: '2026-09-01',
+		endDate: '2026-09-30',
+		hours: 10,
+		rate: 40,
+		amount: 400,
+		currency: 'USD',
+		status
+	});
+	const total = (store: WorkLogStore, id: string) =>
+		invoiceTotals({ invoice: store.invoice(id)!, client: store.client('zenos')! }).total;
+
+	it('stays as it was on invoices already sent when the client’s changes', () => {
+		const { open } = browser(
+			// Sent before invoices kept their own VAT.
+			log({ clients: [client], invoices: [invoice('old', 'sent'), invoice('new', 'draft')] })
+		);
+		const store = open(1);
+		store.updateClient({ ...client, tax: vat(25) });
+		expect(total(store, 'old')).toBe(480);
+		expect(total(store, 'new')).toBe(500);
+
+		store.setInvoiceStatus({ id: 'new', status: 'sent', on: '2026-10-01' });
+		store.updateClient({ ...client, tax: undefined });
+		expect(total(store, 'old')).toBe(480);
+		expect(total(store, 'new')).toBe(500);
 	});
 });
