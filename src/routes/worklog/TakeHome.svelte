@@ -36,7 +36,10 @@
 				<!-- Earnings there is no one sum of: in several currencies, or one with no rate to yours. -->
 				{#if Object.values(summary.amounts).some((amount) => amount > 0)}
 					The month's earnings need an
-					<a href={resolve('/settings/hours')} class="underline hover:text-foreground">
+					<a
+						href={resolve('/settings/clients#exchange-to')}
+						class="underline hover:text-foreground"
+					>
 						exchange rate
 					</a>
 					to add up.

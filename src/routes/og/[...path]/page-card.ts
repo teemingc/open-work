@@ -39,7 +39,7 @@ export const PAGES: Record<string, { title: string; description: string; motif: 
 	},
 	'settings/clients': {
 		title: 'Clients',
-		description: 'Who you work for, what they pay an hour, and how often you invoice them.',
+		description: 'Who you work for, what they pay, and the currency your earnings show in.',
 		motif: 'hours'
 	},
 	'settings/invoicing': {
@@ -49,8 +49,7 @@ export const PAGES: Record<string, { title: string; description: string; motif: 
 	},
 	'settings/hours': {
 		title: 'Hours and deductions',
-		description:
-			'The hours you aim to work, the currency earnings show in, and what comes out of them.',
+		description: 'The hours you aim to work, and what comes out of your earnings.',
 		motif: 'hours'
 	},
 	'settings/time-off': {

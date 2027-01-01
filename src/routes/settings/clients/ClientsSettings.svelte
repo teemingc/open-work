@@ -11,6 +11,7 @@
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { clientColor } from '#lib/client-colors.js';
 	import { getCollectiveLogo } from '#lib/collective-stats.remote.js';
+	import EarningsCurrency from './EarningsCurrency.svelte';
 	import { logoColor } from './logo-color';
 	import RaiseTrial from './RaiseTrial.svelte';
 	import { getSiteLook } from './site-look.remote';
@@ -581,6 +582,10 @@
 		</details>
 	{/if}
 </SettingsSection>
+
+{#if store.data.clients.length > 0}
+	<EarningsCurrency {store} currencies={CURRENCIES} />
+{/if}
 
 <style>
 	/* A card that comes back fades in under the tint of something just added, so it is easy to find. */

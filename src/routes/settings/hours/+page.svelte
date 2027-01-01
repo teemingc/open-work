@@ -9,11 +9,11 @@
 	<meta property="og:title" content="Hours and deductions · Settings · Open Work" />
 	<meta
 		name="description"
-		content="The hours you aim to work, the currency earnings show in, and what comes out of them."
+		content="The hours you aim to work, and what comes out of your earnings."
 	/>
 	<meta
 		property="og:description"
-		content="The hours you aim to work, the currency earnings show in, and what comes out of them."
+		content="The hours you aim to work, and what comes out of your earnings."
 	/>
 </svelte:head>
 
@@ -22,6 +22,6 @@
 	<HoursSettings data={await openWorkLogWithSettings()} />
 
 	{#snippet pending()}
-		<SettingsSkeleton label="Loading hours and deductions" heights={['h-48', 'h-14']} />
+		<SettingsSkeleton label="Loading hours and deductions" heights={['h-16', 'h-14']} />
 	{/snippet}
 </svelte:boundary>

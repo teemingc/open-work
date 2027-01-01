@@ -9,11 +9,11 @@
 	<meta property="og:title" content="Clients · Settings · Open Work" />
 	<meta
 		name="description"
-		content="Who you work for, what they pay an hour, and how often you invoice them."
+		content="Who you work for, what they pay, and the currency your earnings show in."
 	/>
 	<meta
 		property="og:description"
-		content="Who you work for, what they pay an hour, and how often you invoice them."
+		content="Who you work for, what they pay, and the currency your earnings show in."
 	/>
 </svelte:head>
 
