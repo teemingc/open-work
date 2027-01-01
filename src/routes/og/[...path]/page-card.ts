@@ -114,7 +114,8 @@ function title(text: string): VNode {
 		text,
 		{
 			fontFamily: 'Besley',
-			fontSize: 96,
+			// Small enough that "Hours and deductions" stays on one line, as two ran up to the wordmark.
+			fontSize: text.length > 16 ? 84 : 96,
 			fontWeight: 700,
 			lineHeight: 1.1,
 			// The clamp hides what falls outside the box, which would cut off descenders like the g in
