@@ -4,6 +4,7 @@
 	let {
 		label,
 		value,
+		converted,
 		change,
 		direction,
 		from,
@@ -13,6 +14,8 @@
 		label: string;
 		/** The figure with the raise. */
 		value: string;
+		/** The same figure in the currency earnings are also shown in, if there is one. */
+		converted?: string;
 		/** How far that is from the figure now, like "+$8.50 (+10%)". */
 		change: string;
 		/** Whether the figure went up, down or nowhere, which the arrow shows. */
@@ -43,6 +46,9 @@
 	>
 		{value}
 	</dd>
+	{#if converted}
+		<dd class="text-sm text-muted-foreground tabular-nums">{converted}</dd>
+	{/if}
 	<!-- On one line beside the main figure, and on two in a half-width cell, where one would wrap as the figures grow. -->
 	<dd class={['mt-1 flex gap-x-2 text-sm tabular-nums', lead ? 'flex-wrap' : 'flex-col']}>
 		<span

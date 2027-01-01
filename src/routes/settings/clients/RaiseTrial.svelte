@@ -9,11 +9,12 @@
 	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
 	import {
 		addMonths,
+		converted,
 		monthOf,
 		rateOn,
 		withRates,
 		type Client,
-		type WorkLogEntry
+		type WorkLogData
 	} from '#lib/worklog.js';
 	import { ChevronRight } from '@lucide/svelte';
 	import { raisePay, yearlyHours } from './raise';
@@ -24,13 +25,13 @@
 	let {
 		client,
 		color,
-		entries,
+		data,
 		onchange
 	}: {
 		client: Client;
 		/** The client's colour, its own or the one of its place in the list. */
 		color: string;
-		entries: WorkLogEntry[];
+		data: WorkLogData;
 		/** Called with a change to make to the client as stored right now. */
 		onchange: (change: (client: Client) => Client) => void;
 	} = $props();
@@ -61,7 +62,7 @@
 	 */
 	const unchanged = $derived(newRate === rateOn(client, from || today));
 
-	const pace = $derived(yearlyHours({ entries, clientId: client.id, today }));
+	const pace = $derived(yearlyHours({ entries: data.entries, clientId: client.id, today }));
 	const pay = $derived(raisePay({ rate, newRate, hours: pace?.hours ?? 0 }));
 	const money = $derived(moneyFormat(client.currency));
 	/** Whole hours with a thousands separator: "1,004". */
@@ -69,6 +70,15 @@
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 	/** An amount already formatted without its sign, with the sign of the raise. */
 	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
+
+	/** An amount of your pay in the currency earnings are also shown in, unless the client pays in it. */
+	function inSecondCurrency(amount: number, format: (amount: number, currency: string) => string) {
+		const to = data.exchange?.to;
+		if (!to || to === client.currency) return undefined;
+		const total = converted({ data, amounts: { [client.currency]: amount } });
+		return total === undefined ? undefined : format(total, to);
+	}
+	const wholeMoney = (amount: number, currency: string) => moneyFormat(currency).format(amount);
 
 	/** Whether there is a collective to show beside your pay. */
 	const sideBySide = $derived(!!client.collective && !!pace);
@@ -219,6 +229,7 @@
 					good="up"
 					label="An hour"
 					value={formatMoney(newRate, client.currency)}
+					converted={inSecondCurrency(newRate, formatMoney)}
 					change="{signed(formatMoney(Math.abs(pay.increase), client.currency))}{pay.change ===
 					undefined
 						? ''
@@ -231,6 +242,7 @@
 						good="up"
 						label="A month"
 						value={money.format(pay.yearThen / 12)}
+						converted={inSecondCurrency(pay.yearThen / 12, wholeMoney)}
 						change={signed(money.format(Math.abs(pay.monthly)))}
 						direction={Math.round(pay.monthly)}
 						from={money.format(pay.yearNow / 12)}
@@ -239,6 +251,7 @@
 						good="up"
 						label="A year"
 						value={money.format(pay.yearThen)}
+						converted={inSecondCurrency(pay.yearThen, wholeMoney)}
 						change={signed(money.format(Math.abs(pay.yearThen - pay.yearNow)))}
 						direction={Math.round(pay.yearThen - pay.yearNow)}
 						from={money.format(pay.yearNow)}

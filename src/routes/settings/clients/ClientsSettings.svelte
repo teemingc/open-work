@@ -440,7 +440,7 @@
 									<RaiseTrial
 										{client}
 										{color}
-										entries={store.data.entries}
+										data={store.data}
 										onchange={(change) => store.updateClient(change(latest(client)))}
 									/>
 								</div>
