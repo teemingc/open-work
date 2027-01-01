@@ -498,15 +498,15 @@
 				{/if}
 				{#each days as day, index (day.date)}
 					{#if index === monthDays.length}
-						<li class="border-b">
+						<li class="border-b bg-muted text-muted-foreground">
 							<h3>
 								<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved path plus a query string -->
 								<a
 									href="{resolve('/worklog')}?month={lastMonth}"
-									class="flex h-11 items-center justify-between gap-3 pr-5 pl-4 font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+									class="flex h-11 items-center justify-between gap-3 pr-5 pl-4 font-medium transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 								>
 									{lastMonthName}
-									<ChevronRight class="size-4 text-muted-foreground" aria-hidden="true" />
+									<ChevronRight class="size-4" aria-hidden="true" />
 								</a>
 								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							</h3>
@@ -517,15 +517,18 @@
 						disabled={!draggingEntry || day.date === draggingEntry.date || dayCut(index)}
 					>
 						{#snippet children(dropZone)}
+							{const isCarried = $derived(index >= monthDays.length)}
 							<li
 								{@attach dropZone.attach}
 								data-day={day.date}
-								data-carried={index >= monthDays.length ? '' : undefined}
+								data-carried={isCarried ? '' : undefined}
 								inert={dayCut(index)}
 								class={[
 									'relative border-b transition-colors last:border-b-0',
-									dropZone.isDropTarget &&
-										'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
+									isCarried && 'text-muted-foreground',
+									dropZone.isDropTarget
+										? 'bg-primary/5 outline-2 -outline-offset-2 outline-primary'
+										: isCarried && 'bg-muted'
 								]}
 							>
 								<!--
@@ -533,7 +536,10 @@
 										20rem, that is the column under the entries' menus.
 									-->
 								<div
-									class="relative flex items-baseline justify-between gap-3 border-b bg-muted/50 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4"
+									class={[
+										'relative flex items-baseline justify-between gap-3 py-1.5 pr-14 pl-16 text-sm @max-[20rem]/entries:pr-4',
+										!isCarried && 'border-b bg-muted/50'
+									]}
 								>
 									{const ids = $derived(day.entries.map((entry) => entry.id))}
 									{const count = $derived(ids.filter((id) => selected.includes(id)).length)}
