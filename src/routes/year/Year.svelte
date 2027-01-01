@@ -75,6 +75,9 @@
 	const pace = $derived(
 		summary.pace < 0 ? Math.min(0, summary.pace + (daysOff?.coveredHours ?? 0)) : summary.pace
 	);
+	const daysWorked = $derived(
+		summary.months.flatMap((month) => month.days).filter((day) => day.logged > 0).length
+	);
 	/** Whole units, as a headline figure shares a phone's width with another. */
 	function wholeMoney(amount: number, currency: string): string {
 		return new Intl.NumberFormat('en', {
@@ -127,8 +130,15 @@
 						? 'Year target reached'
 						: needed.remaining === 0
 							? 'Days off cover the rest'
-							: `${formatHours(needed.remaining)} h over ${formatHours(needed.workingDaysLeft)} working ${needed.workingDaysLeft === 1 ? 'day' : 'days'}` +
+							: `${formatHours(needed.remaining)} h over ${formatHours(needed.workingDaysLeft)} ${needed.workingDaysLeft === 1 ? 'workday' : 'workdays'}` +
 								(needed.daysOffToTake > 0 ? ' after days off' : '')
+			});
+		} else {
+			// In the place of what is needed a day, so the page below stays put from year to year.
+			stats.push({
+				label: 'Average a day',
+				value: `${formatHours(Math.round((summary.logged / daysWorked) * 10) / 10)} h`,
+				note: `Over ${daysWorked} ${daysWorked === 1 ? 'day' : 'days'} worked`
 			});
 		}
 		if (summary.earnings && projected) {

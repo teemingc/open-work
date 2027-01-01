@@ -83,7 +83,8 @@
 			<!--
 				With an odd number in two columns, the first takes a row of its own. With five on six columns,
 				the first two take half a row each and the rest a third. Each figure's label, value and note
-				share rows with its neighbours', so a label that wraps keeps the values in line.
+				share rows with its neighbours', so a label that wraps keeps the values in line. They keep to
+				the top of the cell, as a shorter note than a neighbour's spread them out of line with it.
 			-->
 			<div
 				class={[
@@ -91,7 +92,7 @@
 					stat.ring !== undefined && 'relative pr-24',
 					lone
 						? 'flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-4'
-						: 'row-span-3 grid grid-rows-subgrid gap-y-1 px-4 py-3',
+						: 'row-span-3 grid grid-rows-subgrid content-start gap-y-1 px-4 py-3',
 					leads(index) &&
 						'@xl/main:flex @xl/main:flex-wrap @xl/main:items-baseline @xl/main:gap-x-3 @3xl/main:grid @3xl/main:gap-x-0',
 					// Three in two columns left a fourth cell empty, showing the divider colour as a grey block.
@@ -184,7 +185,16 @@
 						/>
 					{/if}
 				</dd>
-				<dd class={['text-muted-foreground', lone ? 'text-sm' : 'text-xs']}>{stat.note}</dd>
+				<!-- Two lines tall in a compact strip, or a year with shorter notes moved the page under it. -->
+				<dd
+					class={[
+						'text-muted-foreground',
+						lone ? 'text-sm' : 'text-xs',
+						compact && !lone && 'min-h-[2lh]'
+					]}
+				>
+					{stat.note}
+				</dd>
 			</div>
 		{/each}
 	</dl>
