@@ -2,7 +2,7 @@
 
 Time tracking and invoicing for open source contractors paid through Open Collective. Log your hours and the PRs and issues you worked on, check whether you are on pace for the month, see your collective's balance and runway, and turn each period of work into an Open Collective expense.
 
-Your settings are kept in a cookie and your work log in this browser's local storage. The server only forwards requests to Open Collective.
+Your work log and settings are kept in this browser (IndexedDB) and, if you choose, in your own Google Drive. The server forwards requests to Open Collective and keeps nothing about you.
 
 ## Run it
 
@@ -14,10 +14,9 @@ pnpm dev
 
 Then open Settings and fill in:
 
-- **Open Collective personal token** with the `expenses` scope, then press Connect. This loads your name, address and saved payout methods.
-- **Payout method**, **collective** (the slug from its Open Collective address), **tax income number** and your **address**.
-- **Hourly rate** and currency. Each new invoice copies these.
-- **GitHub** (optional): username, a token for private activity, the organization and, if you like, a list of repositories.
+- **Clients**: each client's hourly rate and currency, and the collective you invoice, if it is one.
+- **Invoicing**: your name, address and how you are paid.
+- **Connections**: connect Open Collective to load your payout methods and send invoices. GitHub is optional: your username, a token for private activity, the organization and, if you like, a list of repositories.
 
 To preview pages that need a connected account without connecting one, set `DEV_OPEN_COLLECTIVE_SLUG` in `.env` to any account's slug. `pnpm dev` then acts as connected to it, with no expenses; builds ignore it.
 
@@ -31,11 +30,11 @@ Each month shows:
 - Hours logged, your pace against what is expected by today, what is still to log and how many hours a day that takes.
 - Hours and earnings per client, a pace chart, hours per day by client, and the year so far.
 
-Under **Clients and days off**, set each client's hourly rate and currency, which client you invoice through Open Collective, an optional second currency for totals (USD to MYR, say), and the public holidays and leave for each year. Holidays can be pasted or imported from a CSV of `date,name` rows.
+In Settings, **Clients** also holds an optional second currency for totals (USD to MYR, say), and **Time off** the public holidays and leave for each year. Holidays can be pasted or imported from a CSV of `date,name` rows.
 
 ## Google Drive sync (optional)
 
-Signed in with Google, the work log is also kept in your own Google Drive, in the hidden app data folder that only this app can open. This browser's copy stays the one you edit; Drive follows a moment after each change, and on load the newer copy wins. Nothing about you is stored on the server: the session and Google tokens live in encrypted cookies.
+Signed in with Google, the work log is also kept in your own Google Drive, in the hidden app data folder that only this app can open. This browser's copy stays the one you edit; Drive follows a moment after each change, and changes made on different devices are merged, the later one kept where both changed the same thing. Nothing about you is stored on the server: the session and Google tokens live in encrypted cookies.
 
 Without the Google credentials below, sign-in is hidden and the work log stays in the browser.
 
@@ -82,7 +81,7 @@ If the address changes, redo steps 2 to 4 for the new one. The privacy policy ha
 
 ## Each invoice
 
-1. Open the app. It suggests the next half-month (1st to 15th, or 16th to the end of the month). Use "Use different dates" for anything else.
+1. Open the app. It suggests the next half-month (1st to 15th, or 16th to the end of the month). Pick other dates for anything else.
 2. The hours and notes come from the work log entries of the client invoiced through Open Collective. You can type other hours instead.
 3. Check the preview, then **Submit to Open Collective**.
 4. Mark it paid when the money arrives.
@@ -106,16 +105,16 @@ The title and item description can be edited per invoice under "Edit the wording
 The work log is plain text, one row per line:
 
 ```
-Date | Repository | Issue/PR
-01/10/2026 | kit | PR #17292
-01/10/2026 | — | Thu full-time maintainers meeting
+Date | Work
+01/10/2026 | kit PR #17292
+01/10/2026 | Thu full-time maintainers meeting
 ```
 
 ## Limits to know about
 
 - GitHub's activity feed only goes back 300 events. For a fortnight this is normally enough; the app warns when it is not.
-- Tokens are kept in local storage on this device. Backups from Settings leave them out.
-- The work log lives in this browser only. Download a backup from Clients and days off to keep it safe or move it.
+- Your Open Collective token is kept in a cookie. Your GitHub token is kept with your settings, so it goes to your Google Drive with them; backups leave it out.
+- Without Google Drive sync the work log lives in this browser only. Download a backup from Settings → Data to keep it safe or move it.
 - Invoices created by the earlier monthly version of this app are converted when first loaded.
 
 ## Develop

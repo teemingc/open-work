@@ -1,5 +1,5 @@
 <script lang="ts">
-	const updated = '18 October 2026';
+	const updated = '1 January 2027';
 </script>
 
 <svelte:head>
@@ -43,8 +43,7 @@
 			</li>
 			<li>
 				<strong>Your settings</strong>, such as your hourly rate, payout method, collective and
-				GitHub details, are kept with your work log, so they sync to your Google Drive with it. A
-				cookie in your browser holds only the collective you invoice, so the menu can link to it.
+				GitHub details, are kept with your work log, so they sync to your Google Drive with it.
 			</li>
 			<li>
 				<strong>Your Open Collective connection</strong> is an access token kept in a cookie in your browser.
@@ -57,8 +56,8 @@
 			</li>
 			<li>
 				<strong>Public Open Collective data</strong>, such as a collective's balance and
-				contributions, is cached on the server for up to a week so Open Collective is not asked
-				again on every visit. This contains nothing about you.
+				contributions, is cached on the server so Open Collective is not asked again on every visit,
+				and deleted once nobody has looked at it for 90 days. This contains nothing about you.
 			</li>
 		</ul>
 
