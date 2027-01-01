@@ -146,9 +146,10 @@ class Writer {
 		return text.split('\n').flatMap((paragraph) => {
 			const lines: string[] = [];
 			let line = '';
-			for (const word of paragraph.split(/\s+/)) {
+			const fits = (text: string) => font.widthOfTextAtSize(text, size) <= width;
+			for (const word of paragraph.split(/\s+/).flatMap((word) => pieces({ word, fits }))) {
 				const next = line ? `${line} ${word}` : word;
-				if (line && font.widthOfTextAtSize(next, size) > width) {
+				if (line && !fits(next)) {
 					lines.push(line);
 					line = word;
 				} else line = next;
@@ -159,23 +160,44 @@ class Writer {
 	}
 }
 
+/**
+ * A word cut into parts that fit, like a long email address, after its punctuation where it has
+ * any. One that fits stays whole.
+ */
+function pieces({ word, fits }: { word: string; fits: (text: string) => boolean }): string[] {
+	if (fits(word)) return [word];
+	const parts: string[] = [];
+	let part = '';
+	for (const letter of word) {
+		if (part && !fits(part + letter)) {
+			const cut = /^.*[-.@/_]/.exec(part)?.[0] ?? part;
+			parts.push(cut);
+			part = part.slice(cut.length);
+		}
+		part += letter;
+	}
+	return [...parts, part];
+}
+
 /** Lines under a small heading, side by side with another block at `x`. */
 function block({
 	writer,
 	heading,
 	lines,
 	x,
+	width,
 	top
 }: {
 	writer: Writer;
 	heading: string;
 	lines: string[];
 	x: number;
+	width: number;
 	top: number;
 }): number {
 	writer.y = top;
 	writer.text({ text: heading, x, size: 9, color: MUTED });
-	for (const line of lines) {
+	for (const line of lines.flatMap((text) => writer.wrap({ text, width }))) {
 		writer.y -= 14;
 		writer.text({ text: line, x });
 	}
@@ -249,8 +271,15 @@ export async function drawInvoicePdf({
 		...addressLines(client.address),
 		...(client.vatId?.trim() && totals.category !== 'outside-scope' ? [`VAT ${client.vatId}`] : [])
 	].filter((line) => line.trim());
-	const leftEnd = block({ writer: w, heading: 'From:', lines: from, x: MARGIN, top });
-	const rightEnd = block({ writer: w, heading: 'Bill To:', lines: to, x: MARGIN + 250, top });
+	const leftEnd = block({ writer: w, heading: 'From:', lines: from, x: MARGIN, width: 234, top });
+	const rightEnd = block({
+		writer: w,
+		heading: 'Bill To:',
+		lines: to,
+		x: MARGIN + 250,
+		width: RIGHT - MARGIN - 250,
+		top
+	});
 	w.y = Math.min(leftEnd, rightEnd) - 34;
 
 	// Its number and dates, side by side.
@@ -266,9 +295,19 @@ export async function drawInvoicePdf({
 		w.text({ text: label, x: factX[index], size: 9, color: MUTED })
 	);
 	w.y -= 15;
-	facts.forEach(([, value], index) =>
-		w.text({ text: value, x: factX[index], font: fonts.semibold })
+	const values = facts.map(([, text], index) =>
+		w.wrap({
+			text,
+			width: (factX[index + 1] ?? RIGHT + 16) - factX[index] - 16,
+			font: fonts.semibold
+		})
 	);
+	for (let line = 0; line < Math.max(...values.map((lines) => lines.length)); line++) {
+		if (line > 0) w.y -= 14;
+		values.forEach((lines, index) => {
+			if (lines[line]) w.text({ text: lines[line], x: factX[index], font: fonts.semibold });
+		});
+	}
 	w.y -= 12;
 	w.rule();
 
@@ -297,10 +336,18 @@ export async function drawInvoicePdf({
 	w.y += 4;
 	for (const line of billedLines(invoice)) {
 		w.y -= 22;
-		w.text({ text: client.lineItem?.trim() || DEFAULT_LINE_ITEM });
+		const [item, ...rest] = w.wrap({
+			text: client.lineItem?.trim() || DEFAULT_LINE_ITEM,
+			width: columns.hours - MARGIN - 80
+		});
+		w.text({ text: item });
 		w.text({ text: formatDuration(line.hours), x: columns.hours, align: 'right' });
 		w.text({ text: plain(line.rate), x: columns.rate, align: 'right' });
 		w.text({ text: plain(line.amount), x: columns.amount, align: 'right' });
+		for (const text of rest) {
+			w.y -= 14;
+			w.text({ text });
+		}
 	}
 	// Each adjustment is a line of its own, taken off or added.
 	for (const adjustment of invoice.adjustments ?? []) {

@@ -1,7 +1,8 @@
 import { InvoiceService } from '@e-invoice-eu/core';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { PDFPage } from '@cantoo/pdf-lib';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	emptyInvoicing,
 	invoiceMissing,
@@ -107,6 +108,39 @@ describe('e-invoice', () => {
 			'<ram:LineTotalAmount>100.00',
 			'<ram:LineTotalAmount>393.33'
 		]);
+	});
+
+	it('wraps long names, numbers and line items rather than printing them over each other', async () => {
+		const draw = vi.spyOn(PDFPage.prototype, 'drawText');
+		await drawInvoicePdf({
+			invoice: { ...invoice, number: 'A-VERY-LONG-CLIENT-NAME-INCORPORATED-2026-10' },
+			client: {
+				...client,
+				legalName: 'The Extraordinarily Long Named Foundation for Open Source Software and Friends',
+				lineItem: 'Maintenance, development, triage, releases and security work on the web platform'
+			},
+			invoicing: {
+				...invoicing,
+				email: 'a.remarkably.long.address@for.testing.wrapping.example.com'
+			},
+			logLines: [],
+			today: '2026-11-20',
+			fontBytes
+		});
+		const drawn = draw.mock.calls.map(([text, options]) => ({
+			text,
+			x: options!.x!,
+			y: options!.y!,
+			end: options!.x! + options!.font!.widthOfTextAtSize(text, options!.size!)
+		}));
+		draw.mockRestore();
+		for (const one of drawn) {
+			expect(one.end, one.text).toBeLessThanOrEqual(595.28 - 56 + 0.01);
+			for (const other of drawn) {
+				if (other.y !== one.y || other.x <= one.x) continue;
+				expect(one.end, `${one.text} | ${other.text}`).toBeLessThan(other.x);
+			}
+		}
 	});
 
 	it('adds VAT at the client’s rate', () => {
