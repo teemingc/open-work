@@ -62,7 +62,7 @@
 	 */
 	const unchanged = $derived(newRate === rateOn(client, from || today));
 
-	const pace = $derived(yearlyHours({ entries: data.entries, clientId: client.id, today }));
+	const pace = $derived(yearlyHours({ data, clientId: client.id, today }));
 	const pay = $derived(raisePay({ rate, newRate, hours: pace?.hours ?? 0 }));
 	const money = $derived(moneyFormat(client.currency));
 	/** Whole hours with a thousands separator: "1,004". */

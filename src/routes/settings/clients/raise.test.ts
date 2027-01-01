@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Month } from '#lib/financials.js';
-import type { WorkLogEntry } from '#lib/worklog.js';
+import { addDays } from '#lib/format.js';
+import { emptyWorkLog, isWeekday, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
 import { raisePay, raiseRunway, yearlyHours } from './raise';
 
 function entry(date: string, hours: number, clientId = 'svelte'): WorkLogEntry {
@@ -14,6 +15,12 @@ function entry(date: string, hours: number, clientId = 'svelte'): WorkLogEntry {
 	};
 }
 
+const log = (entries: WorkLogEntry[], rest: Partial<WorkLogData> = {}): WorkLogData => ({
+	...emptyWorkLog(),
+	entries,
+	...rest
+});
+
 describe('yearlyHours', () => {
 	it('counts the year up to today, and nothing before it or for another client', () => {
 		const entries = [
@@ -24,7 +31,7 @@ describe('yearlyHours', () => {
 			entry('2026-12-11', 2)
 		];
 		// 11 December 2025 is 366 days back, so it is left out.
-		expect(yearlyHours({ entries, clientId: 'svelte', today: '2026-12-11' })).toEqual({
+		expect(yearlyHours({ data: log(entries), clientId: 'svelte', today: '2026-12-11' })).toEqual({
 			hours: 12,
 			logged: 12,
 			days: 365
@@ -33,20 +40,62 @@ describe('yearlyHours', () => {
 
 	it('scales a client first logged this year up to a year', () => {
 		const entries = [entry('2026-10-01', 40), entry('2026-12-11', 32)];
-		// 72 h over the 72 days from 1 October to 11 December.
-		expect(yearlyHours({ entries, clientId: 'svelte', today: '2026-12-11' })).toEqual({
-			hours: 365,
+		// 72 h over the 52 weekdays from 1 October to 11 December, of 261 in the year.
+		expect(yearlyHours({ data: log(entries), clientId: 'svelte', today: '2026-12-11' })).toEqual({
+			hours: (72 / 52) * 261,
 			logged: 72,
 			days: 72
 		});
 	});
 
+	describe('with days off', () => {
+		const today = '2026-12-11';
+		/** The weekdays of the six weeks up to today, which are 30. */
+		const weekdays = Array.from({ length: 40 }, (_, i) => addDays('2026-11-02', i)).filter(
+			isWeekday
+		);
+		const allowance = { days: 10, holidays: true };
+		const holiday = (date: string) => ({ date, name: '', updatedAt: '' });
+
+		it('takes the allowance and public holidays off the year, not those had off the pace', () => {
+			const worked = weekdays.filter(
+				(date) => date !== '2026-11-11' && (date < '2026-11-16' || date > '2026-11-20')
+			);
+			const data = log(
+				worked.map((date) => entry(date, 8)),
+				{ allowance, holidays: [holiday('2026-11-11')] }
+			);
+			// 8 h on each of 261 weekdays less 10 days off and a holiday.
+			expect(yearlyHours({ data, clientId: 'svelte', today })?.hours).toBe(2000);
+		});
+
+		it('counts the holidays of the year ahead when the year gone by has none', () => {
+			const data = log(
+				weekdays.map((date) => entry(date, 8)),
+				{ allowance, holidays: [holiday('2027-01-01')] }
+			);
+			expect(yearlyHours({ data, clientId: 'svelte', today })?.hours).toBe(2000);
+		});
+
+		it('does not take the free days of a three-day week as days off', () => {
+			const worked = weekdays.filter((date) => [1, 2, 3].includes(new Date(date).getUTCDay()));
+			const data = log(
+				worked.map((date) => entry(date, 8)),
+				{ allowance, hoursPerDay: 4.8 }
+			);
+			// 24 h a week is 4.8 h a weekday, over 251 of them.
+			expect(yearlyHours({ data, clientId: 'svelte', today })?.hours).toBeCloseTo(4.8 * 251);
+		});
+	});
+
 	it('has no pace for a client first logged under four weeks ago', () => {
 		const week = ['07', '08', '09', '10', '11'].map((day) => entry(`2026-12-${day}`, 8));
-		expect(yearlyHours({ entries: week, clientId: 'svelte', today: '2026-12-11' })).toBeUndefined();
+		expect(
+			yearlyHours({ data: log(week), clientId: 'svelte', today: '2026-12-11' })
+		).toBeUndefined();
 		expect(
 			yearlyHours({
-				entries: [entry('2026-11-14', 8), ...week],
+				data: log([entry('2026-11-14', 8), ...week]),
 				clientId: 'svelte',
 				today: '2026-12-11'
 			})?.days
@@ -55,9 +104,9 @@ describe('yearlyHours', () => {
 
 	it('has no pace for a client with nothing logged in the year', () => {
 		expect(
-			yearlyHours({ entries: [entry('2024-01-05', 8)], clientId: 'svelte', today: '2026-12-11' })
+			yearlyHours({ data: log([entry('2024-01-05', 8)]), clientId: 'svelte', today: '2026-12-11' })
 		).toBeUndefined();
-		expect(yearlyHours({ entries: [], clientId: 'svelte', today: '2026-12-11' })).toBeUndefined();
+		expect(yearlyHours({ data: log([]), clientId: 'svelte', today: '2026-12-11' })).toBeUndefined();
 	});
 });
 

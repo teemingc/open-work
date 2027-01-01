@@ -1,9 +1,14 @@
 /** What a raise for one client does to your pay and to its collective's runway. */
 import { forecast, type Forecast, type Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
-import { entriesFor, totalHours, type WorkLogEntry } from '#lib/worklog.js';
+import {
+	entriesFor,
+	isWeekday,
+	observedHolidays,
+	totalHours,
+	type WorkLogData
+} from '#lib/worklog.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_DAYS = 365;
 /** Whole weeks, so a pace scaled up from them counts weekends in their share. */
 const FEWEST_DAYS = 28;
@@ -12,7 +17,7 @@ const FEWEST_DAYS = 28;
 const BASIS = 6;
 
 export interface YearlyHours {
-	/** Hours a year at the pace logged. */
+	/** Hours a year at the pace logged, less the days off of a year. */
 	hours: number;
 	/** The hours logged that the pace comes from. */
 	logged: number;
@@ -20,21 +25,29 @@ export interface YearlyHours {
 	days: number;
 }
 
+/** Every date from one to another, both included. */
+function datesBetween(from: string, to: string): string[] {
+	const dates: string[] = [];
+	for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+	return dates;
+}
+
 /**
- * The hours a year you work for a client, from what you logged in the year up to `today`. Time
- * off in that year is in the figure, as are slow months. A client first logged less than a year
- * ago is scaled up from the days since. One with nothing logged in the year has no pace, and
- * neither has one first logged under four weeks ago: a first week of 40 h read as 2,920 h a year.
+ * The hours a year you work for a client: what you logged in the year up to `today` for each day
+ * you were not off, over a year's working days less its public holidays and your days off
+ * allowance. A client with nothing logged in the year has no pace, and neither has one first
+ * logged under four weeks ago: a first week of 40 h read as 2,920 h a year.
  */
 export function yearlyHours({
-	entries,
+	data,
 	clientId,
 	today
 }: {
-	entries: WorkLogEntry[];
+	data: WorkLogData;
 	clientId: string;
 	today: string;
 }): YearlyHours | undefined {
+	const { entries, hoursPerDay } = data;
 	const yearAgo = addDays(today, 1 - YEAR_DAYS);
 	const first = entries
 		.filter((entry) => entry.clientId === clientId && entry.date <= today)
@@ -46,9 +59,38 @@ export function yearlyHours({
 	const startDate = first > yearAgo ? first : yearAgo;
 	const logged = totalHours(entriesFor({ entries, clientId, startDate, endDate: today }));
 	if (logged <= 0) return undefined;
-	const days = Math.round((Date.parse(today) - Date.parse(startDate)) / DAY_MS) + 1;
+	const dates = datesBetween(startDate, today);
+	const days = dates.length;
 	if (days < FEWEST_DAYS) return undefined;
-	return { hours: (logged * YEAR_DAYS) / days, logged, days };
+
+	const holidays = observedHolidays(data).dates;
+	const isWorkingDay = (date: string) => isWeekday(date) && !holidays.has(date);
+	const allowance = data.allowance?.days ?? 0;
+
+	// Work for any client, as a day off is one from all of them.
+	const all = entriesFor({ entries, startDate, endDate: today });
+	const daysWorked = new Set(all.map((entry) => entry.date)).size;
+	const workingDays = dates.filter(isWorkingDay).length;
+	// Days off are not recorded, so they are the working days without work, up to the allowance. No
+	// more than the hours short either, or a three-day week would read as leave.
+	const daysShort = hoursPerDay > 0 ? workingDays - totalHours(all) / hoursPerDay : 0;
+	const daysOff = Math.max(0, Math.min(allowance, workingDays - daysWorked, daysShort));
+
+	// Holidays may be entered for only the year gone by or the one ahead, so the fuller one counts.
+	const pastYear = datesBetween(yearAgo, today);
+	const holidaysIn = (from: string, to: string) =>
+		[...holidays.keys()].filter((date) => date >= from && date <= to).length;
+	const yearHolidays = Math.max(
+		holidaysIn(yearAgo, today),
+		holidaysIn(addDays(today, 1), addDays(today, YEAR_DAYS))
+	);
+	const yearDays = pastYear.filter(isWeekday).length - yearHolidays - allowance;
+
+	return {
+		hours: (logged / (workingDays - daysOff)) * Math.max(0, yearDays),
+		logged,
+		days
+	};
 }
 
 export interface RaisePay {
