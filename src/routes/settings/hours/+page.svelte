@@ -5,8 +5,8 @@
 </script>
 
 <svelte:head>
-	<title>Hours and pay · Settings · Open Work</title>
-	<meta property="og:title" content="Hours and pay · Settings · Open Work" />
+	<title>Hours and deductions · Settings · Open Work</title>
+	<meta property="og:title" content="Hours and deductions · Settings · Open Work" />
 	<meta
 		name="description"
 		content="The hours you aim to work, the currency earnings show in, and what comes out of them."
@@ -22,6 +22,6 @@
 	<HoursSettings data={await openWorkLogWithSettings()} />
 
 	{#snippet pending()}
-		<SettingsSkeleton label="Loading hours and pay" heights={['h-48', 'h-14']} />
+		<SettingsSkeleton label="Loading hours and deductions" heights={['h-48', 'h-14']} />
 	{/snippet}
 </svelte:boundary>

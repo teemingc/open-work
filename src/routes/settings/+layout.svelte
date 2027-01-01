@@ -17,7 +17,7 @@
 	const TABS = [
 		{ path: '/settings/clients', label: 'Clients' },
 		{ path: '/settings/invoicing', label: 'Invoicing' },
-		{ path: '/settings/hours', label: 'Hours and pay' },
+		{ path: '/settings/hours', label: 'Hours and deductions' },
 		{ path: '/settings/time-off', label: 'Time off' },
 		{ path: '/settings/connections', label: 'Connections' },
 		{ path: '/settings/data', label: 'Data' }

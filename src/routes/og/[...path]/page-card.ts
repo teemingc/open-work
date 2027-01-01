@@ -48,7 +48,7 @@ export const PAGES: Record<string, { title: string; description: string; motif: 
 		motif: 'invoices'
 	},
 	'settings/hours': {
-		title: 'Hours and pay',
+		title: 'Hours and deductions',
 		description:
 			'The hours you aim to work, the currency earnings show in, and what comes out of them.',
 		motif: 'hours'
