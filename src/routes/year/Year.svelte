@@ -24,7 +24,6 @@
 	import YearHours from './YearHours.svelte';
 	import YearMonths from './YearMonths.svelte';
 	import YearTakeHome from './YearTakeHome.svelte';
-	import YearTimeOff from './YearTimeOff.svelte';
 
 	let { store }: { store: WorkLogStore } = $props();
 	const navId = $props.id();
@@ -59,7 +58,7 @@
 	/** The days off still free are taken before the year ends, so they are not days to work. */
 	const needed = $derived(yearPace({ data: store.data, summary, today }));
 	const average = $derived(monthlyAverage({ data: store.data, summary, today }));
-	const cost = $derived(timeOffCost({ data: store.data, summary, today }));
+	const cost = $derived(timeOffCost({ data: store.data, summary }));
 	const projected = $derived(
 		summary.earnings &&
 			yearTakeHome({
@@ -207,13 +206,6 @@
 			<YearTakeHome data={store.data} {summary} {average} />
 		</div>
 		<YearCalendar {summary} hoursPerDay={store.data.hoursPerDay} {today} />
-		{#if cost?.lines.length}
-			<YearTimeOff
-				{cost}
-				hoursPerDay={store.data.hoursPerDay}
-				daysLeft={year === thisYear && daysOff ? daysOff.left - daysOff.holidaysLeft : 0}
-			/>
-		{/if}
 		<YearMonths data={store.data} {summary} {today} {average} {cost} />
 	{:else}
 		<YearEmpty data={store.data} {year} {today} />

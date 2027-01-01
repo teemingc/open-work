@@ -2170,88 +2170,48 @@ export function dayHabits({ summary, today }: { summary: YearSummary; today: str
 	};
 }
 
-/** The ways a day can miss its hours or go over them, in the order a ledger lists them. */
-const DAY_KINDS = ['empty', 'short', 'long', 'weekend', 'holiday'] as const;
-
-/** What the hours not worked would have paid after deductions: costs are below zero, as are their hours. */
+/** What a year's hours under what was expected would have paid, and what those over did. */
 export interface TimeOffCost {
 	currency: string;
-	/** A working day's pay at the year's average rate. */
-	day: number;
-	/** The days behind the total, as `dayHabits` tells them apart, leaving out kinds with none. */
-	lines: { kind: (typeof DAY_KINDS)[number]; days: number; hours: number; amount: number }[];
-	/** All the lines together, and what they come to before deductions. */
-	total: { hours: number; amount: number; gross: number };
-	/** Each month up to this one: what its empty and short days cost, and what its extra hours paid. */
-	months: { month: string; missed: number; extra: number }[];
+	/** The year's, before deductions: below zero when hours are short. */
+	gross: number;
+	/** Each month's after deductions, by "YYYY-MM": below zero when hours are short. */
+	months: Record<string, number>;
 }
 
 /**
- * What a year's time off cost: each month's hours at what an hour paid on average that month, or
- * that year in a month with nothing logged. Deductions come off at the share they would take from
- * the hours missed on top of the year's pay, as yearly bands tax those at the highest rate reached.
- * `undefined` when pay cannot be added up, nothing was paid, or no hours are expected of a day.
+ * What a year's time off cost: the hours each month is under or over, at what an hour paid on
+ * average that month, or that year in a month with nothing logged. Deductions come off at the share
+ * they would take from the hours short on top of the year's pay, as yearly bands tax those at the
+ * highest rate reached. `undefined` when pay cannot be added up, nothing was paid, or no hours are
+ * expected of a day.
  */
 export function timeOffCost({
 	data,
-	summary,
-	today
+	summary
 }: {
 	data: WorkLogData;
 	summary: YearSummary;
-	today: string;
 }): TimeOffCost | undefined {
 	const { earnings } = summary;
 	if (!earnings || earnings.earned <= 0 || data.hoursPerDay <= 0) return undefined;
 	const yearRate = earnings.earned / summary.logged;
-	const months = summary.months
-		.filter((month) => month.month <= monthOf(today))
-		.map((month) => {
-			const pay = homeAmount({ data, amounts: month.amounts })?.amount ?? 0;
-			return {
-				month: month.month,
-				rate: month.logged > 0 ? pay / month.logged : yearRate,
-				habits: dayHabits({ summary: { ...summary, months: [month] }, today })
-			};
-		});
+	const months = summary.months.map((month) => {
+		const pay = homeAmount({ data, amounts: month.amounts })?.amount ?? 0;
+		const rate = month.logged > 0 ? pay / month.logged : yearRate;
+		return { month: month.month, gross: month.pace * rate };
+	});
 
 	const deductions = completeDeductions(data.deductions);
 	const net = (gross: number) => yearTakeHome({ gross, months: earnings.months, deductions }).net;
+	// With no month short, a day's pay stands in, as the share is the same for the hours over.
 	const missed =
-		months.reduce(
-			(sum, { rate, habits }) => sum + (habits.empty.hours + habits.short.hours) * rate,
-			0
-		) || data.hoursPerDay * yearRate;
+		months.reduce((sum, { gross }) => sum + Math.max(0, -gross), 0) || data.hoursPerDay * yearRate;
 	const kept = (net(earnings.projected + missed) - net(earnings.projected)) / missed;
-
-	const lines = DAY_KINDS.map((kind) => {
-		const sign = kind === 'empty' || kind === 'short' ? -1 : 1;
-		const sum = (value: (month: (typeof months)[number]) => number) =>
-			months.reduce((total, month) => total + value(month), 0);
-		const gross = sign * sum(({ rate, habits }) => habits[kind].hours * rate);
-		return {
-			kind,
-			days: sum(({ habits }) => habits[kind].days),
-			hours: round2(sign * sum(({ habits }) => habits[kind].hours)),
-			amount: round2(gross * kept),
-			gross
-		};
-	}).filter((line) => line.days > 0);
-
 	return {
 		currency: earnings.currency,
-		day: round2(data.hoursPerDay * yearRate * kept),
-		lines: lines.map(({ kind, days, hours, amount }) => ({ kind, days, hours, amount })),
-		total: {
-			hours: round2(lines.reduce((sum, line) => sum + line.hours, 0)),
-			amount: round2(lines.reduce((sum, line) => sum + line.amount, 0)),
-			gross: round2(lines.reduce((sum, line) => sum + line.gross, 0))
-		},
-		months: months.map(({ month, rate, habits }) => ({
-			month,
-			missed: round2(-(habits.empty.hours + habits.short.hours) * rate * kept),
-			extra: round2((habits.long.hours + habits.weekend.hours + habits.holiday.hours) * rate * kept)
-		}))
+		gross: round2(months.reduce((sum, { gross }) => sum + gross, 0)),
+		months: Object.fromEntries(months.map(({ month, gross }) => [month, round2(gross * kept)]))
 	};
 }
 

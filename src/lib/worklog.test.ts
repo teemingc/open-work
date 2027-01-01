@@ -1266,24 +1266,16 @@ describe('cost of time off', () => {
 	const cost = (log: WorkLogData) =>
 		timeOffCost({
 			data: log,
-			summary: summarizeYear({ data: log, year: 2026, today: '2026-11-30' }),
-			today: '2026-11-30'
+			summary: summarizeYear({ data: log, year: 2026, today: '2026-11-30' })
 		});
 
-	it('prices each month at its own rate, and adds up to the hours not worked', () => {
-		const result = cost(data);
-		// An empty day at 160 and one at 200, three hours short and four on a Saturday at 160.
-		expect(result?.lines).toEqual([
-			{ kind: 'empty', days: 2, hours: -16, amount: -2880 },
-			{ kind: 'short', days: 1, hours: -3, amount: -480 },
-			{ kind: 'weekend', days: 1, hours: 4, amount: 640 }
-		]);
-		expect(result?.total).toEqual({ hours: -15, amount: -2720, gross: -2720 });
-		expect(result?.total.hours).toBe(summarizeYear({ data, year: 2026, today: '2026-11-30' }).pace);
-		expect(result?.months).toEqual([
-			{ month: '2026-10', missed: -1760, extra: 640 },
-			{ month: '2026-11', missed: -1600, extra: 0 }
-		]);
+	it('prices each month’s hours under or over at its own rate', () => {
+		// October is 7 hours under, a day and three hours less four on a Saturday. November is 8 under.
+		expect(cost(data)).toEqual({
+			currency: 'MYR',
+			gross: -2720,
+			months: { '2026-10': -1120, '2026-11': -1600, '2026-12': 0 }
+		});
 	});
 
 	it('takes off what the top band would have, and nothing for a fixed deduction', () => {
@@ -1302,13 +1294,14 @@ describe('cost of time off', () => {
 				}
 			]
 		});
-		expect(result?.total).toEqual({ hours: -15, amount: -2040, gross: -2720 });
+		expect(result?.gross).toBe(-2720);
+		expect(result?.months).toMatchObject({ '2026-10': -840, '2026-11': -1200 });
 	});
 
 	it('uses the year’s rate for a month with nothing logged', () => {
 		const october = { ...data, entries: data.entries.filter((e) => e.date < '2026-11-01') };
 		// November's 21 working days at October's 160 an hour.
-		expect(cost(october)?.months[1]).toEqual({ month: '2026-11', missed: -26880, extra: 0 });
+		expect(cost(october)?.months['2026-11']).toBe(-26880);
 	});
 
 	it('has no cost where nothing was paid', () => {

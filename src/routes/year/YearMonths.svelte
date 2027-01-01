@@ -70,17 +70,12 @@
 	 */
 	const unpaid = $derived.by(() => {
 		const currencies = new Set(totals.map(({ client }) => client.currency));
-		if (!cost || cost.total.gross >= 0 || currencies.size !== 1) return undefined;
+		if (!cost || cost.gross >= 0 || currencies.size !== 1) return undefined;
 		const [currency] = currencies;
-		const amount = -cost.total.gross;
+		const amount = -cost.gross;
 		if (currency === cost.currency) return { amount, currency };
 		return data.exchange && { amount: amount / data.exchange.rate, currency };
 	});
-
-	/** What the hours a month was under cost after deductions, or those over paid. */
-	const balances = $derived(
-		new Map(cost?.months.map(({ month, missed, extra }) => [month, missed + extra]))
-	);
 
 	/** A client's hours in a month, as "YYYY-MM". */
 	function hoursFor(month: string, clientId: string): number {
@@ -260,7 +255,7 @@
 												</span>
 											</li>
 										{/each}
-										{const balance = $derived(balances.get(row.month))}
+										{const balance = $derived(cost?.months[row.month])}
 										<li
 											class={[
 												'flex justify-between gap-4 border-t pt-1.5 font-medium',
