@@ -961,6 +961,11 @@ describe('days off', () => {
 		expect(skipped).toEqual(['date,name', 'not a date,really']);
 	});
 
+	it('skips a date that does not exist, like one with the month first', () => {
+		const rows = ['12/25/2026,Christmas', '2026-02-30,Never', '31/04/2026,Nor this'];
+		expect(parseDaysOff(rows.join('\n'))).toEqual({ days: [], skipped: rows });
+	});
+
 	it('merges in date order, replacing the same date', () => {
 		const list: DayOff[] = [{ date: '2026-03-01', name: 'a' }];
 		expect(

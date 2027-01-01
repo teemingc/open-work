@@ -1409,11 +1409,10 @@ const DMY = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
 
 function readDate(text: string): string | undefined {
 	const value = text.trim();
-	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-	const match = DMY.exec(value);
-	if (!match) return undefined;
-	const [, day, month, year] = match;
-	return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+	const dmy = DMY.exec(value);
+	const iso = dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : value;
+	// 31/04 reads as 1 May, so only a date that comes back the same exists.
+	return /^\d{4}-\d{2}-\d{2}$/.test(iso) && toIsoDate(parseIsoDate(iso)) === iso ? iso : undefined;
 }
 
 function splitRow(line: string): string[] {
