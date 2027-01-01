@@ -181,7 +181,8 @@
 {/snippet}
 
 <div class="flex flex-col gap-4 md:gap-6">
-	<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+	<!-- The row ends short of an installed iPhone Duo's clock, which is beside it at the page's top. -->
+	<div class="flex flex-wrap items-center justify-between gap-2 pr-(--bar-inset-right)">
 		<h1>{year === thisYear ? `${year} so far` : year}</h1>
 		{@render yearNav()}
 	</div>
