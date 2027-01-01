@@ -45,6 +45,8 @@
 		}
 		try {
 			const workLog = validateWorkLog(raw);
+			// Backups hold a GitHub token only if an earlier version made them, so the one you have is kept.
+			if (workLog.settings) workLog.settings.githubToken ||= store.settings.githubToken;
 			return { workLog, settings: workLog.settings };
 		} catch (error) {
 			try {

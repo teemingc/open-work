@@ -23,6 +23,8 @@ export function downloadBackup({
 		delete data.settings;
 		delete data.settingsUpdatedAt;
 	}
+	// A backup is a plain file that gets copied about, so it holds no way into your GitHub.
+	if (data.settings) data.settings.githubToken = '';
 	downloadJson({
 		text: JSON.stringify(data, null, '\t'),
 		name: `open-work-${parts.settings ? 'backup' : 'work-log'}-${date}.json`
