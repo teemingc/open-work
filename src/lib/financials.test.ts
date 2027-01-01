@@ -338,13 +338,16 @@ describe('toContributions', () => {
 			order: frequency ? { frequency } : null,
 			kind: slug === 'company' ? 'BALANCE_TRANSFER' : 'CONTRIBUTION'
 		});
-		const result = toContributions([
-			node('2026-10-02T00:00:00Z', 5, 'a', 'MONTHLY'),
-			node('2026-09-02T00:00:00Z', 5, 'a', 'MONTHLY'),
-			node('2026-09-10T00:00:00Z', 100, 'b', 'ONETIME'),
-			node('2026-09-12T00:00:00Z', 50, 'host', null),
-			node('2026-10-20T00:00:00Z', 300, 'company', null)
-		]);
+		const result = toContributions({
+			until: '2026-10',
+			nodes: [
+				node('2026-10-02T00:00:00Z', 5, 'a', 'MONTHLY'),
+				node('2026-09-02T00:00:00Z', 5, 'a', 'MONTHLY'),
+				node('2026-09-10T00:00:00Z', 100, 'b', 'ONETIME'),
+				node('2026-09-12T00:00:00Z', 50, 'host', null),
+				node('2026-10-20T00:00:00Z', 300, 'company', null)
+			]
+		});
 		expect(result.months).toEqual([
 			{ month: '2026-09', recurring: 5, oneOff: 150, transferred: 0, steady: 5 },
 			{ month: '2026-10', recurring: 5, oneOff: 300, transferred: 300, steady: 5 }
@@ -375,11 +378,12 @@ describe('recurring and one-off income', () => {
 	];
 	const channels = new Set(['github-sponsors']);
 
-	it('counts channels as recurring and spreads yearly contributions up to the newest month', () => {
-		expect(toContributions(nodes, channels).months).toEqual([
+	it('counts channels as recurring and spreads yearly contributions up to the month it is', () => {
+		expect(toContributions({ nodes, channels, until: '2026-11' }).months).toEqual([
 			{ month: '2026-08', recurring: 170, oneOff: 0, transferred: 0, steady: 60 },
 			{ month: '2026-09', recurring: 0, oneOff: 1000, transferred: 0, steady: 10 },
-			{ month: '2026-10', recurring: 0, oneOff: 30, transferred: 0, steady: 10 }
+			{ month: '2026-10', recurring: 0, oneOff: 30, transferred: 0, steady: 10 },
+			{ month: '2026-11', recurring: 0, oneOff: 0, transferred: 0, steady: 10 }
 		]);
 	});
 
@@ -405,7 +409,7 @@ describe('recurring and one-off income', () => {
 			balance: 0,
 			partial: false
 		});
-		const { months: contributions } = toContributions(nodes, channels);
+		const { months: contributions } = toContributions({ nodes, channels, until: '2026-10' });
 		expect(
 			withRecurringIncome({
 				months: [month('2026-07', 0, 5), month('2026-09', 1000, 20)],

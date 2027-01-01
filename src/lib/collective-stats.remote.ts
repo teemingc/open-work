@@ -740,7 +740,11 @@ function incomeSources({ at, value: nodes }: Entry<ContributionNode[]>) {
 	// As of when the contributions were fetched: stored ones can be weeks old, and judged against
 	// today every recurring backer in them would look overdue, and so stopped.
 	const now = new Date(at);
-	const { months, backers } = toContributions(nodes, CHANNELS);
+	const { months, backers } = toContributions({
+		nodes,
+		channels: CHANNELS,
+		until: now.toISOString().slice(0, 7)
+	});
 	const history = backerHistory(nodes);
 	/** Each backer's avatar or logo, for those Open Collective has one for. */
 	const images = new Map(

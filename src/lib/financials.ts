@@ -236,10 +236,16 @@ const isRecurring = (node: ContributionNode, channels: Set<string>) =>
  * like GitHub Sponsors, pass on people's monthly sponsorships in batches that Open Collective
  * records as one-off, so they count as recurring.
  */
-export function toContributions(
-	nodes: ContributionNode[],
-	channels = new Set<string>()
-): {
+export function toContributions({
+	nodes,
+	channels = new Set(),
+	until
+}: {
+	nodes: ContributionNode[];
+	channels?: Set<string>;
+	/** The month it is, as YYYY-MM, which yearly contributions are spread up to. */
+	until: string;
+}): {
 	months: ContributionMonth[];
 	backers: AccountMonth[];
 } {
@@ -256,10 +262,6 @@ export function toContributions(
 		months.set(month, found);
 		return found;
 	};
-	const latest = nodes.reduce((max, node) => {
-		const month = monthKey(node.createdAt);
-		return month > max ? month : max;
-	}, '');
 	for (const node of nodes) {
 		const month = monthKey(node.createdAt);
 		const amount = node.netAmount.value;
@@ -267,9 +269,8 @@ export function toContributions(
 		if (isRecurring(node, channels)) {
 			current.recurring += amount;
 			if (node.order?.frequency === 'YEARLY') {
-				// Spread up to the newest month on record; later months have not happened yet.
 				let key = month;
-				for (let i = 0; i < 12 && key <= latest; i++, key = nextMonthKey(key)) {
+				for (let i = 0; i < 12 && key <= until; i++, key = nextMonthKey(key)) {
 					row(key).steady += amount / 12;
 				}
 			} else {
