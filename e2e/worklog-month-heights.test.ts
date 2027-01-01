@@ -40,6 +40,7 @@ const LOG = {
 	deductions: [],
 	invoices: [],
 	hiddenTasks: [],
+	submitted: [],
 	deleted: [],
 	settings: {
 		organization: '',

@@ -109,7 +109,10 @@
 				lastEnd: byEmail
 					? lastInvoicedEnd({ invoices: work.data.invoices, clientId: client.id })
 					: expenses &&
-						lastExpenseEnd(expenses.filter((expense) => expense.collective === client?.collective)),
+						lastExpenseEnd({
+							expenses: expenses.filter((expense) => expense.collective === client?.collective),
+							submitted: work.data.submitted
+						}),
 				frequency: client && invoiceFrequency(client)
 			});
 			return {

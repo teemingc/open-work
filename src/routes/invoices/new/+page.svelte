@@ -10,7 +10,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import DateRangeInput from '#lib/components/DateRangeInput.svelte';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { formatDMY, formatHours, formatMoney, nextPeriod } from '#lib/format.js';
+	import { formatDMY, formatHours, formatMoney, nextPeriod, periodFromTitle } from '#lib/format.js';
 	import {
 		addressLine,
 		defaultClient,
@@ -146,8 +146,11 @@
 		goto(resolve('/invoices/[id]', { id: savedInvoiceId }), { replace: true });
 	}
 
-	function onSubmitted() {
+	function onSubmitted(expense: number | undefined) {
 		submitted = true;
+		if (expense !== undefined && !periodFromTitle(draft.title)) {
+			store.rememberSubmitted({ expense, endDate: draft.endDate });
+		}
 		// Replace this entry so Back cannot bring the sent draft back for a second submit.
 		goto(resolve('/invoices'), { replace: true });
 	}

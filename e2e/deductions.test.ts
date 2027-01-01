@@ -11,6 +11,7 @@ const LOG = {
 	replaceHolidays: true,
 	invoices: [],
 	hiddenTasks: [],
+	submitted: [],
 	deleted: [],
 	holidays: [],
 	clients: [],

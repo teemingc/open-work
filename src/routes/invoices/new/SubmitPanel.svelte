@@ -27,7 +27,7 @@
 		invoiceInfo?: string;
 		/** Your address and country, from your invoicing details or else your Open Collective profile. */
 		payee: { address?: string; country?: string };
-		onsubmitted: (url: string | undefined) => void;
+		onsubmitted: (expense: number | undefined) => void;
 	} = $props();
 
 	const missing = $derived(
@@ -82,7 +82,7 @@
 		try {
 			if (await submit()) {
 				confirmOpen = false;
-				onsubmitted(submitExpense.result?.url);
+				onsubmitted(submitExpense.result?.expense);
 			}
 		} catch (error) {
 			submitError = isHttpError(error)

@@ -341,6 +341,16 @@ const TombstoneSchema = v.object({
 /** A deleted record, remembered so syncing does not resurrect it. */
 export type Tombstone = v.InferOutput<typeof TombstoneSchema>;
 
+const SubmittedSchema = v.object({
+	/** The expense's number on Open Collective. */
+	expense: v.number(),
+	endDate: IsoDate,
+	updatedAt: UpdatedAt
+});
+
+/** The period an expense covers, kept when you gave it a title that does not say so. */
+export type Submitted = v.InferOutput<typeof SubmittedSchema>;
+
 const HiddenTaskSchema = v.object({
 	text: v.string(),
 	/** False once it is logged again, so a copy that still hides it does not hide it again. */
@@ -384,6 +394,7 @@ export const WorkLogSchema = v.object({
 	/** When each of your settings last changed. */
 	settingsUpdatedAt: v.optional(FieldStamps),
 	hiddenTasks: v.optional(v.array(HiddenTaskSchema), []),
+	submitted: v.optional(v.array(SubmittedSchema), []),
 	/** Records deleted here, so a copy that still has them does not bring them back. */
 	deleted: v.optional(v.array(TombstoneSchema), [])
 });
@@ -401,6 +412,7 @@ export function emptyWorkLog(): WorkLogData {
 		hoursPerDay: 8,
 		replaceHolidays: true,
 		hiddenTasks: [],
+		submitted: [],
 		deleted: []
 	};
 }

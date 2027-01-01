@@ -12,6 +12,7 @@ const LOG = {
 	deductions: [],
 	invoices: [],
 	hiddenTasks: [],
+	submitted: [],
 	deleted: [],
 	holidays: [{ date: '2026-12-08', name: 'Example Day', updatedAt: AT }],
 	settings: {

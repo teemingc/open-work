@@ -18,6 +18,7 @@ import {
 	type Invoice,
 	type InvoiceStatus,
 	type Invoicing,
+	type Submitted,
 	type Tombstone,
 	type WorkLogData,
 	type WorkLogEntry
@@ -524,6 +525,12 @@ export class WorkLogStore {
 		this.#save();
 	}
 
+	/** Keep the end of the period an expense covers, for one whose title does not say. */
+	rememberSubmitted(submitted: Omit<Submitted, 'updatedAt'>) {
+		this.data.submitted.push({ ...submitted, updatedAt: nowIso() });
+		this.#save();
+	}
+
 	/* Settings */
 
 	/** Your settings, or the defaults before you have any. */
@@ -732,6 +739,7 @@ export class WorkLogStore {
 			invoices: backup.invoices.map(stamp),
 			deductions: backup.deductions.map(stamp),
 			hiddenTasks: backup.hiddenTasks.map(stamp),
+			submitted: backup.submitted.map(stamp),
 			scheduleUpdatedAt: at,
 			invoicingUpdatedAt: undefined,
 			invoicingFieldsUpdatedAt: backup.invoicing && stampAll(backup.invoicing, at),

@@ -200,6 +200,12 @@ export function mergeWorkLogs({
 			key: (task) => task.text,
 			deletedAt: () => undefined
 		}),
+		submitted: mergeRecords({
+			ours: ours.submitted,
+			theirs: theirs.submitted,
+			key: ({ expense }) => String(expense),
+			deletedAt: () => undefined
+		}),
 		updatedAt: newer({ updatedAt: ours.updatedAt }, { updatedAt: theirs.updatedAt }).updatedAt,
 		deleted: [...tombstones.values()]
 	};

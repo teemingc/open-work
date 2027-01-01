@@ -5,7 +5,6 @@ import { buildExpense, SubmitExpenseSchema } from '#lib/server/expense.js';
 import {
 	CREATE_EXPENSE_MUTATION,
 	EXPENSES_QUERY,
-	expenseUrl,
 	graphql,
 	ME_QUERY,
 	OpenCollectiveError,
@@ -18,6 +17,8 @@ import { getToken, requireToken } from '#lib/server/session.js';
 
 /** An expense you requested from a collective, as Open Collective reports it. */
 export interface Expense {
+	/** Its number on Open Collective. */
+	id: number;
 	title: string;
 	status: string;
 	/** The collective it was sent to. */
@@ -112,6 +113,7 @@ export const getExpenses = query(async (): Promise<Expense[]> => {
 			if (expenses.nodes.length === 0) break;
 		}
 		return nodes.map((expense) => ({
+			id: expense.legacyId,
 			title: expense.description,
 			status: expense.status,
 			collective: expense.account.slug
@@ -138,13 +140,7 @@ export const submitExpense = form(SubmitExpenseSchema, async (input) => {
 		// Send the updated list back with this response.
 		void getExpenses().refresh();
 
-		return {
-			status: createExpense.status,
-			url: expenseUrl({
-				collectiveSlug: createExpense.account.slug,
-				legacyId: createExpense.legacyId
-			})
-		};
+		return { expense: createExpense.legacyId };
 	} catch (err) {
 		toHttpError(err);
 	}

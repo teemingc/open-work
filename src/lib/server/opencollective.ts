@@ -241,6 +241,7 @@ export const EXPENSES_QUERY = /* GraphQL */ `
 		expenses(fromAccount: $fromAccount, limit: $limit, offset: $offset) {
 			totalCount
 			nodes {
+				legacyId
 				description
 				status
 				account {
@@ -255,19 +256,10 @@ export interface ExpensesResult {
 	expenses: {
 		totalCount: number;
 		nodes: {
+			legacyId: number;
 			description: string;
 			status: string;
 			account: { slug: string };
 		}[];
 	};
-}
-
-export function expenseUrl({
-	collectiveSlug,
-	legacyId
-}: {
-	collectiveSlug: string;
-	legacyId: number;
-}) {
-	return `https://opencollective.com/${collectiveSlug}/expenses/${legacyId}`;
 }
