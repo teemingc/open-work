@@ -90,10 +90,6 @@
 	/** Whole hours with a thousands separator: "1,004". */
 	const hours = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
-	const wholePercent = new Intl.NumberFormat('en-US', {
-		style: 'percent',
-		maximumFractionDigits: 0
-	});
 	/** Every client you work for, as tax is charged on the pay from all of them. */
 	const paces = $derived(
 		data.clients
@@ -122,14 +118,6 @@
 		});
 		return { now: shown(result.now), then: shown(result.then) };
 	});
-	/** What the raise changes your take-home by, and the share of the raise that is. */
-	const kept = $derived.by(() => {
-		if (!takeHome) return undefined;
-		const amount = takeHome.then.net - takeHome.now.net;
-		const gross = takeHome.then.gross - takeHome.now.gross;
-		return { amount, share: gross === 0 ? 0 : amount / gross };
-	});
-
 	/** An amount already formatted without its sign, with the sign of the raise. */
 	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
 
@@ -205,7 +193,7 @@
 		class={[
 			'grid gap-6',
 			sideBySide &&
-				'@xl/panel:flex-1 @xl/panel:grid-cols-2 @xl/panel:grid-rows-[auto_auto_1fr_auto] @xl/panel:gap-x-8'
+				'@xl/panel:flex-1 @xl/panel:grid-cols-2 @xl/panel:grid-rows-[auto_auto_1fr] @xl/panel:gap-x-8'
 		]}
 	>
 		<div class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1">
@@ -330,7 +318,7 @@
 
 		{#if pace}
 			<section
-				class="min-w-0 space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-4"
+				class="min-w-0 space-y-3 @xl/panel:col-span-full @xl/panel:row-start-4"
 				aria-labelledby="{client.id}-raise-take-home"
 			>
 				<div class="flex min-h-7 items-center justify-between gap-3 pointer-coarse:min-h-10">
@@ -359,7 +347,7 @@
 					>
 						Add deductions like income tax
 					</a>
-				{:else if takeHome && kept}
+				{:else if takeHome}
 					<!-- Undoes the table's reach into a card's padding, so its rules line up with the history's. -->
 					<div class="px-2 sm:px-3">
 						<TakeHomeTable
@@ -371,19 +359,9 @@
 								: 'Gross'}
 							earnedLabel="Now"
 							projectedLabel="New rate"
+							change
 						/>
 					</div>
-					<p class="text-sm tabular-nums">
-						{#if Math.round(kept.amount) === 0}
-							Your take-home stays the same.
-						{:else if kept.amount > 0}
-							You keep {money.format(kept.amount)}
-							{wholeYear ? 'a year' : 'a month'} of the raise, or {wholePercent.format(kept.share)}.
-						{:else}
-							Your take-home falls by {money.format(-kept.amount)}
-							{wholeYear ? 'a year' : 'a month'}, or {wholePercent.format(kept.share)} of the cut.
-						{/if}
-					</p>
 				{:else}
 					<p class="text-sm text-muted-foreground">
 						Your clients' pay needs an exchange rate to add up.
@@ -424,7 +402,7 @@
 			</Button>
 		</form>
 
-		<div class={[sideBySide && 'min-w-0 @xl/panel:col-start-2 @xl/panel:row-start-4']}>
+		<div class={[sideBySide && 'min-w-0 @xl/panel:col-span-full @xl/panel:row-start-5']}>
 			<RateHistory {client} bind:saved {onchange} />
 		</div>
 	</div>

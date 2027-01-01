@@ -77,11 +77,7 @@
 </script>
 
 <section class="space-y-3" aria-labelledby="{client.id}-rate-history">
-	<!-- As tall as the heading beside it in the wide panel, so both tables start level. -->
-	<h3
-		id="{client.id}-rate-history"
-		class="flex min-h-7 items-center font-medium pointer-coarse:min-h-10"
-	>
+	<h3 id="{client.id}-rate-history" class="font-medium">
 		{!editing ? 'Rate history' : editing.dateOnly ? 'Change date' : 'Edit rate'}
 	</h3>
 	{#if editing}
