@@ -211,8 +211,9 @@ export class DriveSync {
 				}
 				if (email) rememberSyncedAccount(email);
 				rememberLinked(true);
+				// In the loop, as a change made while it saves has to be uploaded too.
+				await this.#syncMonthFile();
 			} while (this.#again);
-			await this.#syncMonthFile();
 		}).finally(() => (this.#running = undefined));
 		return this.#running;
 	}

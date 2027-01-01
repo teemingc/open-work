@@ -23,6 +23,7 @@ vi.mock('./drive.remote', () => ({
 
 const at = '2026-10-01T00:00:00.000Z';
 const client = { id: 'zenos', name: 'Zenos', rate: 40, currency: 'USD', updatedAt: at };
+const entry = { date: '2026-10-15', clientId: 'zenos', start: '09:00', end: '10:00', items: [] };
 
 function openStore(partial: Partial<WorkLogData> = {}) {
 	return new WorkLogStore({
@@ -42,6 +43,8 @@ async function openSync(store: WorkLogStore) {
 	const { DriveSync } = await import('./drive-sync.svelte');
 	return new DriveSync(store);
 }
+
+const inDrive = () => JSON.parse(drive.file!.json) as WorkLogData;
 
 beforeEach(() => {
 	const kept = new Map<string, string>();
@@ -65,5 +68,26 @@ describe('DriveSync', () => {
 		await sync.syncNow();
 		await sync.syncNow();
 		expect(drive.pushes).toBe(1);
+	});
+
+	it('uploads an edit made while the month summary was being saved', async () => {
+		let finish = () => {};
+		const held = new Promise<void>((resolve) => (finish = resolve));
+		const started = new Promise<void>((resolve) => {
+			drive.pushMonthFile = () => {
+				resolve();
+				return held;
+			};
+		});
+		const store = openStore({ settings: { ...DEFAULT_SETTINGS, monthFile: true } });
+		const sync = await openSync(store);
+		const first = sync.start();
+		await started;
+		store.addEntry(entry);
+		const asked = sync.syncNow();
+		finish();
+		await Promise.all([first, asked]);
+		expect(inDrive().entries).toHaveLength(1);
+		expect(sync.state).toBe('synced');
 	});
 });
