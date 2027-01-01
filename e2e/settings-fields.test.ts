@@ -58,3 +58,22 @@ test('a holiday’s date can be typed, and is saved once you leave it', async ({
 	await expect(dates.last()).toHaveValue(`${year}-06-05`);
 	await expect(dates).toHaveCount(2);
 });
+
+test('an entry logged as hours alone keeps them when it is edited', async ({ page }) => {
+	await open({
+		page,
+		path: '/worklog?month=2026-10',
+		log: {
+			entries: [{ id: 'one', date: '2026-10-15', clientId: 'zenos', items: [], hours: 3 }]
+		}
+	});
+	await page.getByRole('button', { name: 'Change this entry' }).click();
+	await page.getByRole('menuitem', { name: 'Edit' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByLabel('Or hours')).toHaveCount(0);
+	await dialog.getByLabel('What you worked on').fill('Triage');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	const list = page.getByRole('listitem').filter({ hasText: 'Triage' });
+	await expect(list.first()).toBeVisible();
+	await expect(page.getByText('3 h', { exact: true }).first()).toBeVisible();
+});

@@ -9,7 +9,6 @@
 		/** The times, kept only once they differ from the ones the form started with. */
 		start?: string;
 		end?: string;
-		hours?: number;
 		items: Ref[];
 		itemText: string;
 	};
@@ -126,7 +125,6 @@
 			fresh,
 			start: entry ? (entry.start ?? '') : (draft?.start ?? fresh),
 			end: entry ? (entry.end ?? '') : (draft?.end ?? fresh),
-			hours: entry?.hours ?? draft?.hours,
 			rate: entry?.rate,
 			items: entry?.items ?? draft?.items ?? [],
 			itemText: draft?.itemText ?? '',
@@ -160,7 +158,6 @@
 		const hour = String(new Date().getHours()).padStart(2, '0');
 		return rowStart.slice(0, 2) !== hour && rowStart !== nextStart(rowDate);
 	});
-	let rowHours = $state<number | undefined>(initial.hours);
 	const items: WorkRef[] = $state([...initial.items]);
 	let itemText = $state(initial.itemText);
 
@@ -204,7 +201,9 @@
 	}
 	const timesValid = $derived(!rowStart === !rowEnd);
 	const timed = $derived(!!rowStart && !!rowEnd);
-	const hours = $derived(entryHours({ start: rowStart, end: rowEnd, hours: rowHours }));
+	/** Logged as hours alone by an earlier version, which an entry keeps until it is given times. */
+	const untimedHours = $derived(timed ? undefined : entry?.hours);
+	const hours = $derived(entryHours({ start: rowStart, end: rowEnd, hours: untimedHours }));
 	const client = $derived(clients.find((other) => other.id === rowClient));
 	const rest = $derived(entries.filter((other) => other.id !== entry?.id));
 	const logged = $derived(rest.filter((other) => other.date === rowDate));
@@ -232,11 +231,10 @@
 				date: rowDate,
 				clientId: rowClient,
 				...(timesDirty ? { start: rowStart, end: rowEnd } : {}),
-				hours: rowHours,
 				items: $state.snapshot(items),
 				itemText
 			};
-			const begun = timesDirty || !!rowHours || items.length > 0 || itemText.trim() !== '';
+			const begun = timesDirty || items.length > 0 || itemText.trim() !== '';
 			try {
 				if (begun) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 				else localStorage.removeItem(DRAFT_KEY);
@@ -272,7 +270,7 @@
 			date: rowDate,
 			clientId: rowClient,
 			...(timed ? { start: rowStart, end: rowEnd } : {}),
-			...(!timed && rowHours ? { hours: rowHours } : {}),
+			...(untimedHours ? { hours: untimedHours } : {}),
 			// An entry given its own rate before rates were set only on the client keeps it.
 			...(initial.rate !== undefined && rowClient === initial.clientId
 				? { rate: initial.rate }
@@ -284,7 +282,6 @@
 			freshTime = nextStart(rowDate);
 			rowStart = freshTime;
 			rowEnd = freshTime;
-			rowHours = undefined;
 			items.length = 0;
 		}
 	}
@@ -358,21 +355,6 @@
 			{/snippet}
 			<TimeInput label="Start" bind:value={rowStart} action={behind ? sync : undefined} />
 			<TimeInput label="End" bind:value={rowEnd} />
-
-			{#if !timed}
-				<div class="space-y-1.5">
-					<Label for="{id}-hours">Or hours</Label>
-					<Input
-						id="{id}-hours"
-						type="number"
-						inputmode="decimal"
-						min="0"
-						step="0.5"
-						class="tabular-nums"
-						bind:value={rowHours}
-					/>
-				</div>
-			{/if}
 
 			<div class="col-span-2 @2xl:col-span-4">
 				<DayRuler

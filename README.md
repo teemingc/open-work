@@ -23,7 +23,7 @@ To preview pages that need a connected account without connecting one, set `DEV_
 
 ## Work log
 
-Log your time under **Work log**, a month at a time. Each entry is a block of time for one client: a date, a start and end (or just hours), and everything you worked on in it. Type an item as a GitHub path or link, like `owner/repo/pull/123` or `repo/issues/45` (the owner defaults to your organization), or as a task like a meeting. **Add from GitHub** fills in the PRs and issues you touched that month.
+Log your time under **Work log**, a month at a time. Each entry is a block of time for one client: a date, a start and end, and everything you worked on in it. Type an item as a GitHub path or link, like `owner/repo/pull/123` or `repo/issues/45` (the owner defaults to your organization), or as a task like a meeting. **Add from GitHub** fills in the PRs and issues you touched that month.
 
 Each month shows:
 
