@@ -5,6 +5,7 @@
 	import DrawerOverlay from './drawer-overlay.svelte';
 	import DrawerPortal from './drawer-portal.svelte';
 	import type { ComponentProps } from 'svelte';
+	import { on } from 'svelte/events';
 
 	let {
 		ref = $bindable(null),
@@ -15,6 +16,18 @@
 	}: DrawerPrimitive.ContentProps & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
 	} = $props();
+
+	/**
+	 * The drawer captures the pointer on every press to follow a drag. In Safari, a number field's
+	 * arrows then keep stepping after they are let go, so a mouse press on one never reaches it.
+	 */
+	function keepFromNumberFields(node: HTMLElement) {
+		return on(node, 'pointerdown', (event) => {
+			const { target, pointerType } = event;
+			if (pointerType === 'mouse' && target instanceof HTMLInputElement && target.type === 'number')
+				event.stopPropagation();
+		});
+	}
 </script>
 
 <DrawerPortal {...portalProps}>
@@ -27,6 +40,7 @@
 			className
 		)}
 		{...restProps}
+		{@attach keepFromNumberFields}
 	>
 		<div
 			class="mx-auto mt-4 hidden h-1 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
