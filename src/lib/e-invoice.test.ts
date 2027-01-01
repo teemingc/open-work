@@ -96,6 +96,10 @@ describe('e-invoice', () => {
 			'Zenos’s city and country'
 		]);
 		expect(invoiceMissing({ invoicing, client })).toEqual([]);
+		const standard = (rate?: number) =>
+			invoiceMissing({ invoicing, client: { ...client, tax: { category: 'standard', rate } } });
+		expect(standard()).toEqual([`${client.name}’s VAT rate`]);
+		expect(standard(20)).toEqual([]);
 	});
 
 	it('spells out the country', () => {

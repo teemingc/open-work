@@ -1132,6 +1132,9 @@ export function invoiceMissing({
 		...(addressComplete(invoicing?.address) ? [] : ['your city and country']),
 		...(invoicing?.accountNumber.trim() ? [] : ['your bank account']),
 		...(addressComplete(client.address) ? [] : [`${client.name}’s city and country`]),
+		...(client.tax?.category === 'standard' && !client.tax.rate
+			? [`${client.name}’s VAT rate`]
+			: []),
 		...(client.tax?.category === 'reverse-charge' && !client.vatId?.trim()
 			? [`${client.name}’s VAT number`]
 			: []),
