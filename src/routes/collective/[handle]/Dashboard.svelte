@@ -7,9 +7,6 @@
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import {
 		ArrowLeftRight,
 		CalendarClock,
@@ -18,6 +15,7 @@
 		TrendingDown,
 		TrendingUp
 	} from '@lucide/svelte';
+	import ChartSetting from '#lib/components/ChartSetting.svelte';
 	import RetryableError from '#lib/components/RetryableError.svelte';
 	import StatStrip, { type Stat } from '#lib/components/StatStrip.svelte';
 	import { monthLabel, moneyFormat, runwayLength } from '#lib/chart-format.js';
@@ -79,10 +77,6 @@
 	const RANGES = { '1y': 12, '2y': 24, all: Infinity } as const;
 	type Range = keyof typeof RANGES;
 
-	/**
-	 * Each setting's choices: `label` beside the others under the setting's name, and `short` on its
-	 * own in a select, where it has to say which setting it is.
-	 */
 	const RANGE_OPTIONS: { value: Range; label: string; short: string }[] = [
 		{ value: '1y', label: '1 year', short: 'Last year' },
 		{ value: '2y', label: '2 years', short: 'Last 2 years' },
@@ -133,11 +127,9 @@
 		});
 	}
 
-	// A toggle group sends an empty value when its pressed item is pressed again, which keeps it.
-	const setRange = (value: string) => value && setParam({ name: 'show', value, fallback: '2y' });
-	const setBasis = (value: string) => value && setParam({ name: 'average', value, fallback: '6' });
-	const setHorizon = (value: string) =>
-		value && setParam({ name: 'forecast', value, fallback: '2' });
+	const setRange = (value: string) => setParam({ name: 'show', value, fallback: '2y' });
+	const setBasis = (value: string) => setParam({ name: 'average', value, fallback: '6' });
+	const setHorizon = (value: string) => setParam({ name: 'forecast', value, fallback: '2' });
 
 	// Settings that arrived in the address, from a reload or a shared link, are the latest too.
 	onMount(() => rememberDashboardSearch(page.url.search));
@@ -597,89 +589,33 @@
 				they set when it does not.
 			-->
 			<Card.Root class="@container/card">
-				<Card.Content class="text-sm">
-					<div class="hidden gap-x-6 gap-y-3 @[767px]/card:flex @[767px]/card:flex-wrap">
-						<div class="flex flex-col gap-1.5">
-							<span id="range-label" class="text-muted-foreground">Range</span>
-							<ToggleGroup.Root
-								type="single"
-								variant="outline"
-								aria-labelledby="range-label"
-								bind:value={() => range, setRange}
-							>
-								{#each RANGE_OPTIONS as option (option.value)}
-									<ToggleGroup.Item value={option.value} disabled={!ranges.includes(option.value)}>
-										{option.label}
-									</ToggleGroup.Item>
-								{/each}
-							</ToggleGroup.Root>
-						</div>
-						<div class="flex flex-col gap-1.5">
-							<span id="basis-label" class="text-muted-foreground">Average over</span>
-							<ToggleGroup.Root
-								type="single"
-								variant="outline"
-								aria-labelledby="basis-label"
-								bind:value={() => basis, setBasis}
-							>
-								{#each BASIS_OPTIONS as option (option.value)}
-									<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>
-								{/each}
-							</ToggleGroup.Root>
-						</div>
-						<div class="flex flex-col gap-1.5">
-							<span id="horizon-label" class="text-muted-foreground">Forecast</span>
-							<ToggleGroup.Root
-								type="single"
-								variant="outline"
-								aria-labelledby="horizon-label"
-								bind:value={() => horizon, setHorizon}
-							>
-								{#each HORIZON_OPTIONS as option (option.value)}
-									<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>
-								{/each}
-							</ToggleGroup.Root>
-						</div>
-					</div>
-					<div class="flex flex-wrap gap-2 @[767px]/card:hidden">
-						<Label for="range-select" class="sr-only">Range</Label>
-						<Select.Root type="single" bind:value={() => range, setRange}>
-							<Select.Trigger id="range-select">
-								{RANGE_OPTIONS.find((option) => option.value === range)?.short}
-							</Select.Trigger>
-							<Select.Content>
-								{#each RANGE_OPTIONS as option (option.value)}
-									<Select.Item
-										value={option.value}
-										label={option.short}
-										disabled={!ranges.includes(option.value)}
-									/>
-								{/each}
-							</Select.Content>
-						</Select.Root>
-						<Label for="basis-select" class="sr-only">Average over</Label>
-						<Select.Root type="single" bind:value={() => basis, setBasis}>
-							<Select.Trigger id="basis-select">
-								{BASIS_OPTIONS.find((option) => option.value === basis)?.short}
-							</Select.Trigger>
-							<Select.Content>
-								{#each BASIS_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.short} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-						<Label for="horizon-select" class="sr-only">Forecast</Label>
-						<Select.Root type="single" bind:value={() => horizon, setHorizon}>
-							<Select.Trigger id="horizon-select">
-								{HORIZON_OPTIONS.find((option) => option.value === horizon)?.short}
-							</Select.Trigger>
-							<Select.Content>
-								{#each HORIZON_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.short} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
+				<Card.Content
+					class="flex flex-wrap gap-2 text-sm @[767px]/card:gap-x-6 @[767px]/card:gap-y-3"
+				>
+					<ChartSetting
+						label="Range"
+						labelled
+						options={RANGE_OPTIONS.map((option) => ({
+							...option,
+							disabled: !ranges.includes(option.value)
+						}))}
+						value={range}
+						onchange={setRange}
+					/>
+					<ChartSetting
+						label="Average over"
+						labelled
+						options={BASIS_OPTIONS}
+						value={basis}
+						onchange={setBasis}
+					/>
+					<ChartSetting
+						label="Forecast"
+						labelled
+						options={HORIZON_OPTIONS}
+						value={horizon}
+						onchange={setHorizon}
+					/>
 				</Card.Content>
 			</Card.Root>
 

@@ -6,13 +6,11 @@
 	import { ChartLine, LayoutGrid, X } from '@lucide/svelte';
 	import { collectiveLogo } from '#lib/collective-suggestions.js';
 	import { dashboardSearch, type Search } from '#lib/dashboard-search.svelte.js';
+	import ChartSetting from '#lib/components/ChartSetting.svelte';
 	import CollectiveSearch from '#lib/components/CollectiveSearch.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ComparisonLedger, { SORT_OPTIONS, type Sort } from './ComparisonLedger.svelte';
 	import TrendChart from './TrendChart.svelte';
 	import { getCompared } from './compare.remote';
@@ -121,7 +119,6 @@
 	);
 	const metricOption = $derived(METRIC_OPTIONS.find((option) => option.value === metric)!);
 	const rangeOption = $derived(RANGE_OPTIONS.find((option) => option.value === range)!);
-	const viewOption = $derived(VIEW_OPTIONS.find((option) => option.value === view)!);
 
 	/**
 	 * The address a change was last sent to, until it arrives. `page.url` only changes once the
@@ -139,8 +136,6 @@
 
 	/** Keeps a chart setting in the address, so it survives a reload and can be shared. */
 	function setParam({ name, value, fallback }: { name: string; value: string; fallback: string }) {
-		// A toggle group sends an empty value when its pressed item is pressed again, which keeps it.
-		if (!value) return;
 		const params = new SvelteURLSearchParams(pending ?? page.url.search);
 		if (value === fallback) params.delete(name);
 		else params.set(name, value);
@@ -376,73 +371,14 @@
 				<Card.Action
 					class="flex flex-wrap justify-end gap-2 @max-[767px]/card:col-span-2 @max-[767px]/card:col-start-1 @max-[767px]/card:row-start-2 @max-[767px]/card:justify-start @max-[767px]/card:justify-self-stretch"
 				>
-					<div class="hidden @[767px]/card:contents">
-						<span id="metric-label" class="sr-only">Compare by</span>
-						<ToggleGroup.Root
-							type="single"
-							variant="outline"
-							aria-labelledby="metric-label"
-							bind:value={() => metric, setMetric}
-						>
-							{#each METRIC_OPTIONS as option (option.value)}
-								<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>
-							{/each}
-						</ToggleGroup.Root>
-						<span id="range-label" class="sr-only">Range</span>
-						<ToggleGroup.Root
-							type="single"
-							variant="outline"
-							aria-labelledby="range-label"
-							bind:value={() => range, setRange}
-						>
-							{#each RANGE_OPTIONS as option (option.value)}
-								<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>
-							{/each}
-						</ToggleGroup.Root>
-						<span id="view-label" class="sr-only">Lines</span>
-						<ToggleGroup.Root
-							type="single"
-							variant="outline"
-							aria-labelledby="view-label"
-							bind:value={() => view, setView}
-						>
-							{#each VIEW_OPTIONS as option (option.value)}
-								<ToggleGroup.Item value={option.value}>
-									<option.icon aria-hidden="true" />
-									<span class="@max-[55rem]/card:sr-only">{option.label}</span>
-								</ToggleGroup.Item>
-							{/each}
-						</ToggleGroup.Root>
-					</div>
-					<div class="contents @[767px]/card:hidden">
-						<Label for="metric-select" class="sr-only">Compare by</Label>
-						<Select.Root type="single" bind:value={() => metric, setMetric}>
-							<Select.Trigger id="metric-select">{metricOption.label}</Select.Trigger>
-							<Select.Content>
-								{#each METRIC_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-						<Label for="range-select" class="sr-only">Range</Label>
-						<Select.Root type="single" bind:value={() => range, setRange}>
-							<Select.Trigger id="range-select">{rangeOption.short}</Select.Trigger>
-							<Select.Content>
-								{#each RANGE_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.short} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-						<Label for="view-select" class="sr-only">Lines</Label>
-						<Select.Root type="single" bind:value={() => view, setView}>
-							<Select.Trigger id="view-select">{viewOption.label}</Select.Trigger>
-							<Select.Content>
-								{#each VIEW_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
+					<ChartSetting
+						label="Compare by"
+						options={METRIC_OPTIONS}
+						value={metric}
+						onchange={setMetric}
+					/>
+					<ChartSetting label="Range" options={RANGE_OPTIONS} value={range} onchange={setRange} />
+					<ChartSetting label="Lines" options={VIEW_OPTIONS} value={view} onchange={setView} />
 				</Card.Action>
 			</Card.Header>
 			<Card.Content class="px-2 pt-4 sm:px-6 sm:pt-6">
