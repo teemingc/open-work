@@ -5,7 +5,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import SettingsSection from '#lib/components/SettingsSection.svelte';
-	import { downloadBackup } from '#lib/download-backup.svelte.js';
+	import { downloadBackup } from '#lib/download-backup.js';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
 	import { forgetThisBrowser } from '#lib/forget-browser.js';
 	import { clearAllData } from '#lib/settings.remote.js';

@@ -6,7 +6,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
-	import { downloadBackup } from '#lib/download-backup.svelte.js';
+	import { downloadBackup } from '#lib/download-backup.js';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
 	import { hasSession } from '#lib/session.remote.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';

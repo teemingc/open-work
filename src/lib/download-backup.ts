@@ -18,13 +18,13 @@ export function downloadBackup({
 		});
 		return;
 	}
-	const data = $state.snapshot(store.data);
-	if (!parts.settings) {
-		delete data.settings;
-		delete data.settingsUpdatedAt;
-	}
-	// A backup is a plain file that gets copied about, so it holds no way into your GitHub.
-	if (data.settings) data.settings.githubToken = '';
+	const { settings, settingsUpdatedAt, ...workLog } = store.data;
+	const data = {
+		...workLog,
+		// A backup is a plain file that gets copied about, so it holds no way into your GitHub.
+		...(parts.settings &&
+			settings && { settings: { ...settings, githubToken: '' }, settingsUpdatedAt })
+	};
 	downloadJson({
 		text: JSON.stringify(data, null, '\t'),
 		name: `open-work-${parts.settings ? 'backup' : 'work-log'}-${date}.json`
