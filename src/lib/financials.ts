@@ -65,6 +65,21 @@ export interface ContributionNode {
 	order: { frequency: string | null } | null;
 	/** CONTRIBUTION, ADDED_FUNDS or BALANCE_TRANSFER. */
 	kind: string;
+	/** Given back since, as a fake sponsor's contribution is. */
+	isRefunded?: boolean;
+}
+
+/** `nodes` with `more` added, one of each contribution and none since refunded, newest first. */
+export function mergeContributions(
+	nodes: ContributionNode[],
+	more: ContributionNode[]
+): ContributionNode[] {
+	const byId = new Map(nodes.map((node) => [node.id, node]));
+	for (const node of more) {
+		if (node.isRefunded) byId.delete(node.id);
+		else byId.set(node.id, node);
+	}
+	return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /**

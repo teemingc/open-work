@@ -17,6 +17,7 @@ import {
 	categoryName,
 	forecastDates,
 	lastMonthKeys,
+	mergeContributions,
 	toContributions,
 	othersBySize,
 	waffleCells,
@@ -385,6 +386,13 @@ describe('recurring and one-off income', () => {
 			{ month: '2026-10', recurring: 0, oneOff: 30, transferred: 0, steady: 10 },
 			{ month: '2026-11', recurring: 0, oneOff: 0, transferred: 0, steady: 10 }
 		]);
+	});
+
+	it('drops a contribution once it is refunded', () => {
+		const [kept, refunded] = nodes;
+		const stored = mergeContributions([], [kept, refunded]);
+		expect(stored).toEqual([refunded, kept]);
+		expect(mergeContributions(stored, [{ ...refunded, isRefunded: true }])).toEqual([kept]);
 	});
 
 	it('sums the one-offs in the months asked for and finds the largest', () => {

@@ -16,6 +16,7 @@ import { iconData } from '#lib/server/icon-data.js';
 import {
 	backerHistory,
 	lastMonthKeys,
+	mergeContributions,
 	recurringChanges,
 	oneOffSummary,
 	toContributions,
@@ -614,6 +615,7 @@ const CONTRIBUTIONS_QUERY = /* GraphQL */ `
 					frequency
 				}
 				kind
+				isRefunded
 			}
 		}
 	}
@@ -628,21 +630,18 @@ const TOP_BACKERS = 7;
 /** Accounts that collect from many people and pay it on as one, like GitHub Sponsors. */
 const CHANNELS = new Set(['github-sponsors']);
 
-/** Contributions recorded late, such as added funds, are caught by refetching the last week. */
-const OVERLAP_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * How much of what is stored is fetched again, to catch contributions recorded late, such as added
+ * funds, and those refunded since: 130 of webpack's 218 refunds came over a week after the
+ * contribution, and all within 90 days.
+ */
+const OVERLAP_MS = 90 * 24 * 60 * 60 * 1000;
 
 /** How far a first fetch got, so one cut short by a rate limit carries on where it stopped. */
 interface Progress {
 	nodes: ContributionNode[];
 	nextOffset: number;
 	total: number;
-}
-
-/** `nodes` with `more` added, one of each contribution, newest first. */
-function mergeContributions(nodes: ContributionNode[], more: ContributionNode[]) {
-	const byId = new Map(nodes.map((node) => [node.id, node]));
-	for (const node of more) byId.set(node.id, node);
-	return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /**
@@ -706,7 +705,7 @@ async function fetchContributions({
  * asks only for the contributions since the newest one, which is a single request.
  */
 const loadContributions = perKey({
-	cacheKey: (slug) => `contributions:v7:${slug}`,
+	cacheKey: (slug) => `contributions:v8:${slug}`,
 	maxAgeMs: CACHE_MS,
 	// A refresh is one request, so a visitor waits for it rather than see a day-old list.
 	maxStaleMs: 24 * CACHE_MS,
@@ -719,7 +718,7 @@ const loadContributions = perKey({
 			}
 			// Only what was fetched the shared way is saved, as a visitor's token may see more.
 			if (ask !== askPublicly) return await fetchContributions({ slug, ask });
-			const progress = kvStore<Progress>(`contributions-progress:v7:${slug}`);
+			const progress = kvStore<Progress>(`contributions-progress:v8:${slug}`);
 			return await fetchContributions({
 				slug,
 				ask,
