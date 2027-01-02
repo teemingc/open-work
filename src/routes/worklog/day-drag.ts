@@ -45,6 +45,36 @@ export async function keepFocus(manager: DragDropManager, id: string) {
 	} else handle.focus();
 }
 
+/** Whether an entry was picked up with the keyboard rather than a pointer. */
+export function isKeyboardDrag(manager: DragDropManager) {
+	return manager.dragOperation.activatorEvent instanceof KeyboardEvent;
+}
+
+/**
+ * Takes an entry dragged with the keyboard to a day, scrolled into view, and holds it by the
+ * day's name. dnd-kit's arrows move it 10px at a time, and only 3px near the edge of the screen.
+ */
+export async function moveToDay(manager: DragDropManager, date: string) {
+	await manager.actions.setDropTarget(date);
+	const day = manager.registry.droppables.get(date)?.element;
+	// Days with nothing logged slide open and shut, and the drawer to its full height. Only those, as
+	// a spinner never finishes, and the entry stayed behind while one showed.
+	const sliding = document.getAnimations().filter((motion) => motion instanceof CSSTransition);
+	await Promise.allSettled(sliding.map((motion) => motion.finished));
+	const { shape, position, target } = manager.dragOperation;
+	const name = day?.querySelector('h3');
+	// Another arrow may have been pressed since, or the entry dropped.
+	if (!name || !shape || target?.id !== date) return;
+	const { height } = shape.current.boundingRectangle;
+	const fits = () => name.getBoundingClientRect().bottom + 8 + height <= window.innerHeight;
+	name.scrollIntoView({ block: 'nearest' });
+	if (!fits()) name.scrollIntoView({ block: 'center' });
+	const { top, bottom } = name.getBoundingClientRect();
+	// Above the name on the last days of a list, which cannot scroll further.
+	const y = fits() ? bottom + 8 + height / 2 : top - 8 - height / 2;
+	manager.actions.move({ to: { x: position.current.x, y }, propagate: false });
+}
+
 /** How dragging an entry to another day scrolls, lands and is announced to a screen reader. */
 export function dragPlugins({
 	contained,

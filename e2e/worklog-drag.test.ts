@@ -131,18 +131,61 @@ test('focus stays on an entry moved or put back with the keyboard', async ({ pag
 	await expect(handleOf(page, 'Beta')).toBeFocused();
 });
 
-test('focus stays on an entry when the page scrolled and the entry did not move', async ({
+test('each arrow takes an entry one day on, with its name in view on a short screen', async ({
 	page
 }) => {
-	// An open iPhone Duo on its side, where the arrows scroll the page under the entry.
+	// An open iPhone Duo on its side.
 	await page.setViewportSize({ width: 951, height: 585 });
 	await page.goto('/worklog?month=2026-12');
 	await pickUp(page, handleOf(page, 'Alpha'));
-	// Whichever day it reaches first, as one press can scroll past a day on a screen this short.
-	await arrowTo(page, page.locator('[data-day].outline-primary'));
+	const days = ['Wed, Dec 9', 'Tue, Dec 8', 'Mon, Dec 7', 'Sun, Dec 6', 'Sat, Dec 5', 'Fri, Dec 4'];
+	const inHand = page.getByRole('listitem').filter({ hasText: 'Alpha' }).last();
+	for (const day of days) {
+		await page.keyboard.press('ArrowDown');
+		await expect(announced(page, `Over ${day}.`)).toBeAttached();
+		const name = page.locator('[class*="outline-primary"] h3');
+		await expect(name).toContainText(day);
+		await expect(name).toBeInViewport({ ratio: 1 });
+		await expect(async () => {
+			const held = (await inHand.boundingBox())!;
+			const { y, height } = (await name.boundingBox())!;
+			expect(held.y - y - height).toBeGreaterThanOrEqual(0);
+			expect(held.y - y - height).toBeLessThan(20);
+		}).toPass({ timeout: 2000 });
+	}
+	await page.keyboard.press('ArrowUp');
+	await expect(announced(page, 'Over Sat, Dec 5.')).toBeAttached();
 	await page.keyboard.press('Space');
-	await expect(page.locator('[data-day="2026-12-10"]')).not.toContainText('Alpha');
+	await expect(page.locator('[data-day="2026-12-05"]')).toContainText('Alpha');
 	await expect(handleOf(page, 'Alpha')).toBeFocused();
+});
+
+test('the arrows keep each day in view in the drawer, past its end and under ticked entries', async ({
+	page
+}) => {
+	// A phone, whose drawer opens partway, and a month starting with two days with nothing logged.
+	await page.setViewportSize({ width: 382, height: 580 });
+	await seed(page, { ...LOG, entries: LOG.entries.filter(({ date }) => date > '2026-12-02') });
+	const panel = await openFullLog(page);
+	await panel.getByRole('checkbox', { name: 'Select every entry on Thu, Dec 10' }).click();
+	await pickUp(page, handleOf(panel, 'Beta'));
+	const name = panel.locator('[class*="outline-primary"] h3');
+	for (let day = 9; day >= 1; day--) {
+		await page.keyboard.press('ArrowDown');
+		await expect(name).toContainText(`Dec ${day}`);
+	}
+	await expect(name).toBeInViewport({ ratio: 1 });
+	const row = (await panel
+		.getByRole('button', { name: 'Clear selection' })
+		.locator('xpath=ancestor::*[@data-slot="card-header"]')
+		.boundingBox())!;
+	for (let day = 2; day <= 9; day++) {
+		await page.keyboard.press('ArrowUp');
+		await expect(name).toContainText(`Dec ${day}`);
+		await expect
+			.poll(async () => (await name.boundingBox())!.y)
+			.toBeGreaterThanOrEqual(row.y + row.height);
+	}
 });
 
 for (const { month, today, day, entries, link } of [

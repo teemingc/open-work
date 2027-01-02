@@ -397,8 +397,17 @@
 
 {#snippet allDays()}
 	<!-- The list runs edge to edge under the month's name: the drawer or panel is its frame. -->
-	<div class="min-h-0 flex-1 overflow-y-auto">
-		<DayList {store} {summary} {today} organization={settings.organization} bare />
+	<!-- Padded for the selection's row, which hid the name of a day an arrow key scrolled up to. -->
+	<div class="min-h-0 flex-1 scroll-pt-16 overflow-y-auto">
+		<!-- Partway up, a drawer's end is off the screen, and so were the month's first days. -->
+		<DayList
+			{store}
+			{summary}
+			{today}
+			organization={settings.organization}
+			bare
+			onkeyboarddrag={() => (drawerSnap = 1)}
+		/>
 	</div>
 {/snippet}
 

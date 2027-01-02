@@ -23,7 +23,7 @@
 	import DeskDrawing from './DeskDrawing.svelte';
 	import EditEntry from './EditEntry.svelte';
 	import LoggedDay from './LoggedDay.svelte';
-	import { dragPlugins, keepFocus, sensors } from './day-drag.js';
+	import { dragPlugins, isKeyboardDrag, keepFocus, moveToDay, sensors } from './day-drag.js';
 	import { fitDays, type ListCut } from './fit-days.js';
 
 	let {
@@ -33,6 +33,7 @@
 		today,
 		bare = false,
 		justAdded = $bindable(),
+		onkeyboarddrag,
 		actions,
 		footer
 	}: {
@@ -42,6 +43,8 @@
 		organization?: string;
 		/** The entry just saved, tinted once and then cleared, so it does not tint again later. */
 		justAdded?: string;
+		/** As an entry is picked up with the keyboard, for a drawer to open all the way. */
+		onkeyboarddrag?: () => void;
 		/** Beside the title while nothing is selected, like adding from GitHub. */
 		actions?: Snippet;
 		/**
@@ -183,6 +186,20 @@
 	/** The day the dragged entry would land on. */
 	const target = $derived(over && dropDate(over));
 
+	/** Takes the entry in hand to the next day down or up the list that it can be dropped on. */
+	function step(down: boolean) {
+		const from = target ?? draggingEntry?.date;
+		if (!from) return;
+		const stops = [
+			...(gaps[''] ?? []),
+			...days.flatMap((day, index) => (dayCut(index) ? [] : [day, ...(gaps[day.date] ?? [])]))
+		]
+			.map((day) => day.date)
+			.filter((date) => date !== draggingEntry?.date);
+		const next = down ? stops.find((date) => date < from) : stops.findLast((date) => date > from);
+		if (next) void moveToDay(manager, next);
+	}
+
 	/** Dragging a ticked entry takes the others ticked with it. */
 	function dragGroup(id: string) {
 		return selected.includes(id) ? selectedHere : [id];
@@ -221,12 +238,20 @@
 	}
 </script>
 
-<!-- Escape puts a dragged entry back, and would also close the panel the full log is in. -->
 <svelte:document
 	onkeydowncapture={(event) => {
-		if (!dragging || event.key !== 'Escape') return;
-		manager.actions.stop({ event, canceled: true });
-		event.stopPropagation();
+		if (!dragging) return;
+		if (event.key === 'Escape') {
+			// It puts the entry back, and would also close the panel the full log is in.
+			manager.actions.stop({ event, canceled: true });
+			event.stopPropagation();
+		} else if (event.key.startsWith('Arrow') && isKeyboardDrag(manager)) {
+			event.preventDefault();
+			// Before dnd-kit's own listener, which would move the entry a few pixels.
+			event.stopImmediatePropagation();
+			if (event.key === 'ArrowDown') step(true);
+			else if (event.key === 'ArrowUp') step(false);
+		}
 	}}
 />
 
@@ -299,15 +324,21 @@
 			{manager}
 			{sensors}
 			{plugins}
-			onDragStart={({ operation: { source } }) =>
-				(dragging = source ? String(source.id) : undefined)}
+			onDragStart={({ operation: { source } }) => {
+				dragging = source ? String(source.id) : undefined;
+				if (isKeyboardDrag(manager)) onkeyboarddrag?.();
+			}}
+			onCollision={(event) => {
+				// The arrows say which day it is over, not what it overlaps.
+				if (isKeyboardDrag(manager)) event.preventDefault();
+			}}
 			onDragOver={({ operation: { target } }) => (over = target ? String(target.id) : undefined)}
-			onDragEnd={({ operation: { source, target, activatorEvent }, canceled }) => {
+			onDragEnd={({ operation: { source, target }, canceled }) => {
 				const date = target && dropDate(String(target.id));
 				if (!canceled && source && date) drop(String(source.id), date);
 				dragging = undefined;
 				over = undefined;
-				if (source && activatorEvent instanceof KeyboardEvent) {
+				if (source && isKeyboardDrag(manager)) {
 					void keepFocus(manager, String(source.id));
 				}
 			}}

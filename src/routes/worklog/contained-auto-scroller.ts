@@ -12,6 +12,9 @@ export class ContainedAutoScroller extends AutoScroller {
 		if (scroller) {
 			const everything = scroller.getScrollableElements;
 			scroller.getScrollableElements = () => {
+				// The keyboard sensor turns off only dnd-kit's own AutoScroller, so this one scrolled the day
+				// an arrow had moved to away from the entry.
+				if (manager.dragOperation.activatorEvent instanceof KeyboardEvent) return null;
 				const elements = everything();
 				if (!elements) return elements;
 				return new Set([...elements].filter((element) => element !== document.scrollingElement));
