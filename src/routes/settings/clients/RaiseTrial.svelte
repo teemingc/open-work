@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { moneyFormat } from '#lib/chart-format.js';
 	import DetailPanel from '#lib/components/DetailPanel.svelte';
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { formatAmount, formatDMY, toIsoDate } from '#lib/format.js';
+	import { formatAmount, formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
 	import { addMonths, monthOf, yearOf } from '#lib/calendar.js';
 	import { deductionsIn } from '#lib/take-home.js';
 	import { rateOn, withRates, type Client, type WorkLogData } from '#lib/worklog.js';
 	import { ChevronRight, Minus, Plus } from '@lucide/svelte';
 	import { raisePay, raiseTakeHome, yearlyHours } from './raise';
-	import PayStamp from './PayStamp.svelte';
+	import RaiseFigure from './RaiseFigure.svelte';
 	import RaiseRunway from './RaiseRunway.svelte';
 	import RateHistory from './RateHistory.svelte';
+	import Wheel from './Wheel.svelte';
 
 	let {
 		client,
@@ -77,7 +79,7 @@
 			hours: pace?.hours ?? 0
 		});
 	const pay = $derived(payAt(shownIn.rate));
-	/** Whole amounts and hours with a thousands separator: "1,004". */
+	/** Whole amounts with a thousands separator: "1,004". */
 	const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 	/** Every client you work for, as tax is charged on the pay from all of them. */
@@ -94,11 +96,7 @@
 	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
 	/** What your pay and your take-home are for. A month is the year's average one. */
 	let period = $state<'hour' | 'month' | 'year'>('month');
-	const PERIODS = [
-		{ value: 'hour', label: 'an hour' },
-		{ value: 'month', label: 'a month' },
-		{ value: 'year', label: 'a year' }
-	] as const;
+	const PERIODS = { hour: 'Hour', month: 'Month', year: 'Year' };
 	/** Your pay for the period, which is an hour while there is no pace to count a year from. */
 	const figure = $derived.by(() => {
 		if (!pace || period === 'hour') {
@@ -107,6 +105,7 @@
 				now: rate * shownIn.rate,
 				then: newRate * shownIn.rate,
 				direction: pay.increase,
+				value: formatMoney(newRate * shownIn.rate, shownIn.currency),
 				format: (amount: number) => formatAmount(amount, shownIn.currency)
 			};
 		}
@@ -119,6 +118,7 @@
 			now,
 			then,
 			direction: then - now,
+			value: moneyFormat(shownIn.currency).format(then),
 			format: whole.format
 		};
 	});
@@ -299,30 +299,54 @@
 			<div class="flex min-h-7 items-center pointer-coarse:min-h-10">
 				<h3 id="{client.id}-raise-pay" class="font-medium">Your pay</h3>
 			</div>
-			<PayStamp
-				currencies={exchange ? [exchange.to, client.currency] : [client.currency]}
-				currency={shownIn.currency}
-				oncurrency={(currency) => (original = currency === client.currency)}
-				periods={pace ? PERIODS : PERIODS.slice(0, 1)}
-				period={pace ? period : 'hour'}
-				onperiod={(next) => (period = next)}
-				amount={figure.format(figure.then)}
-				from={figure.format(figure.now)}
-				change="{signed(figure.format(Math.abs(figure.then - figure.now)))}{pay.change === undefined
-					? ''
-					: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
-				direction={figure.direction}
-			/>
-			<!-- What a month and a year are counted from, which the figures cannot say. -->
-			<p class="text-sm text-muted-foreground tabular-nums">
-				{#if !pace}
-					Log four weeks of time for {client.name} to see a month and a year.
-				{:else if pace.days < 365}
-					About {whole.format(pace.hours)} h a year, from {pace.days} days logged
-				{:else}
-					{whole.format(pace.hours)} h a year
+			<div class="overflow-hidden rounded-lg border bg-card">
+				<dl>
+					<RaiseFigure
+						lead
+						good="up"
+						label={figure.label}
+						labelHidden={!!pace}
+						value={figure.value}
+						change="{signed(figure.format(Math.abs(figure.then - figure.now)))}{pay.change ===
+						undefined
+							? ''
+							: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
+						direction={figure.direction}
+						from={figure.format(figure.now)}
+					/>
+				</dl>
+				{#if pace || exchange}
+					<!-- One band runs behind both wheels, and marks the row that is chosen on each. -->
+					<div class="relative grid auto-cols-fr grid-flow-col border-t">
+						<div
+							class="absolute inset-x-2 top-1/2 h-8 -translate-y-1/2 rounded-md bg-secondary pointer-coarse:h-10"
+						></div>
+						{#if pace}
+							<Wheel
+								id="{client.id}-pay-period"
+								label="Period"
+								options={PERIODS}
+								value={period}
+								onchange={(value) => (period = value as typeof period)}
+							/>
+						{/if}
+						{#if exchange}
+							<Wheel
+								id="{client.id}-pay-currency"
+								label="Currency"
+								options={{ [exchange.to]: exchange.to, [client.currency]: client.currency }}
+								value={shownIn.currency}
+								onchange={(code) => (original = code === client.currency)}
+							/>
+						{/if}
+					</div>
 				{/if}
-			</p>
+			</div>
+			{#if !pace}
+				<p class="text-sm text-muted-foreground">
+					Log four weeks of time for {client.name} to see a month and a year.
+				</p>
+			{/if}
 		</section>
 
 		{#if pace}
@@ -332,7 +356,7 @@
 			>
 				<div class="flex flex-wrap items-baseline justify-between gap-x-3">
 					<h3 id="{client.id}-raise-take-home" class="font-medium">After deductions</h3>
-					<!-- The switch over your pay sets it, which can be scrolled out of view from here. -->
+					<!-- The wheel under your pay sets it, which can be scrolled out of view from here. -->
 					{#if deductions.length > 0 && takeHome}
 						<!-- With other clients an hour is not one at this rate, so a raise of 10 reads as less. -->
 						<span class="text-sm text-muted-foreground">

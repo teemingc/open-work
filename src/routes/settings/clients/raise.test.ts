@@ -34,8 +34,7 @@ describe('yearlyHours', () => {
 		// 11 December 2025 is 366 days back, so it is left out.
 		expect(yearlyHours({ data: log(entries), clientId: 'svelte', today: '2026-12-11' })).toEqual({
 			hours: 12,
-			logged: 12,
-			days: 365
+			logged: 12
 		});
 	});
 
@@ -44,8 +43,7 @@ describe('yearlyHours', () => {
 		// 72 h over the 52 weekdays from 1 October to 11 December, of 261 in the year.
 		expect(yearlyHours({ data: log(entries), clientId: 'svelte', today: '2026-12-11' })).toEqual({
 			hours: (72 / 52) * 261,
-			logged: 72,
-			days: 72
+			logged: 72
 		});
 	});
 
@@ -99,8 +97,8 @@ describe('yearlyHours', () => {
 				data: log([entry('2026-11-14', 8), ...week]),
 				clientId: 'svelte',
 				today: '2026-12-11'
-			})?.days
-		).toBe(28);
+			})
+		).toBeDefined();
 	});
 
 	it('has no pace for a client with nothing logged in the year', () => {

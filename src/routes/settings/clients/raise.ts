@@ -18,8 +18,6 @@ export interface YearlyHours {
 	hours: number;
 	/** The hours logged that the pace comes from. */
 	logged: number;
-	/** The days they were logged over: a year, or fewer when the client's first entry is newer. */
-	days: number;
 }
 
 /** Every date from one to another, both included. */
@@ -57,8 +55,7 @@ export function yearlyHours({
 	const logged = totalHours(entriesFor({ entries, clientId, startDate, endDate: today }));
 	if (logged <= 0) return undefined;
 	const dates = datesBetween(startDate, today);
-	const days = dates.length;
-	if (days < FEWEST_DAYS) return undefined;
+	if (dates.length < FEWEST_DAYS) return undefined;
 
 	const holidays = observedHolidays(data).dates;
 	const isWorkingDay = (date: string) => isWeekday(date) && !holidays.has(date);
@@ -85,8 +82,7 @@ export function yearlyHours({
 
 	return {
 		hours: (logged / (workingDays - daysOff)) * Math.max(0, yearDays),
-		logged,
-		days
+		logged
 	};
 }
 
