@@ -412,7 +412,7 @@
 			class={[
 				'grid gap-3 border-t pt-4',
 				sideBySide &&
-					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:grid-cols-2 @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0 pointer-coarse:@xl/panel:grid-cols-1'
+					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:grid-cols-2 @xl/panel:content-between @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0 pointer-coarse:@xl/panel:grid-cols-1'
 			]}
 			onsubmit={save}
 		>
