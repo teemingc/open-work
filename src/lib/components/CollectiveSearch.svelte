@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { browser } from '$app/env';
+	import { onMount, untrack } from 'svelte';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { collectiveLogo, SUGGESTED_COLLECTIVES } from '#lib/collective-suggestions.js';
@@ -115,6 +117,14 @@
 		wanted = onemail && value.includes('@') ? '' : value.trim().toLowerCase();
 		timer = setTimeout(() => (searched = wanted), DEBOUNCE_MS);
 	}
+
+	// Read before the page's code takes over the field, which empties it: a name typed on a slow
+	// connection was wiped and never searched for.
+	const early = browser ? document.getElementById(untrack(() => inputId)) : null;
+	const typed = (early as HTMLInputElement | null)?.value;
+	onMount(() => {
+		if (typed && input === document.activeElement) type(typed);
+	});
 
 	function close() {
 		open = false;
