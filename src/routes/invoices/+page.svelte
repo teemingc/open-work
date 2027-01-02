@@ -9,12 +9,11 @@
 	import { CircleAlert, ExternalLink, TriangleAlert } from '@lucide/svelte';
 	import { getExpenses, getMe } from '#lib/opencollective.remote.js';
 	import { onMount } from 'svelte';
+	import { availableCredit, lastInvoicedEnd } from '#lib/invoices.js';
 	import {
 		activeClients,
-		availableCredit,
 		defaultClient,
 		invoiceFrequency,
-		lastInvoicedEnd,
 		openCollectiveRate,
 		type Client
 	} from '#lib/worklog.js';

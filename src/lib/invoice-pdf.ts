@@ -13,12 +13,9 @@ import {
 	invoiceDates,
 	invoiceTotals,
 	invoicingNotes,
-	type Address,
-	type Client,
-	type Invoice,
-	type Invoicing,
 	type LogLine
-} from '#lib/worklog.js';
+} from '#lib/invoices.js';
+import type { Address, Client, Invoice, Invoicing } from '#lib/worklog.js';
 import regularFont from './assets/fonts/source-serif-4-regular.ttf?url';
 import semiboldFont from './assets/fonts/source-serif-4-semibold.ttf?url';
 

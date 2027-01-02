@@ -5,7 +5,7 @@
 	import { formatHours, parseIsoDate } from '#lib/format.js';
 	import { dayStatus, HEAT, heatShade, onTarget } from '#lib/heat.js';
 	import { SquareTouch } from '#lib/square-touch.js';
-	import { dayHabits, type YearSummary } from '#lib/worklog.js';
+	import { dayHabits, type YearSummary } from '#lib/pace.js';
 
 	let {
 		summary,

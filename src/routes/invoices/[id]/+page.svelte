@@ -9,14 +9,16 @@
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { formatDMY, toIsoDate } from '#lib/format.js';
 	import {
-		emptyInvoicing,
-		entriesFor,
 		invoiceDates,
 		invoiceEmailHref,
 		invoiceFileName,
 		invoiceLogLines,
 		invoiceMissing,
-		invoiceTotals,
+		invoiceTotals
+	} from '#lib/invoices.js';
+	import {
+		emptyInvoicing,
+		entriesFor,
 		type Client,
 		type Invoice,
 		type Invoicing

@@ -6,14 +6,13 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import {
-		deductionsIn,
 		daysOffBudget,
 		yearPace,
 		monthlyAverage,
 		summarizeYear,
-		timeOffCost,
-		yearTakeHome
-	} from '#lib/worklog.js';
+		timeOffCost
+	} from '#lib/pace.js';
+	import { deductionsIn, yearTakeHome } from '#lib/take-home.js';
 	import { today as currentDay } from '#lib/today.js';
 	import { keepHiddenScroll, restoreReloadScroll, saveScroll } from '#lib/reload-scroll.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';

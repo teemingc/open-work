@@ -4,7 +4,8 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
-	import { invoiceDates, invoiceTotals, type Invoice } from '#lib/worklog.js';
+	import { invoiceDates, invoiceTotals } from '#lib/invoices.js';
+	import type { Invoice } from '#lib/worklog.js';
 	import { Check, Pencil, Send, Trash2 } from '@lucide/svelte';
 	import StatusBadge from './StatusBadge.svelte';
 

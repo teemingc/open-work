@@ -8,14 +8,8 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
-	import {
-		coversYear,
-		deductionChains,
-		yearsToChangeFrom,
-		type Band,
-		type Deduction,
-		type DeductionKind
-	} from '#lib/worklog.js';
+	import { coversYear, deductionChains, yearsToChangeFrom } from '#lib/take-home.js';
+	import type { Band, Deduction, DeductionKind } from '#lib/worklog.js';
 	import NewBand from './NewBand.svelte';
 	import { ArrowDown, ArrowUp, CircleAlert, Trash2 } from '@lucide/svelte';
 

@@ -10,13 +10,9 @@ import {
 	countryCode,
 	invoiceDates,
 	invoiceTotals,
-	periodLabel,
-	type Address,
-	type Client,
-	type Invoice,
-	type Invoicing,
-	type TaxCategory
-} from './worklog';
+	periodLabel
+} from './invoices';
+import type { Address, Client, Invoice, Invoicing, TaxCategory } from './worklog';
 
 /** The UNCL 5305 code for each way of taxing, and the reason printed for a zero rate. */
 const TAX_CODES: Record<TaxCategory, { code: string; reason?: string }> = {

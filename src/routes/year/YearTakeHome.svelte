@@ -3,13 +3,9 @@
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatMoney } from '#lib/format.js';
-	import {
-		deductionsIn,
-		yearTakeHome,
-		type MonthlyAverage,
-		type WorkLogData,
-		type YearSummary
-	} from '#lib/worklog.js';
+	import type { MonthlyAverage, YearSummary } from '#lib/pace.js';
+	import { deductionsIn, yearTakeHome } from '#lib/take-home.js';
+	import type { WorkLogData } from '#lib/worklog.js';
 
 	let {
 		data,

@@ -1,5 +1,5 @@
 import { formatHours } from './format';
-import type { DayKind } from './worklog';
+import type { DayKind } from './calendar';
 
 const MISS = Array.from({ length: 9 }, (_, index) => `var(--heat-miss-${index + 1})`);
 

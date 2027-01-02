@@ -5,7 +5,8 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import type { ChartConfig } from '#lib/components/ui/chart/chart-utils.js';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import type { Client, YearSummary } from '#lib/worklog.js';
+	import type { YearSummary } from '#lib/pace.js';
+	import type { Client } from '#lib/worklog.js';
 	import { scaleBand } from 'd3-scale';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';

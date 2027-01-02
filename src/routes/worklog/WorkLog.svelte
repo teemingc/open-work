@@ -11,15 +11,9 @@
 	import CardFooterLink from '#lib/components/CardFooterLink.svelte';
 	import DriveSyncStatus from '#lib/components/DriveSyncStatus.svelte';
 	import { driveSync } from '#lib/drive-sync.svelte.js';
-	import {
-		activeClients,
-		monthDates,
-		monthOf,
-		monthPace,
-		summarizeMonth,
-		taskNames,
-		unloggedItems
-	} from '#lib/worklog.js';
+	import { monthPace } from '#lib/pace.js';
+	import { monthDates, monthOf, summarizeMonth } from '#lib/calendar.js';
+	import { activeClients, taskNames, unloggedItems } from '#lib/worklog.js';
 	import {
 		CircleAlert,
 		CircleCheck,

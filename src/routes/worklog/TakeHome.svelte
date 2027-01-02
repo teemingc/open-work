@@ -3,14 +3,10 @@
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
-	import {
-		deductionsIn,
-		monthProjection,
-		takeHome,
-		yearOf,
-		type MonthSummary,
-		type WorkLogData
-	} from '#lib/worklog.js';
+	import { monthProjection } from '#lib/pace.js';
+	import { deductionsIn, takeHome } from '#lib/take-home.js';
+	import { yearOf, type MonthSummary } from '#lib/calendar.js';
+	import type { WorkLogData } from '#lib/worklog.js';
 
 	let { data, summary, today }: { data: WorkLogData; summary: MonthSummary; today: string } =
 		$props();

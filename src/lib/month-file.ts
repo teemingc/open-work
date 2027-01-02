@@ -1,20 +1,15 @@
 import { toIsoDate } from './format';
+import { daysOffBudget, monthPace, monthProjection, summarizeYear } from './pace';
+import { deductionsIn, monthNet, takeHome } from './take-home';
 import {
-	daysOffBudget,
-	deductionsIn,
 	monthDates,
-	monthNet,
 	monthOf,
-	monthPace,
-	monthProjection,
 	summarizeMonth,
-	summarizeYear,
-	takeHome,
 	yearOf,
 	type ClientTotal,
-	type DayKind,
-	type WorkLogData
-} from './worklog';
+	type DayKind
+} from './calendar';
+import type { WorkLogData } from './worklog';
 
 /** One day of the month as it was logged. */
 export interface MonthFileLoggedDay {

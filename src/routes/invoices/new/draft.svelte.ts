@@ -1,16 +1,18 @@
 import { invoiceTitle, lineItemDescription, totalCents } from '#lib/format.js';
 import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 import {
-	activeClients,
 	availableCredit,
 	billedLines,
 	clientTax,
+	invoiceTotals,
+	linesToBill,
+	suggestedInvoiceNumber
+} from '#lib/invoices.js';
+import {
+	activeClients,
 	defaultClient,
 	earnings,
 	entriesFor,
-	invoiceTotals,
-	linesToBill,
-	suggestedInvoiceNumber,
 	type Adjustment,
 	type Invoice,
 	type InvoiceStatus

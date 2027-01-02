@@ -1,13 +1,8 @@
 /** What a raise for one client does to your pay and to its collective's runway. */
 import { DAYS_PER_MONTH, forecast, type Forecast, type Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
-import {
-	entriesFor,
-	isWeekday,
-	observedHolidays,
-	totalHours,
-	type WorkLogData
-} from '#lib/worklog.js';
+import { isWeekday, observedHolidays } from '#lib/calendar.js';
+import { entriesFor, totalHours, type WorkLogData } from '#lib/worklog.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_DAYS = 365;

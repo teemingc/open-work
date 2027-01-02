@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
-import { emptyWorkLog, isWeekday, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
+import { isWeekday } from '#lib/calendar.js';
+import { emptyWorkLog, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
 import { raisePay, raiseRunway, yearlyHours } from './raise';
 
 function entry(date: string, hours: number, clientId = 'svelte'): WorkLogEntry {

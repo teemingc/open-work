@@ -10,12 +10,9 @@
 		DEFAULT_EMAIL_MESSAGE,
 		DEFAULT_EMAIL_SUBJECT,
 		DEFAULT_LINE_ITEM,
-		DEFAULT_PAYMENT_DAYS,
-		emptyInvoicing,
-		type Client,
-		type Invoicing,
-		type TaxCategory
-	} from '#lib/worklog.js';
+		DEFAULT_PAYMENT_DAYS
+	} from '#lib/invoices.js';
+	import { emptyInvoicing, type Client, type Invoicing, type TaxCategory } from '#lib/worklog.js';
 	import AddressFields from './AddressFields.svelte';
 
 	let {

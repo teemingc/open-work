@@ -1,15 +1,13 @@
 import * as v from 'valibot';
+import { carriesOn, nameForYear, deductionChains } from './take-home';
+import { mergeDaysOff } from './calendar';
+import { clientTax } from './invoices';
 import {
-	clientTax,
 	emptyWorkLog,
 	insertionIndex,
-	mergeDaysOff,
 	workedOn,
 	nowIso,
 	type FieldStamps,
-	carriesOn,
-	nameForYear,
-	deductionChains,
 	WorkLogSchema,
 	type Allowance,
 	type Client,

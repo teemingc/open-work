@@ -5,7 +5,7 @@
 	import { formatHours, parseIsoDate } from '#lib/format.js';
 	import { dayStatus, heatShade, onTarget } from '#lib/heat.js';
 	import { SquareTouch } from '#lib/square-touch.js';
-	import type { MonthSummary } from '#lib/worklog.js';
+	import type { MonthSummary } from '#lib/calendar.js';
 
 	let {
 		summary,

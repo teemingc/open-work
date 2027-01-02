@@ -5,14 +5,10 @@
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import ClientBars from '#lib/components/ClientBars.svelte';
 	import { formatHours, formatMoney, parseIsoDate } from '#lib/format.js';
-	import {
-		monthNet,
-		type ClientTotal,
-		type MonthlyAverage,
-		type TimeOffCost,
-		type WorkLogData,
-		type YearSummary
-	} from '#lib/worklog.js';
+	import type { MonthlyAverage, TimeOffCost, YearSummary } from '#lib/pace.js';
+	import { monthNet } from '#lib/take-home.js';
+	import type { ClientTotal } from '#lib/calendar.js';
+	import type { WorkLogData } from '#lib/worklog.js';
 
 	let {
 		data,

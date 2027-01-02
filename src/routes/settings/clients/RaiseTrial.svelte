@@ -8,14 +8,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
-	import {
-		addMonths,
-		monthOf,
-		rateOn,
-		withRates,
-		type Client,
-		type WorkLogData
-	} from '#lib/worklog.js';
+	import { addMonths, monthOf } from '#lib/calendar.js';
+	import { rateOn, withRates, type Client, type WorkLogData } from '#lib/worklog.js';
 	import { ArrowLeftRight, ChevronRight } from '@lucide/svelte';
 	import { raisePay, yearlyHours } from './raise';
 	import RaiseFigure from './RaiseFigure.svelte';

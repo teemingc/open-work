@@ -6,7 +6,8 @@
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import { formatLongDate } from '#lib/format.js';
 	import { tick } from 'svelte';
-	import { isWeekday, observedHolidays, parseDaysOff, type DayOff } from '#lib/worklog.js';
+	import { isWeekday, observedHolidays, parseDaysOff } from '#lib/calendar.js';
+	import type { DayOff } from '#lib/worklog.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { ChevronRight, ClipboardPaste, Plus, Trash2, Upload } from '@lucide/svelte';
 

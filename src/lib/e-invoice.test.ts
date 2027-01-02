@@ -3,13 +3,8 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { PDFPage } from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
-import {
-	emptyInvoicing,
-	invoiceMissing,
-	invoiceTotals,
-	type Client,
-	type Invoice
-} from '#lib/worklog.js';
+import { invoiceMissing, invoiceTotals } from '#lib/invoices.js';
+import { emptyInvoicing, type Client, type Invoice } from '#lib/worklog.js';
 import { toEInvoice } from './e-invoice';
 import { addressLines, drawInvoicePdf } from './invoice-pdf';
 

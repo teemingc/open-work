@@ -3,7 +3,8 @@
 	import ClientName from '#lib/components/ClientName.svelte';
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import { cn } from '#lib/utils.js';
-	import type { Client, ClientTotal } from '#lib/worklog.js';
+	import type { ClientTotal } from '#lib/calendar.js';
+	import type { Client } from '#lib/worklog.js';
 
 	let {
 		totals,

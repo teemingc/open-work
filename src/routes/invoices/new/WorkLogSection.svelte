@@ -10,12 +10,12 @@
 	import EntryRow from '#lib/components/EntryRow.svelte';
 	import { formatDMY, formatHours, parseIsoDate } from '#lib/format.js';
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
+	import { monthOf } from '#lib/calendar.js';
 	import {
 		activeClients,
 		clientChoices,
 		inDayOrder,
 		startsPastMidnight,
-		monthOf,
 		taskNames,
 		totalHours,
 		type WorkLogEntry

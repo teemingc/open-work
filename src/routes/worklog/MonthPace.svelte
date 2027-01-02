@@ -3,13 +3,10 @@
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
 	import { TreePalm } from '@lucide/svelte';
-	import {
-		daysOffBudget,
-		monthNet,
-		monthPace,
-		type MonthSummary,
-		type WorkLogData
-	} from '#lib/worklog.js';
+	import { daysOffBudget, monthPace } from '#lib/pace.js';
+	import { monthNet } from '#lib/take-home.js';
+	import type { MonthSummary } from '#lib/calendar.js';
+	import type { WorkLogData } from '#lib/worklog.js';
 
 	let {
 		summary,

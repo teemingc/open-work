@@ -4,7 +4,8 @@
 	import type { ChartConfig } from '#lib/components/ui/chart/chart-utils.js';
 	import LazyChart from '#lib/components/LazyChart.svelte';
 	import { formatHours, parseIsoDate } from '#lib/format.js';
-	import type { Client, MonthSummary } from '#lib/worklog.js';
+	import type { MonthSummary } from '#lib/calendar.js';
+	import type { Client } from '#lib/worklog.js';
 	import { scaleBand, scaleTime } from 'd3-scale';
 	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';

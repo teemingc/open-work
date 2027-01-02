@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { emptyWorkLog, invoiceTotals, type WorkLogData } from './worklog';
+import { invoiceTotals } from './invoices';
+import { emptyWorkLog, type WorkLogData } from './worklog';
 import {
 	validateWorkLog,
 	WorkLogStore,

@@ -11,12 +11,11 @@
 	import DateRangeInput from '#lib/components/DateRangeInput.svelte';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { formatDMY, formatHours, formatMoney, nextPeriod, periodFromTitle } from '#lib/format.js';
+	import { addressLine, invoicingNotes } from '#lib/invoices.js';
 	import {
-		addressLine,
 		defaultClient,
 		emptyInvoicing,
 		invoiceFrequency,
-		invoicingNotes,
 		workLogText,
 		type Client
 	} from '#lib/worklog.js';

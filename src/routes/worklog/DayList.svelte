@@ -12,15 +12,17 @@
 	import type { WorkLogStore } from '#lib/worklog-store.svelte.js';
 	import {
 		addMonths,
+		monthOf,
+		summarizeMonth,
+		type DaySummary,
+		type MonthSummary
+	} from '#lib/calendar.js';
+	import {
 		clientChoices,
 		dropDays,
 		inDayOrder,
-		monthOf,
 		startsPastMidnight,
-		summarizeMonth,
-		taskNames,
-		type DaySummary,
-		type MonthSummary
+		taskNames
 	} from '#lib/worklog.js';
 	import { clientColor, clientColorIn } from '#lib/client-colors.js';
 	import EntryForm from '#lib/components/EntryForm.svelte';

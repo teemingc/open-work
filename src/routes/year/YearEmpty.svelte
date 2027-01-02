@@ -5,7 +5,8 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { formatHours, formatMoney } from '#lib/format.js';
-	import { activeClients, monthOf, type WorkLogData } from '#lib/worklog.js';
+	import { monthOf } from '#lib/calendar.js';
+	import { activeClients, type WorkLogData } from '#lib/worklog.js';
 	import { CircleCheck, NotebookPen } from '@lucide/svelte';
 
 	let { data, year, today }: { data: WorkLogData; year: number; today: string } = $props();

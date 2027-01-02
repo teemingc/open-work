@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { countryCode, type Address } from '#lib/worklog.js';
+	import { countryCode } from '#lib/invoices.js';
+	import type { Address } from '#lib/worklog.js';
 	import type { FullAutoFill } from 'svelte/elements';
 
 	let {

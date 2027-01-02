@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
-	import { addMonths } from '#lib/worklog.js';
+	import { addMonths } from '#lib/calendar.js';
 	import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/svelte';
 
 	let {
