@@ -241,7 +241,8 @@
 		{:else if !data}
 			<div role="status">
 				<span class="sr-only">Loading the collective</span>
-				<Skeleton class="h-44" />
+				<!-- As tall as the figures, or the section grows as they arrive. -->
+				<Skeleton class="h-53.5" />
 			</div>
 		{:else if unknown}
 			<p class="text-sm text-muted-foreground">{unknown}</p>
@@ -269,9 +270,12 @@
 			</dl>
 		{/if}
 	</section>
-	{#if data && runway}
+	{#if runway || (!data && !stats.error)}
 		<div class="flex min-h-0 flex-col gap-3 @xl/panel:col-span-2 @xl/panel:row-start-3">
-			{#if nowLine.length > 1}
+			{#if !data}
+				<!-- Holds the chart's place, or the deductions under it drop as it arrives. -->
+				<Skeleton class="max-h-[28rem] min-h-40 flex-1" />
+			{:else if nowLine.length > 1}
 				<LazyChart class="max-h-[28rem] min-h-40 flex-1">
 					{#snippet children({
 						AnnotationLine,
