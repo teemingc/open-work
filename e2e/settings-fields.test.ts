@@ -42,21 +42,22 @@ test('a holiday’s date can be typed, and is saved once you leave it', async ({
 	const dates = page.getByRole('listitem').getByLabel('Date');
 	const names = page.getByRole('listitem').getByLabel('Name');
 	await expect(dates).toHaveCount(2);
-	// Focused rather than clicked, so typing starts at the month, and typed no faster than a person can.
+	// Focused rather than clicked, so typing starts at the first part, and typed no faster than a person
+	// can. June 6 reads the same whether the computer's region puts the day or the month first.
 	await dates.first().focus();
-	await page.keyboard.type(`0605${year}`, { delay: 60 });
+	await page.keyboard.type(`0606${year}`, { delay: 60 });
 	await expect(names.first()).toHaveValue('First');
 	await names.first().focus();
 
 	// It moves after the other, and the field gone to keeps focus.
 	await expect(names.last()).toHaveValue('First');
-	await expect(dates.last()).toHaveValue(`${year}-06-05`);
+	await expect(dates.last()).toHaveValue(`${year}-06-06`);
 	await expect(names.last()).toBeFocused();
 
 	await dates.last().fill(`${year}-05-04`);
 	await dates.last().blur();
 	await expect(page.getByRole('alert')).toContainText('is already Second');
-	await expect(dates.last()).toHaveValue(`${year}-06-05`);
+	await expect(dates.last()).toHaveValue(`${year}-06-06`);
 	await expect(dates).toHaveCount(2);
 });
 
