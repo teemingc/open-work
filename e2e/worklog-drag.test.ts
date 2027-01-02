@@ -71,11 +71,20 @@ async function openFullLog(page: Page) {
 
 const announced = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 
+/** Starts a keyboard drag, pressing space again where the page was not yet listening for it. */
+async function pickUp(page: Page, handle: Locator) {
+	await handle.focus();
+	await expect(async () => {
+		await page.keyboard.press('Space');
+		await expect(page.locator('[data-dnd-placeholder]')).toHaveCount(1, { timeout: 1000 });
+	}).toPass();
+}
+
 /** Presses the down arrow until the entry in hand is over a day. */
 async function arrowTo(page: Page, day: Locator) {
 	await expect(async () => {
 		await page.keyboard.press('ArrowDown');
-		await expect(day).toHaveClass(/outline-primary/, { timeout: 50 });
+		await expect(day).toHaveClass(/outline-primary/, { timeout: 300 });
 	}).toPass({ intervals: [0] });
 }
 
@@ -97,8 +106,7 @@ test('a keyboard drag names the days, and Escape ends it without closing the ful
 }) => {
 	const panel = await openFullLog(page);
 	await panel.getByRole('checkbox', { name: 'Select every entry on Thu, Dec 10' }).click();
-	await handleOf(panel, 'Beta').focus();
-	await page.keyboard.press('Space');
+	await pickUp(page, handleOf(panel, 'Beta'));
 	await expect(announced(page, 'Picked up 2 entries.')).toBeAttached();
 	await arrowTo(page, panel.locator('[data-day="2026-12-09"]'));
 	await expect(announced(page, 'Over Wed, Dec 9.')).toBeAttached();
@@ -108,14 +116,13 @@ test('a keyboard drag names the days, and Escape ends it without closing the ful
 test('focus stays on an entry moved or put back with the keyboard', async ({ page }) => {
 	await page.goto('/worklog?month=2026-12');
 	const ninth = page.locator('[data-day="2026-12-09"]');
-	await handleOf(page, 'Beta').focus();
-	await page.keyboard.press('Space');
+	await pickUp(page, handleOf(page, 'Beta'));
 	await arrowTo(page, ninth);
 	await page.keyboard.press('Space');
 	await expect(ninth).toContainText('Beta');
 	await expect(handleOf(page, 'Beta')).toBeFocused();
 
-	await page.keyboard.press('Space');
+	await pickUp(page, handleOf(page, 'Beta'));
 	await arrowTo(page, page.locator('[data-day="2026-12-06"]'));
 	await page.keyboard.press('Escape');
 	await expect(announced(page, 'Put back.')).toBeAttached();
@@ -123,6 +130,59 @@ test('focus stays on an entry moved or put back with the keyboard', async ({ pag
 	await expect(page.locator('[data-dnd-placeholder]')).toHaveCount(0);
 	await expect(handleOf(page, 'Beta')).toBeFocused();
 });
+
+test('focus stays on an entry when the page scrolled and the entry did not move', async ({
+	page
+}) => {
+	// An open iPhone Duo on its side, where the arrows scroll the page under the entry.
+	await page.setViewportSize({ width: 951, height: 585 });
+	await page.goto('/worklog?month=2026-12');
+	await pickUp(page, handleOf(page, 'Alpha'));
+	// Whichever day it reaches first, as one press can scroll past a day on a screen this short.
+	await arrowTo(page, page.locator('[data-day].outline-primary'));
+	await page.keyboard.press('Space');
+	await expect(page.locator('[data-day="2026-12-10"]')).not.toContainText('Alpha');
+	await expect(handleOf(page, 'Alpha')).toBeFocused();
+});
+
+for (const { month, today, day, entries, link } of [
+	{
+		month: 'this month',
+		today: AT,
+		day: '2026-12-06',
+		entries: LOG.entries,
+		link: /View full work log/
+	},
+	{
+		month: 'the month before',
+		today: '2026-12-01T12:00:00',
+		day: '2026-11-27',
+		entries: [
+			entry('2026-12-01', '09:00', '10:00', 'Alpha'),
+			entry('2026-11-30', '09:00', '10:00', 'Gamma')
+		],
+		link: 'November'
+	}
+]) {
+	test(`focus goes to the link to the rest when an entry lands under the cut in ${month}`, async ({
+		page
+	}) => {
+		// Dragged from the morning, so it lands under the day's later entries.
+		const later = Array.from({ length: 8 }, (_, index) =>
+			entry(day, `${index + 12}:00`, `${index + 12}:45`, `Later ${index}`)
+		);
+		await page.clock.setFixedTime(new Date(today));
+		await seed(page, { ...LOG, entries: [...entries, ...later] } as WorkLogData);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/worklog?month=2026-12');
+		const busy = page.locator(`[data-day="${day}"]`);
+		await pickUp(page, handleOf(page, 'Alpha'));
+		await arrowTo(page, busy);
+		await page.keyboard.press('Space');
+		await expect(busy).toContainText('Alpha');
+		await expect(page.getByRole('link', { name: link })).toBeFocused();
+	});
+}
 
 test('Escape ends a mouse drag without closing the full log', async ({ page }) => {
 	const panel = await openFullLog(page);

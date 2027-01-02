@@ -23,7 +23,7 @@
 	import DeskDrawing from './DeskDrawing.svelte';
 	import EditEntry from './EditEntry.svelte';
 	import LoggedDay from './LoggedDay.svelte';
-	import { dragPlugins, sensors } from './day-drag.js';
+	import { dragPlugins, keepFocus, sensors } from './day-drag.js';
 	import { fitDays, type ListCut } from './fit-days.js';
 
 	let {
@@ -302,11 +302,14 @@
 			onDragStart={({ operation: { source } }) =>
 				(dragging = source ? String(source.id) : undefined)}
 			onDragOver={({ operation: { target } }) => (over = target ? String(target.id) : undefined)}
-			onDragEnd={({ operation: { source, target }, canceled }) => {
+			onDragEnd={({ operation: { source, target, activatorEvent }, canceled }) => {
 				const date = target && dropDate(String(target.id));
 				if (!canceled && source && date) drop(String(source.id), date);
 				dragging = undefined;
 				over = undefined;
+				if (source && activatorEvent instanceof KeyboardEvent) {
+					void keepFocus(manager, String(source.id));
+				}
 			}}
 		>
 			<!--
