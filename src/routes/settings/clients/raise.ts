@@ -2,7 +2,8 @@
 import { DAYS_PER_MONTH, forecast, type Forecast, type Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
 import { isWeekday, observedHolidays } from '#lib/calendar.js';
-import { entriesFor, totalHours, type WorkLogData } from '#lib/worklog.js';
+import { deductionsIn, homeAmount, yearTakeHome } from '#lib/take-home.js';
+import { entriesFor, rateOn, totalHours, type Client, type WorkLogData } from '#lib/worklog.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_DAYS = 365;
@@ -119,6 +120,57 @@ export function raisePay({
 		yearThen,
 		monthly: (yearThen - yearNow) / 12
 	};
+}
+
+export interface RaiseTakeHome {
+	/** Your home currency, which deductions are in. */
+	currency: string;
+	/** A year's pay from every client, what each deduction takes from it, and what is left. */
+	now: TakeHome;
+	then: TakeHome;
+}
+type TakeHome = { gross: number } & ReturnType<typeof yearTakeHome>;
+
+/**
+ * What you keep of a year's pay at the rate now and the new one. Every client's pay is in it, as
+ * tax is charged on all of it: a raise on top of other work is taxed at the highest band reached.
+ * Nothing when a client's pay has no exchange rate to your currency.
+ */
+export function raiseTakeHome({
+	data,
+	paces,
+	clientId,
+	newRate,
+	today,
+	year
+}: {
+	data: WorkLogData;
+	/** Every client you work for and the hours a year each takes. */
+	paces: { client: Client; hours: number }[];
+	clientId: string;
+	newRate: number;
+	today: string;
+	/** The year the new rate starts, whose deductions are taken. */
+	year: number;
+}): RaiseTakeHome | undefined {
+	const deductions = deductionsIn({ deductions: data.deductions, year });
+	const payAt = (rateOf: (client: Client) => number) => {
+		const amounts: Record<string, number> = {};
+		for (const { client, hours } of paces) {
+			if (hours <= 0) continue;
+			amounts[client.currency] = (amounts[client.currency] ?? 0) + rateOf(client) * hours;
+		}
+		const home = homeAmount({ data, amounts });
+		if (!home) return undefined;
+		const gross = home.amount;
+		return {
+			currency: home.currency,
+			pay: { gross, ...yearTakeHome({ gross, months: 12, deductions }) }
+		};
+	};
+	const now = payAt((client) => rateOn(client, today));
+	const then = payAt((client) => (client.id === clientId ? newRate : rateOn(client, today)));
+	return now && then && { currency: now.currency, now: now.pay, then: then.pay };
 }
 
 /** A date's month, counted from year 0 in UTC, as the dates are shown. */

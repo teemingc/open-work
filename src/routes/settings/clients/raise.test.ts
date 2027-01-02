@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
 import { isWeekday } from '#lib/calendar.js';
-import { emptyWorkLog, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
-import { raisePay, raiseRunway, yearlyHours } from './raise';
+import { emptyWorkLog, type Client, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
+import { raisePay, raiseRunway, raiseTakeHome, yearlyHours } from './raise';
 
 function entry(date: string, hours: number, clientId = 'svelte'): WorkLogEntry {
 	return {
@@ -124,6 +124,49 @@ describe('raisePay', () => {
 
 	it('has no share to give when the rate now is nothing', () => {
 		expect(raisePay({ rate: 0, newRate: 50, hours: 100 }).change).toBeUndefined();
+	});
+});
+
+describe('raiseTakeHome', () => {
+	const at = '2026-01-01T00:00:00.000Z';
+	const client = (id: string, currency: string, rate: number): Client => ({
+		...({ name: id, updatedAt: at } as Client),
+		id,
+		currency,
+		rate
+	});
+	const clients = [client('a', 'USD', 50), client('b', 'MYR', 100)];
+	const paces = clients.map((client) => ({ client, hours: 1000 }));
+	const bands = [{ upTo: 200000, rate: 10 }, { rate: 30 }];
+	const data = log([], {
+		clients,
+		exchange: { from: 'USD', to: 'MYR', rate: 4 },
+		deductions: [
+			{
+				id: 't',
+				updatedAt: at,
+				name: 'Tax',
+				kind: 'bands',
+				bands,
+				yearly: true,
+				base: 'gross',
+				order: 0
+			}
+		]
+	});
+	const raise = { clientId: 'a', newRate: 60, today: '2026-12-11', year: 2027 };
+
+	it('taxes a raise on top of the pay from every client, in your currency', () => {
+		// 200,000 from a and 100,000 from b, so the 40,000 more is all in the 30% band.
+		const result = raiseTakeHome({ data, paces, ...raise });
+		expect(result?.currency).toBe('MYR');
+		expect(result?.now).toMatchObject({ gross: 300000, net: 250000 });
+		expect(result?.then).toMatchObject({ gross: 340000, net: 278000 });
+	});
+
+	it('has none when a client has no exchange rate to your currency', () => {
+		const euros = [...paces, { client: client('c', 'EUR', 80), hours: 10 }];
+		expect(raiseTakeHome({ data, paces: euros, ...raise })).toBeUndefined();
 	});
 });
 

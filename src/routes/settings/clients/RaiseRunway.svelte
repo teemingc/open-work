@@ -215,7 +215,9 @@
 		class="space-y-3 @xl/panel:col-start-2 @xl/panel:row-start-2"
 		aria-labelledby="{slug}-raise-runway"
 	>
-		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+		<div
+			class="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pointer-coarse:min-h-10"
+		>
 			<!-- The heading is the way to the collective's page, with a 40px hit area. -->
 			<h3 id="{slug}-raise-runway" class="font-medium">
 				<a
@@ -256,14 +258,13 @@
 				/>
 				<!-- With the income it is set against, as a net figure would repeat the same change. -->
 				<RaiseFigure
-					wide
 					good="down"
 					label="Spent a month"
 					value={money.format(runway.now.avgExpenses + monthly)}
 					change={spentChange}
 					direction={whole}
 					from={money.format(runway.now.avgExpenses)}
-					note="against {money.format(runway.now.avgIncome)} of income"
+					note="{money.format(runway.now.avgIncome)} a month coming in"
 				/>
 			</dl>
 		{/if}
@@ -278,8 +279,7 @@
 						AnnotationRange,
 						LineChart,
 						Chart,
-						Legend,
-						legendMotion
+						Legend
 					})}
 						<Chart.Container {config} class="aspect-auto h-full min-h-40 w-full">
 							<LineChart
@@ -308,7 +308,6 @@
 									}
 								]}
 								props={{
-									spline: { motion: legendMotion },
 									xAxis: {
 										tickLength: TICK_LENGTH,
 										tickOcclusion: X_TICK_OCCLUSION,
@@ -323,14 +322,15 @@
 									}
 								}}
 							>
-								{#snippet belowMarks()}
-									{#if gap}
+								<!-- Each marker shows only with the lines it marks, as the legend hides and fades them. -->
+								{#snippet belowMarks({ context })}
+									{#if gap && context.series.isVisible('now') && context.series.isVisible('then')}
 										<AnnotationRange
 											x={gap.x}
 											class={gap.lost ? 'fill-destructive/10' : 'fill-status-paid/10'}
 										/>
 									{/if}
-									{#if startMark}
+									{#if startMark && context.series.isVisible('then')}
 										<!-- Its label stands over the plot, clear of the lines, which start at the top. -->
 										<AnnotationLine
 											x={startMark.at}
@@ -346,30 +346,34 @@
 										/>
 									{/if}
 								{/snippet}
-								{#snippet aboveMarks()}
-									{#if nowEnd}
+								{#snippet aboveMarks({ context })}
+									{#if nowEnd && context.series.isVisible('now')}
 										<AnnotationPoint
 											x={nowEnd}
 											y={0}
 											r={4}
 											props={{
-												circle: { class: 'fill-background stroke-(--color-chart-balance) stroke-2' }
+												circle: {
+													opacity: context.series.isHighlighted('now', true) ? 1 : 0.1,
+													class: 'fill-background stroke-(--color-chart-balance) stroke-2'
+												}
 											}}
 										/>
 									{/if}
-									{#if thenEnd}
+									{#if thenEnd && context.series.isVisible('then')}
 										<AnnotationPoint
 											x={thenEnd}
 											y={0}
 											r={4}
 											props={{
 												circle: {
+													opacity: context.series.isHighlighted('then', true) ? 1 : 0.1,
 													class: 'fill-background stroke-(--color-chart-expenses) stroke-2'
 												}
 											}}
 										/>
 									{/if}
-									{#if gap}
+									{#if gap && context.series.isVisible('now') && context.series.isVisible('then')}
 										<!-- At the top right, which lines that run out leave empty. -->
 										<AnnotationRange
 											x={gap.x}
