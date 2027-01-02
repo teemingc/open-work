@@ -1,7 +1,7 @@
 <script lang="ts" generics="Currency extends string, Period extends string">
 	import { Minus, TrendingDown, TrendingUp } from '@lucide/svelte';
-	import { prefersReducedMotion } from 'svelte/motion';
-	import StampBand from './StampBand.svelte';
+	import { tick } from 'svelte';
+	import StampBand, { roll } from './StampBand.svelte';
 
 	let {
 		currencies,
@@ -33,30 +33,22 @@
 
 	const Icon = $derived(direction > 0 ? TrendingUp : direction < 0 ? TrendingDown : Minus);
 
-	/** How many rows up the bands have turned in all, which the digits turn with. */
-	let turned = $state(0);
-	let last = 0;
-	/**
-	 * Rolls the digits the way the band went, from the last. Not when the amount alone changes, as a
-	 * figure that moves with every key typed cannot be read.
-	 */
-	function roll(node: HTMLElement) {
-		const by = turned - last;
-		last = turned;
-		if (by === 0 || prefersReducedMotion.current) return;
-		const rolling = [...node.children].reverse().map((digit, place) =>
-			digit.animate(
-				[{ transform: `translateY(${by > 0 ? 60 : -60}%)`, opacity: 0 }, { transform: 'none' }],
-				{
-					duration: 220,
-					delay: place * 15,
-					easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-					fill: 'backwards'
-				}
-			)
-		);
-		return () => rolling.forEach((animation) => animation.cancel());
+	let figure = $state<HTMLElement>();
+	/** The pay a tap on a band replaced, which rolls off the line as the new one rolls on. */
+	let replaced = $state<{ amount: string; by: number }>();
+	/** Not when the amount alone changes, as a figure that moves with every key typed cannot be read. */
+	async function turn(by: number) {
+		replaced = { amount, by };
+		await tick();
+		roll(figure, by);
 	}
+
+	const sizeOf = (amount: string) =>
+		amount.length > 9
+			? 'text-xl'
+			: amount.length > 7
+				? 'text-xl @xs/stamp:text-3xl'
+				: 'text-xl @3xs/stamp:text-3xl @2xs/stamp:text-4xl';
 </script>
 
 <!--
@@ -85,32 +77,36 @@
 			label="Show your pay in"
 			options={currencies.map((code) => ({ value: code, label: code }))}
 			value={currency}
-			onchange={(next, by) => {
-				turned += by;
-				oncurrency(next);
-			}}
+			onchange={oncurrency}
+			onturn={turn}
 		/>
 	</div>
-	<!-- Whole for screen readers, which can read digits in elements of their own one at a time. -->
+	<!-- Clipped inside the rules, so that the figures do not roll over them. -->
 	<p
-		class={[
-			'col-start-2 row-start-2 flex items-center justify-end px-2 pb-1 font-display leading-none font-medium @3xs/stamp:px-3',
-			amount.length > 9
-				? 'text-xl'
-				: amount.length > 7
-					? 'text-xl @xs/stamp:text-3xl'
-					: 'text-xl @3xs/stamp:text-3xl @2xs/stamp:text-4xl'
-		]}
+		class="col-start-2 row-start-2 flex justify-end px-2 font-display leading-none font-medium [clip-path:inset(1px_0_3px)] @3xs/stamp:px-3"
 	>
 		<span class="sr-only select-none">
 			{currency}
 			{amount}
 			{periods.find(({ value }) => value === period)?.label}
 		</span>
-		<span aria-hidden="true" class="whitespace-nowrap" {@attach roll}>
-			{#each amount as digit, index (amount.length - index)}<span class="inline-block">
-					{digit}
-				</span>{/each}
+		<span
+			aria-hidden="true"
+			bind:this={figure}
+			class={['relative flex items-center pb-1 whitespace-nowrap', sizeOf(amount)]}
+		>
+			{#if replaced}
+				<span
+					class={[
+						'absolute inset-y-0 right-0 flex items-center pb-1 select-none',
+						replaced.by > 0 ? '-translate-y-full' : 'translate-y-full',
+						sizeOf(replaced.amount)
+					]}
+				>
+					{replaced.amount}
+				</span>
+			{/if}
+			{amount}
 		</span>
 	</p>
 	<div class="col-start-3 row-span-3 row-start-1 grid grid-rows-subgrid">
@@ -118,10 +114,8 @@
 			label="Show your pay and take-home for"
 			options={periods}
 			value={period}
-			onchange={(next, by) => {
-				turned += by;
-				onperiod(next);
-			}}
+			onchange={onperiod}
+			onturn={turn}
 		/>
 	</div>
 	<p class="col-span-full row-start-4 flex flex-wrap gap-x-2 border-t px-3 py-2 text-sm">
