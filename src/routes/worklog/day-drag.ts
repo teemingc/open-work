@@ -32,7 +32,8 @@ export function dragPlugins({
 			// In a drawer or panel, holding an entry at an edge scrolls the list and not the page behind.
 			.map((plugin) => (contained && plugin === AutoScroller ? ContainedAutoScroller : plugin)),
 		// The list sorts the entry into its new day as it lands, so it never flies back to where it was.
-		Feedback.configure({ dropAnimation: null }),
+		// Not null, with which dnd-kit leaves someone on a keyboard at the top of the page after a drop.
+		Feedback.configure({ dropAnimation: () => {} }),
 		Accessibility.configure({
 			screenReaderInstructions: {
 				draggable:

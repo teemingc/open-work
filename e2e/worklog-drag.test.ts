@@ -71,6 +71,14 @@ async function openFullLog(page: Page) {
 
 const announced = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 
+/** Presses the down arrow until the entry in hand is over a day. */
+async function arrowTo(page: Page, day: Locator) {
+	await expect(async () => {
+		await page.keyboard.press('ArrowDown');
+		await expect(day).toHaveClass(/outline-primary/, { timeout: 50 });
+	}).toPass({ intervals: [0] });
+}
+
 /** Escape ends the drag and leaves the full log open, and the next one closes it. */
 async function escapePutsBack(page: Page, panel: Locator) {
 	await page.keyboard.press('Escape');
@@ -92,13 +100,28 @@ test('a keyboard drag names the days, and Escape ends it without closing the ful
 	await handleOf(panel, 'Beta').focus();
 	await page.keyboard.press('Space');
 	await expect(announced(page, 'Picked up 2 entries.')).toBeAttached();
-	const ninth = panel.locator('[data-day="2026-12-09"]');
-	await expect(async () => {
-		await page.keyboard.press('ArrowDown');
-		await expect(ninth).toHaveClass(/outline-primary/, { timeout: 50 });
-	}).toPass({ intervals: [0] });
+	await arrowTo(page, panel.locator('[data-day="2026-12-09"]'));
 	await expect(announced(page, 'Over Wed, Dec 9.')).toBeAttached();
 	await escapePutsBack(page, panel);
+});
+
+test('focus stays on an entry moved or put back with the keyboard', async ({ page }) => {
+	await page.goto('/worklog?month=2026-12');
+	const ninth = page.locator('[data-day="2026-12-09"]');
+	await handleOf(page, 'Beta').focus();
+	await page.keyboard.press('Space');
+	await arrowTo(page, ninth);
+	await page.keyboard.press('Space');
+	await expect(ninth).toContainText('Beta');
+	await expect(handleOf(page, 'Beta')).toBeFocused();
+
+	await page.keyboard.press('Space');
+	await arrowTo(page, page.locator('[data-day="2026-12-06"]'));
+	await page.keyboard.press('Escape');
+	await expect(announced(page, 'Put back.')).toBeAttached();
+	// Until the entry is back in the list it still has the focus it had in hand.
+	await expect(page.locator('[data-dnd-placeholder]')).toHaveCount(0);
+	await expect(handleOf(page, 'Beta')).toBeFocused();
 });
 
 test('Escape ends a mouse drag without closing the full log', async ({ page }) => {
