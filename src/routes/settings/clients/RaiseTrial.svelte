@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DetailPanel from '#lib/components/DetailPanel.svelte';
-	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
@@ -11,7 +10,7 @@
 	import { deductionsIn } from '#lib/take-home.js';
 	import { rateOn, withRates, type Client, type WorkLogData } from '#lib/worklog.js';
 	import { ChevronRight, Minus, Plus } from '@lucide/svelte';
-	import PayConverter from './PayConverter.svelte';
+	import PayBreakdown from './PayBreakdown.svelte';
 	import { raiseTakeHome, yearlyHours } from './raise';
 	import RaiseRunway from './RaiseRunway.svelte';
 	import RateHistory from './RateHistory.svelte';
@@ -36,6 +35,8 @@
 	 * whole, so the share reads back as it was typed. Nothing while the field is empty.
 	 */
 	let trying = $state<number | null>(null);
+	/** Kept here, as unfolding a phone draws the panel anew. */
+	let period = $state<'hour' | 'month' | 'year'>('month');
 	/** The day the rate would start, if it is saved. */
 	let from = $state('');
 	/** The row of the history last saved, here or in the history, which points it out. */
@@ -63,13 +64,6 @@
 			? data.exchange
 			: undefined
 	);
-	/** Whether your pay is shown in the currency the client pays in, rather than yours. */
-	let original = $state(false);
-	const shownIn = $derived(
-		exchange && !original
-			? { currency: exchange.to, rate: exchange.rate }
-			: { currency: client.currency, rate: 1 }
-	);
 	/** Every client you work for, as tax is charged on the pay from all of them. */
 	const paces = $derived(
 		data.clients
@@ -79,27 +73,11 @@
 				hours: yearlyHours({ data, clientId: other.id, today })?.hours ?? 0
 			}))
 	);
-	const working = $derived(paces.filter(({ hours }) => hours > 0));
 	const year = $derived(yearOf(monthOf(from || today)));
 	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
-	/** What your pay and your take-home are for. A month is the year's average one. */
-	let period = $state<'hour' | 'month' | 'year'>('month');
-	const LABELS = { hour: 'An hour', month: 'A month', year: 'A year' };
-	/** Your pay after deductions, in the currency your pay is shown in. */
-	const takeHome = $derived.by(() => {
-		const result = raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year });
-		if (!result) return undefined;
-		// Worked out on the year, as tax is, and then averaged over its months or hours worked.
-		const scale =
-			(exchange && shownIn.currency !== result.currency ? 1 / exchange.rate : 1) /
-			{ hour: working.reduce((sum, { hours }) => sum + hours, 0), month: 12, year: 1 }[period];
-		const shown = ({ gross, lines, net }: typeof result.now) => ({
-			gross: gross * scale,
-			lines: lines.map((line) => ({ ...line, amount: line.amount * scale })),
-			net: net * scale
-		});
-		return { now: shown(result.now), then: shown(result.then) };
-	});
+	const takeHome = $derived(
+		pace && raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year })
+	);
 	/** Whether there is a collective to show beside your pay. */
 	const sideBySide = $derived(!!client.collective && !!pace);
 
@@ -186,24 +164,22 @@
 	-->
 	<!--
 		With a collective to show, the side panel is wide and laid out in rows: the rate and the form
-		to save it, then your pay beside the collective, then the chart across the panel, which takes
-		whatever height the window has to spare, then the history. So a tall window is filled. In
-		one column the collective comes before the form, and the history after it.
+		to save it, then your pay beside the collective, whose chart reaches down to where your
+		pay ends, then the history. In one column the collective comes before the form, and the history after it.
 	-->
-	<div
-		class={[
-			'grid gap-6',
-			sideBySide &&
-				'@xl/panel:flex-1 @xl/panel:grid-cols-2 @xl/panel:grid-rows-[auto_auto_1fr] @xl/panel:gap-x-8'
-		]}
-	>
+	<div class={['grid gap-6', sideBySide && '@xl/panel:grid-cols-2 @xl/panel:gap-x-8']}>
 		<!--
-			One above the other on a touch screen where half the width has no room for the buttons. They
-			end short of an installed iPhone Duo's clock, which hid the buttons, and which a Live Activity
-			pushes down past both fields.
+			One above the other on a touch screen where half the width has no room for the buttons.
+
+			What is at the right edge ends short of an installed iPhone Duo's clock, which hid the buttons
+			there, as a Live Activity and the keyboard bring the two level. In one column that is the
+			rate and your pay, and in two it is the form.
 		-->
 		<div
-			class="mr-(--bar-inset-right) grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1 pointer-coarse:[&_input::-webkit-inner-spin-button]:appearance-none"
+			class={[
+				'mr-(--bar-inset-right) grid grid-cols-2 gap-3 *:min-w-0 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1 pointer-coarse:[&_input::-webkit-inner-spin-button]:appearance-none',
+				sideBySide && '@xl/panel:col-start-1 @xl/panel:row-start-1 @xl/panel:mr-0'
+			]}
 		>
 			<div class="space-y-1.5">
 				<Label for="{client.id}-raise-rate">New rate</Label>
@@ -256,7 +232,10 @@
 		</div>
 
 		<section
-			class="space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-2"
+			class={[
+				'mr-(--bar-inset-right) space-y-3',
+				sideBySide && '@xl/panel:col-start-1 @xl/panel:row-start-2 @xl/panel:mr-0'
+			]}
 			aria-labelledby="{client.id}-raise-pay"
 		>
 			<!-- As tall as the runway's heading, so the boxes of both sections start level. -->
@@ -264,19 +243,32 @@
 				<h3 id="{client.id}-raise-pay" class="font-medium">Your pay</h3>
 			</div>
 			{#if pace || exchange}
-				<PayConverter
+				<PayBreakdown
 					id="{client.id}-pay"
 					form="{client.id}-raise-form"
+					name={client.name}
 					currency={client.currency}
 					{exchange}
 					{rate}
 					{newRate}
 					{invalid}
 					hours={pace?.hours}
+					takeHome={deductions.length > 0 ? takeHome : undefined}
 					bind:period
-					bind:original
 					ontry={(tried) => (trying = tried)}
 				/>
+			{/if}
+			{#if pace && deductions.length === 0}
+				<a
+					href={resolve('/settings/hours')}
+					class="inline-block text-sm text-muted-foreground underline hover:text-foreground"
+				>
+					Add deductions like income tax
+				</a>
+			{:else if pace && !takeHome}
+				<p class="text-sm text-muted-foreground">
+					Your clients' pay needs an exchange rate to take deductions from it.
+				</p>
 			{/if}
 			{#if !pace}
 				<p class="text-sm text-muted-foreground">
@@ -284,49 +276,6 @@
 				</p>
 			{/if}
 		</section>
-
-		{#if pace}
-			<section
-				class="min-w-0 space-y-3 @xl/panel:col-span-full @xl/panel:row-start-4"
-				aria-labelledby="{client.id}-raise-take-home"
-			>
-				<!-- Names the period, as the tabs that set it can be scrolled out of view from here. -->
-				<h3 id="{client.id}-raise-take-home" class="font-medium">
-					{#if deductions.length > 0 && takeHome}
-						<!-- With other clients an hour is not one at this rate, so a raise of 10 reads as less. -->
-						{period === 'hour' && working.length > 1 ? 'An average hour' : LABELS[period]} after deductions
-					{:else}
-						After deductions
-					{/if}
-				</h3>
-				{#if deductions.length === 0}
-					<a
-						href={resolve('/settings/hours')}
-						class="inline-block text-sm text-muted-foreground underline hover:text-foreground"
-					>
-						Add deductions like income tax
-					</a>
-				{:else if takeHome}
-					<!-- Undoes the table's reach into a card's padding, so its rules line up with the history's. -->
-					<div class="px-2 sm:px-3">
-						<TakeHomeTable
-							currency={shownIn.currency}
-							soFar={takeHome.now}
-							projected={takeHome.then}
-							grossLabel={working.length > 1 ? 'All clients' : 'Gross'}
-							earnedLabel="Now"
-							projectedLabel="New rate"
-							change
-							cents={period === 'hour'}
-						/>
-					</div>
-				{:else}
-					<p class="text-sm text-muted-foreground">
-						Your clients' pay needs an exchange rate to add up.
-					</p>
-				{/if}
-			</section>
-		{/if}
 
 		{#if client.collective && pace}
 			<RaiseRunway
@@ -347,7 +296,7 @@
 			class={[
 				'grid gap-3 border-t pt-4',
 				sideBySide &&
-					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:grid-cols-2 @xl/panel:content-between @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0 pointer-coarse:@xl/panel:grid-cols-1'
+					'@xl/panel:col-start-2 @xl/panel:row-start-1 @xl/panel:mr-(--bar-inset-right) @xl/panel:grid-cols-2 @xl/panel:content-between @xl/panel:items-end @xl/panel:border-t-0 @xl/panel:pt-0 @xl/panel:*:min-w-0 pointer-coarse:@xl/panel:grid-cols-1'
 			]}
 			onsubmit={save}
 		>
@@ -360,7 +309,7 @@
 			</Button>
 		</form>
 
-		<div class={[sideBySide && 'min-w-0 @xl/panel:col-span-full @xl/panel:row-start-5']}>
+		<div class={[sideBySide && 'min-w-0 @xl/panel:col-span-full @xl/panel:row-start-3']}>
 			<RateHistory {client} bind:saved {onchange} />
 		</div>
 	</div>

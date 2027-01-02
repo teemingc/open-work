@@ -86,19 +86,18 @@ export function yearlyHours({
 	};
 }
 
+/** What each deduction takes from a year's pay from the client, and what is left. */
+type TakeHome = ReturnType<typeof yearTakeHome>;
 export interface RaiseTakeHome {
-	/** Your home currency, which deductions are in. */
-	currency: string;
-	/** A year's pay from every client, what each deduction takes from it, and what is left. */
 	now: TakeHome;
 	then: TakeHome;
 }
-type TakeHome = { gross: number } & ReturnType<typeof yearTakeHome>;
 
 /**
- * What you keep of a year's pay at the rate now and the new one. Every client's pay is in it, as
- * tax is charged on all of it: a raise on top of other work is taxed at the highest band reached.
- * Nothing when a client's pay has no exchange rate to your currency.
+ * What you keep of a client's pay in a year at the rate now and the new one. Tax is charged on the
+ * pay from every client, so the client has its share of what is taken, and all that a raise adds to
+ * it: a raise on top of other work is taxed at the highest band reached. Nothing when a client's pay
+ * has no exchange rate to your currency.
  */
 export function raiseTakeHome({
 	data,
@@ -118,23 +117,47 @@ export function raiseTakeHome({
 	year: number;
 }): RaiseTakeHome | undefined {
 	const deductions = deductionsIn({ deductions: data.deductions, year });
-	const payAt = (rateOf: (client: Client) => number) => {
-		const amounts: Record<string, number> = {};
-		for (const { client, hours } of paces) {
-			if (hours <= 0) continue;
-			amounts[client.currency] = (amounts[client.currency] ?? 0) + rateOf(client) * hours;
-		}
-		const home = homeAmount({ data, amounts });
-		if (!home) return undefined;
-		const gross = home.amount;
+	/** A year's pay from every client and from the one alone, with that one at a rate. */
+	const payAt = (clientRate: number) => {
+		const pay = (from: typeof paces) => {
+			const amounts: Record<string, number> = {};
+			for (const { client, hours } of from) {
+				if (hours <= 0) continue;
+				const rate = client.id === clientId ? clientRate : rateOn(client, today);
+				amounts[client.currency] = (amounts[client.currency] ?? 0) + rate * hours;
+			}
+			return homeAmount({ data, amounts })?.amount;
+		};
+		const gross = pay(paces);
+		const own = pay(paces.filter(({ client }) => client.id === clientId));
+		if (gross === undefined || own === undefined) return undefined;
+		const all = yearTakeHome({ gross, months: 12, deductions });
+		const share = gross > 0 ? own / gross : 0;
 		return {
-			currency: home.currency,
-			pay: { gross, ...yearTakeHome({ gross, months: 12, deductions }) }
+			all,
+			own: {
+				lines: all.lines.map((line) => ({ ...line, amount: line.amount * share })),
+				net: all.net * share
+			}
 		};
 	};
-	const now = payAt((client) => rateOn(client, today));
-	const then = payAt((client) => (client.id === clientId ? newRate : rateOn(client, today)));
-	return now && then && { currency: now.currency, now: now.pay, then: then.pay };
+	const client = paces.find(({ client }) => client.id === clientId)?.client;
+	const rate = client ? rateOn(client, today) : 0;
+	const now = payAt(rate);
+	const then = payAt(newRate);
+	if (!now || !then) return undefined;
+	// A cut has its share of the lower tax, as taking all it saves could leave less than none.
+	if (newRate < rate) return { now: now.own, then: then.own };
+	return {
+		now: now.own,
+		then: {
+			lines: now.own.lines.map((line, index) => ({
+				...line,
+				amount: line.amount + then.all.lines[index].amount - now.all.lines[index].amount
+			})),
+			net: now.own.net + then.all.net - now.all.net
+		}
+	};
 }
 
 /** A date's month, counted from year 0 in UTC, as the dates are shown. */

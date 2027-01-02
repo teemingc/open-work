@@ -44,7 +44,13 @@
 		{#if showCloseButton}
 			<SheetPrimitive.Close data-slot="sheet-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-3 right-3" size="icon-sm" {...props}>
+					<!-- Clear of an installed iPhone Duo's clock, which hid it. -->
+					<Button
+						variant="ghost"
+						class={['absolute top-3 right-3', side === 'right' && 'mr-(--bar-inset-right)']}
+						size="icon-sm"
+						{...props}
+					>
 						<XIcon />
 						<span class="sr-only">Close</span>
 					</Button>

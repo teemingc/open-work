@@ -138,12 +138,18 @@ describe('raiseTakeHome', () => {
 	});
 	const raise = { clientId: 'a', newRate: 60, today: '2026-12-11', year: 2027 };
 
-	it('taxes a raise on top of the pay from every client, in your currency', () => {
-		// 200,000 from a and 100,000 from b, so the 40,000 more is all in the 30% band.
+	it('takes the share of tax on every client, and all the tax a raise adds', () => {
+		// 50,000 on 200,000 from a and 100,000 from b, and the 40,000 more is all in the 30% band.
 		const result = raiseTakeHome({ data, paces, ...raise });
-		expect(result?.currency).toBe('MYR');
-		expect(result?.now).toMatchObject({ gross: 300000, net: 250000 });
-		expect(result?.then).toMatchObject({ gross: 340000, net: 278000 });
+		expect(result?.now.net).toBeCloseTo(200000 - 50000 * (2 / 3));
+		expect(result?.then.net).toBeCloseTo(200000 - 50000 * (2 / 3) + 28000);
+	});
+
+	it('never turns tax into pay at a rate cut low', () => {
+		// 20,000 from a of 120,000, all in the 10% band.
+		const result = raiseTakeHome({ data, paces, ...raise, newRate: 5 });
+		expect(result?.then.lines[0].amount).toBeCloseTo(2000);
+		expect(result?.then.net).toBeCloseTo(18000);
 	});
 
 	it('has none when a client has no exchange rate to your currency', () => {

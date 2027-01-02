@@ -207,14 +207,11 @@
 {/snippet}
 
 <!--
-	Two parts of the raise panel's grid where it is wide: the figures beside your pay, and the chart
-	across the panel under both, as tall as the room left. Stacked where it is not.
+	Beside your pay in the raise panel's grid where it is wide, with the chart reaching
+	down to where your pay ends, and under your pay where it is not.
 -->
-<div class="flex flex-col gap-3 @xl/panel:contents">
-	<section
-		class="space-y-3 @xl/panel:col-start-2 @xl/panel:row-start-2"
-		aria-labelledby="{slug}-raise-runway"
-	>
+<div class="flex min-w-0 flex-col gap-3 @xl/panel:col-start-2 @xl/panel:row-start-2">
+	<section class="space-y-3" aria-labelledby="{slug}-raise-runway">
 		<div
 			class="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pointer-coarse:min-h-10"
 		>
@@ -271,9 +268,9 @@
 		{/if}
 	</section>
 	{#if runway || (!data && !stats.error)}
-		<div class="flex min-h-0 flex-col gap-3 @xl/panel:col-span-2 @xl/panel:row-start-3">
+		<div class="flex min-h-0 flex-1 flex-col gap-3">
 			{#if !data}
-				<!-- Holds the chart's place, or the deductions under it drop as it arrives. -->
+				<!-- Holds the chart's place, or what is under it drops as it arrives. -->
 				<Skeleton class="max-h-[28rem] min-h-40 flex-1" />
 			{:else if nowLine.length > 1}
 				<LazyChart class="max-h-[28rem] min-h-40 flex-1">
