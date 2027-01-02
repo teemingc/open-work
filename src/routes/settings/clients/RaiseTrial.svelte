@@ -1,22 +1,20 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { moneyFormat } from '#lib/chart-format.js';
 	import DetailPanel from '#lib/components/DetailPanel.svelte';
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { formatAmount, formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
+	import { formatDMY, toIsoDate } from '#lib/format.js';
 	import { addMonths, monthOf, yearOf } from '#lib/calendar.js';
 	import { deductionsIn } from '#lib/take-home.js';
 	import { rateOn, withRates, type Client, type WorkLogData } from '#lib/worklog.js';
 	import { ChevronRight, Minus, Plus } from '@lucide/svelte';
-	import { raisePay, raiseTakeHome, yearlyHours } from './raise';
-	import RaiseFigure from './RaiseFigure.svelte';
+	import PayConverter from './PayConverter.svelte';
+	import { raiseTakeHome, yearlyHours } from './raise';
 	import RaiseRunway from './RaiseRunway.svelte';
 	import RateHistory from './RateHistory.svelte';
-	import Wheel from './Wheel.svelte';
 
 	let {
 		client,
@@ -72,16 +70,6 @@
 			? { currency: exchange.to, rate: exchange.rate }
 			: { currency: client.currency, rate: 1 }
 	);
-	const payAt = (exchangeRate: number) =>
-		raisePay({
-			rate: rate * exchangeRate,
-			newRate: newRate * exchangeRate,
-			hours: pace?.hours ?? 0
-		});
-	const pay = $derived(payAt(shownIn.rate));
-	/** Whole amounts with a thousands separator: "1,004". */
-	const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 	/** Every client you work for, as tax is charged on the pay from all of them. */
 	const paces = $derived(
 		data.clients
@@ -96,32 +84,7 @@
 	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
 	/** What your pay and your take-home are for. A month is the year's average one. */
 	let period = $state<'hour' | 'month' | 'year'>('month');
-	const PERIODS = { hour: 'Hour', month: 'Month', year: 'Year' };
-	/** Your pay for the period, which is an hour while there is no pace to count a year from. */
-	const figure = $derived.by(() => {
-		if (!pace || period === 'hour') {
-			return {
-				label: 'An hour',
-				now: rate * shownIn.rate,
-				then: newRate * shownIn.rate,
-				direction: pay.increase,
-				value: formatMoney(newRate * shownIn.rate, shownIn.currency),
-				format: (amount: number) => formatAmount(amount, shownIn.currency)
-			};
-		}
-		const periods = period === 'month' ? 12 : 1;
-		// Rounded first, as a raise rounded by itself can be one off from the two it is between.
-		const now = Math.round(pay.yearNow / periods);
-		const then = Math.round(pay.yearThen / periods);
-		return {
-			label: period === 'month' ? 'A month' : 'A year',
-			now,
-			then,
-			direction: then - now,
-			value: moneyFormat(shownIn.currency).format(then),
-			format: whole.format
-		};
-	});
+	const LABELS = { hour: 'An hour', month: 'A month', year: 'A year' };
 	/** Your pay after deductions, in the currency your pay is shown in. */
 	const takeHome = $derived.by(() => {
 		const result = raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year });
@@ -137,9 +100,6 @@
 		});
 		return { now: shown(result.now), then: shown(result.then) };
 	});
-	/** An amount already formatted without its sign, with the sign of the raise. */
-	const signed = (text: string) => `${pay.increase < 0 ? '−' : '+'}${text}`;
-
 	/** Whether there is a collective to show beside your pay. */
 	const sideBySide = $derived(!!client.collective && !!pace);
 
@@ -237,9 +197,13 @@
 				'@xl/panel:flex-1 @xl/panel:grid-cols-2 @xl/panel:grid-rows-[auto_auto_1fr] @xl/panel:gap-x-8'
 		]}
 	>
-		<!-- One above the other on a touch screen where half the width has no room for the buttons. -->
+		<!--
+			One above the other on a touch screen where half the width has no room for the buttons. They
+			end short of an installed iPhone Duo's clock, which hid the buttons, and which a Live Activity
+			pushes down past both fields.
+		-->
 		<div
-			class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1 pointer-coarse:[&_input::-webkit-inner-spin-button]:appearance-none"
+			class="mr-(--bar-inset-right) grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1 pointer-coarse:[&_input::-webkit-inner-spin-button]:appearance-none"
 		>
 			<div class="space-y-1.5">
 				<Label for="{client.id}-raise-rate">New rate</Label>
@@ -299,49 +263,21 @@
 			<div class="flex min-h-7 items-center pointer-coarse:min-h-10">
 				<h3 id="{client.id}-raise-pay" class="font-medium">Your pay</h3>
 			</div>
-			<div class="overflow-hidden rounded-lg border bg-card">
-				<dl>
-					<RaiseFigure
-						lead
-						good="up"
-						label={figure.label}
-						labelHidden={!!pace}
-						value={figure.value}
-						change="{signed(figure.format(Math.abs(figure.then - figure.now)))}{pay.change ===
-						undefined
-							? ''
-							: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
-						direction={figure.direction}
-						from={figure.format(figure.now)}
-					/>
-				</dl>
-				{#if pace || exchange}
-					<!-- One band runs behind both wheels, and marks the row that is chosen on each. -->
-					<div class="relative grid auto-cols-fr grid-flow-col border-t">
-						<div
-							class="absolute inset-x-2 top-1/2 h-8 -translate-y-1/2 rounded-md bg-secondary pointer-coarse:h-10"
-						></div>
-						{#if pace}
-							<Wheel
-								id="{client.id}-pay-period"
-								label="Period"
-								options={PERIODS}
-								value={period}
-								onchange={(value) => (period = value as typeof period)}
-							/>
-						{/if}
-						{#if exchange}
-							<Wheel
-								id="{client.id}-pay-currency"
-								label="Currency"
-								options={{ [exchange.to]: exchange.to, [client.currency]: client.currency }}
-								value={shownIn.currency}
-								onchange={(code) => (original = code === client.currency)}
-							/>
-						{/if}
-					</div>
-				{/if}
-			</div>
+			{#if pace || exchange}
+				<PayConverter
+					id="{client.id}-pay"
+					form="{client.id}-raise-form"
+					currency={client.currency}
+					{exchange}
+					{rate}
+					{newRate}
+					{invalid}
+					hours={pace?.hours}
+					bind:period
+					bind:original
+					ontry={(tried) => (trying = tried)}
+				/>
+			{/if}
 			{#if !pace}
 				<p class="text-sm text-muted-foreground">
 					Log four weeks of time for {client.name} to see a month and a year.
@@ -354,16 +290,15 @@
 				class="min-w-0 space-y-3 @xl/panel:col-span-full @xl/panel:row-start-4"
 				aria-labelledby="{client.id}-raise-take-home"
 			>
-				<div class="flex flex-wrap items-baseline justify-between gap-x-3">
-					<h3 id="{client.id}-raise-take-home" class="font-medium">After deductions</h3>
-					<!-- The wheel under your pay sets it, which can be scrolled out of view from here. -->
+				<!-- Names the period, as the tabs that set it can be scrolled out of view from here. -->
+				<h3 id="{client.id}-raise-take-home" class="font-medium">
 					{#if deductions.length > 0 && takeHome}
 						<!-- With other clients an hour is not one at this rate, so a raise of 10 reads as less. -->
-						<span class="text-sm text-muted-foreground">
-							{period === 'hour' && working.length > 1 ? 'An average hour' : figure.label}
-						</span>
+						{period === 'hour' && working.length > 1 ? 'An average hour' : LABELS[period]} after deductions
+					{:else}
+						After deductions
 					{/if}
-				</div>
+				</h3>
 				{#if deductions.length === 0}
 					<a
 						href={resolve('/settings/hours')}
@@ -398,7 +333,7 @@
 				name={client.name}
 				slug={client.collective}
 				currency={client.currency}
-				monthly={payAt(1).monthly}
+				monthly={((newRate - rate) * pace.hours) / 12}
 				{from}
 			/>
 		{/if}

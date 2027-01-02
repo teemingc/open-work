@@ -3,7 +3,7 @@ import type { Month } from '#lib/financials.js';
 import { addDays } from '#lib/format.js';
 import { isWeekday } from '#lib/calendar.js';
 import { emptyWorkLog, type Client, type WorkLogData, type WorkLogEntry } from '#lib/worklog.js';
-import { raisePay, raiseRunway, raiseTakeHome, yearlyHours } from './raise';
+import { raiseRunway, raiseTakeHome, yearlyHours } from './raise';
 
 function entry(date: string, hours: number, clientId = 'svelte'): WorkLogEntry {
 	return {
@@ -106,22 +106,6 @@ describe('yearlyHours', () => {
 			yearlyHours({ data: log([entry('2024-01-05', 8)]), clientId: 'svelte', today: '2026-12-11' })
 		).toBeUndefined();
 		expect(yearlyHours({ data: log([]), clientId: 'svelte', today: '2026-12-11' })).toBeUndefined();
-	});
-});
-
-describe('raisePay', () => {
-	it('gives the raise an hour, as a share, a year and a month', () => {
-		expect(raisePay({ rate: 80, newRate: 90, hours: 1200 })).toEqual({
-			increase: 10,
-			change: 0.125,
-			yearNow: 96000,
-			yearThen: 108000,
-			monthly: 1000
-		});
-	});
-
-	it('has no share to give when the rate now is nothing', () => {
-		expect(raisePay({ rate: 0, newRate: 50, hours: 100 }).change).toBeUndefined();
 	});
 });
 

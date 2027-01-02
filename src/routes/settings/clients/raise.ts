@@ -86,38 +86,6 @@ export function yearlyHours({
 	};
 }
 
-export interface RaisePay {
-	/** More an hour, negative for a cut. */
-	increase: number;
-	/** The increase as a fraction of the rate now, or undefined when that rate is nothing. */
-	change: number | undefined;
-	yearNow: number;
-	yearThen: number;
-	/** What the client pays more each month, averaged over the year. */
-	monthly: number;
-}
-
-export function raisePay({
-	rate,
-	newRate,
-	hours
-}: {
-	rate: number;
-	newRate: number;
-	/** Hours a year. */
-	hours: number;
-}): RaisePay {
-	const yearNow = rate * hours;
-	const yearThen = newRate * hours;
-	return {
-		increase: newRate - rate,
-		change: rate > 0 ? newRate / rate - 1 : undefined,
-		yearNow,
-		yearThen,
-		monthly: (yearThen - yearNow) / 12
-	};
-}
-
 export interface RaiseTakeHome {
 	/** Your home currency, which deductions are in. */
 	currency: string;

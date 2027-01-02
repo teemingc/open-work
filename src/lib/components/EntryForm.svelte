@@ -300,7 +300,7 @@
 		<div
 			class={[
 				'grid grid-cols-2 gap-3 @2xl:grid-cols-4',
-				fill && '-mx-4 min-h-0 overflow-y-auto px-4'
+				fill && '-mx-4 min-h-0 scroll-fade overflow-y-auto px-4'
 			]}
 		>
 			<!--

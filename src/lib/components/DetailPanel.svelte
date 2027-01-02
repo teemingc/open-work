@@ -35,7 +35,7 @@
 
 {#snippet body()}
 	<!-- A container, so what is inside lays itself out by the panel's width rather than the window's. -->
-	<div class="@container/panel flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
+	<div class="@container/panel flex min-h-0 flex-1 scroll-fade flex-col overflow-y-auto px-4 pb-4">
 		{@render children()}
 	</div>
 {/snippet}

@@ -584,6 +584,51 @@ input[type='date'] {
 }
 
 /*
+ * Fades a scrolling area out at an end with more to see, as iOS hides the scroll bar and a line cut
+ * through its middle reads as a fault. Nothing fades at the end itself, or where it all fits.
+ */
+@property --fade-above {
+	syntax: '<length-percentage>';
+	inherits: false;
+	initial-value: 0px;
+}
+@property --fade-below {
+	syntax: '<length-percentage>';
+	inherits: false;
+	initial-value: 0px;
+}
+@utility scroll-fade {
+	@supports (animation-timeline: scroll()) {
+		/* So a field reached with Tab stops clear of the fade. */
+		scroll-padding-block: min(3rem, 20%);
+		mask-image: linear-gradient(
+			transparent,
+			black var(--fade-above),
+			black calc(100% - var(--fade-below)),
+			transparent
+		);
+		/* The built CSS gives a list without durations 0s, which keeps the top faded before any scroll. */
+		animation:
+			fade-above 1ms linear both,
+			fade-below 1ms linear both;
+		animation-timeline: scroll(self);
+		animation-range:
+			0 3rem,
+			calc(100% - 3rem) 100%;
+	}
+}
+@keyframes fade-above {
+	to {
+		--fade-above: min(3rem, 20%);
+	}
+}
+@keyframes fade-below {
+	from {
+		--fade-below: min(3rem, 20%);
+	}
+}
+
+/*
  * iOS Safari zooms into a field whose text is under 16px when it is focused, so on touch screens
  * fields, and editable parts like a time field's segments, keep at least that size, at any width
  * and whatever size a component gives them. Outside a layer so it wins over `text-sm` and

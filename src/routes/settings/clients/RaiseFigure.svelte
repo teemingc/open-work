@@ -3,7 +3,6 @@
 
 	let {
 		label,
-		labelHidden = false,
 		value,
 		change,
 		direction,
@@ -13,8 +12,6 @@
 		good
 	}: {
 		label: string;
-		/** Whether only screen readers get the label, when something beside the figure says it. */
-		labelHidden?: boolean;
 		/** The figure with the raise. */
 		value: string;
 		/** How far that is from the figure now, like "+$8.50 (+10%)". */
@@ -43,7 +40,7 @@
 	rate moves nothing.
 -->
 <div class="min-w-0 bg-card px-3 py-2.5">
-	<dt class={labelHidden ? 'sr-only' : 'text-sm text-muted-foreground'}>{label}</dt>
+	<dt class="text-sm text-muted-foreground">{label}</dt>
 	<dd
 		class={['font-display leading-tight font-medium tabular-nums', lead ? 'text-3xl' : 'text-xl']}
 	>
