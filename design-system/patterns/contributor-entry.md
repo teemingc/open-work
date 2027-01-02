@@ -1,6 +1,6 @@
 # Contributor entry
 
-One contributor in a ranked list of who gave what, as in the Contribution frequency panel of a collective's page ([`IncomeSources.svelte`](../../src/routes/collective/[handle]/IncomeSources.svelte)). Written 2026-11-25.
+One contributor in a ranked list of who gave what, as in the Contribution frequency panel of a collective's page ([`ContributionFrequency.svelte`](../../src/routes/collective/[handle]/ContributionFrequency.svelte)). Written 2026-11-25.
 
 ## Use
 

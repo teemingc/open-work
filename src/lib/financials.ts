@@ -915,3 +915,8 @@ export function transactionsUrl({
 	for (const kind of kinds) params.append('kind', kind);
 	return `https://opencollective.com/${slug}/transactions?${params}`;
 }
+
+/** The same page with only what came in as contributions, as the contribution figures count them. */
+export function contributionsUrl(query: Omit<Parameters<typeof transactionsUrl>[0], 'kinds'>) {
+	return transactionsUrl({ ...query, kinds: ['CONTRIBUTION', 'ADDED_FUNDS', 'BALANCE_TRANSFER'] });
+}
