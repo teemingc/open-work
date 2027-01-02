@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { moneyFormat } from '#lib/chart-format.js';
 	import DetailPanel from '#lib/components/DetailPanel.svelte';
 	import TakeHomeTable from '#lib/components/TakeHomeTable.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
-	import { formatDMY, formatMoney, toIsoDate } from '#lib/format.js';
+	import { formatAmount, formatDMY, toIsoDate } from '#lib/format.js';
 	import {
 		addMonths,
 		deductionsIn,
@@ -21,7 +19,7 @@
 	} from '#lib/worklog.js';
 	import { ChevronRight, Minus, Plus } from '@lucide/svelte';
 	import { raisePay, raiseTakeHome, yearlyHours } from './raise';
-	import RaiseFigure from './RaiseFigure.svelte';
+	import PayStamp from './PayStamp.svelte';
 	import RaiseRunway from './RaiseRunway.svelte';
 	import RateHistory from './RateHistory.svelte';
 
@@ -86,9 +84,8 @@
 			hours: pace?.hours ?? 0
 		});
 	const pay = $derived(payAt(shownIn.rate));
-	const money = $derived(moneyFormat(shownIn.currency));
-	/** Whole hours with a thousands separator: "1,004". */
-	const hours = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+	/** Whole amounts and hours with a thousands separator: "1,004". */
+	const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 	const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 	/** Every client you work for, as tax is charged on the pay from all of them. */
 	const paces = $derived(
@@ -99,18 +96,47 @@
 				hours: yearlyHours({ data, clientId: other.id, today })?.hours ?? 0
 			}))
 	);
+	const working = $derived(paces.filter(({ hours }) => hours > 0));
 	const year = $derived(yearOf(monthOf(from || today)));
 	const deductions = $derived(deductionsIn({ deductions: data.deductions, year }));
-	/** Whether the take-home is a whole year's, rather than its average month. */
-	let wholeYear = $state(false);
+	/** What your pay and your take-home are for. A month is the year's average one. */
+	let period = $state<'hour' | 'month' | 'year'>('month');
+	const PERIODS = [
+		{ value: 'hour', label: 'an hour' },
+		{ value: 'month', label: 'a month' },
+		{ value: 'year', label: 'a year' }
+	] as const;
+	/** Your pay for the period, which is an hour while there is no pace to count a year from. */
+	const figure = $derived.by(() => {
+		if (!pace || period === 'hour') {
+			return {
+				label: 'An hour',
+				now: rate * shownIn.rate,
+				then: newRate * shownIn.rate,
+				direction: pay.increase,
+				format: (amount: number) => formatAmount(amount, shownIn.currency)
+			};
+		}
+		const periods = period === 'month' ? 12 : 1;
+		// Rounded first, as a raise rounded by itself can be one off from the two it is between.
+		const now = Math.round(pay.yearNow / periods);
+		const then = Math.round(pay.yearThen / periods);
+		return {
+			label: period === 'month' ? 'A month' : 'A year',
+			now,
+			then,
+			direction: then - now,
+			format: whole.format
+		};
+	});
 	/** Your pay after deductions, in the currency your pay is shown in. */
 	const takeHome = $derived.by(() => {
 		const result = raiseTakeHome({ data, paces, clientId: client.id, newRate, today, year });
 		if (!result) return undefined;
-		// Worked out on the year, as tax is, and then averaged over its months.
+		// Worked out on the year, as tax is, and then averaged over its months or hours worked.
 		const scale =
 			(exchange && shownIn.currency !== result.currency ? 1 / exchange.rate : 1) /
-			(wholeYear ? 1 : 12);
+			{ hour: working.reduce((sum, { hours }) => sum + hours, 0), month: 12, year: 1 }[period];
 		const shown = ({ gross, lines, net }: typeof result.now) => ({
 			gross: gross * scale,
 			lines: lines.map((line) => ({ ...line, amount: line.amount * scale })),
@@ -156,7 +182,7 @@
 	}
 </script>
 
-<!-- iOS draws no arrows in a number field, so touch screens get buttons in their place. -->
+<!-- iOS draws no arrows in a number field, so touch screens get buttons, and hide any arrows. -->
 {#snippet steps(name: string, step: (by: number) => void)}
 	{#each [{ by: -1, label: `Lower the ${name}`, Icon: Minus }, { by: 1, label: `Increase the ${name}`, Icon: Plus }] as { by, label, Icon } (by)}
 		<InputGroup.Button
@@ -220,7 +246,7 @@
 	>
 		<!-- One above the other on a touch screen where half the width has no room for the buttons. -->
 		<div
-			class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1"
+			class="grid grid-cols-2 gap-3 *:min-w-0 @xl/panel:col-start-1 @xl/panel:row-start-1 pointer-coarse:@max-md/panel:grid-cols-1 pointer-coarse:@xl/panel:grid-cols-1 pointer-coarse:[&_input::-webkit-inner-spin-button]:appearance-none"
 		>
 			<div class="space-y-1.5">
 				<Label for="{client.id}-raise-rate">New rate</Label>
@@ -276,69 +302,32 @@
 			class="space-y-3 @xl/panel:col-start-1 @xl/panel:row-start-2"
 			aria-labelledby="{client.id}-raise-pay"
 		>
-			<!-- As tall as the switch with or without one, so the boxes of both sections start level. -->
-			<div class="flex min-h-7 items-center justify-between gap-3 pointer-coarse:min-h-10">
+			<!-- As tall as the runway's heading, so the boxes of both sections start level. -->
+			<div class="flex min-h-7 items-center pointer-coarse:min-h-10">
 				<h3 id="{client.id}-raise-pay" class="font-medium">Your pay</h3>
-				{#if exchange}
-					<span id="{client.id}-raise-currency" class="sr-only">Show your pay in</span>
-					<ToggleGroup.Root
-						type="single"
-						variant="outline"
-						size="sm"
-						aria-labelledby="{client.id}-raise-currency"
-						bind:value={
-							() => shownIn.currency,
-							(currency) => currency && (original = currency === client.currency)
-						}
-					>
-						<ToggleGroup.Item value={exchange.to}>{exchange.to}</ToggleGroup.Item>
-						<ToggleGroup.Item value={client.currency}>{client.currency}</ToggleGroup.Item>
-					</ToggleGroup.Root>
-				{/if}
 			</div>
-			<div class="@container/pay">
-				<!-- In one column where half of it is too narrow for a year's pay, like "MYR 511,034". -->
-				<dl class="grid gap-px overflow-hidden rounded-lg border bg-border @xs/pay:grid-cols-2">
-					<RaiseFigure
-						lead
-						good="up"
-						label="An hour"
-						value={formatMoney(newRate * shownIn.rate, shownIn.currency)}
-						change="{signed(formatMoney(Math.abs(pay.increase), shownIn.currency))}{pay.change ===
-						undefined
-							? ''
-							: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
-						direction={pay.increase}
-						from={formatMoney(rate * shownIn.rate, shownIn.currency)}
-					/>
-					{#if pace}
-						<RaiseFigure
-							good="up"
-							label="A month"
-							value={money.format(pay.yearThen / 12)}
-							change={signed(money.format(Math.abs(pay.monthly)))}
-							direction={Math.round(pay.monthly)}
-							from={money.format(pay.yearNow / 12)}
-						/>
-						<RaiseFigure
-							good="up"
-							label="A year"
-							value={money.format(pay.yearThen)}
-							change={signed(money.format(Math.abs(pay.yearThen - pay.yearNow)))}
-							direction={Math.round(pay.yearThen - pay.yearNow)}
-							from={money.format(pay.yearNow)}
-						/>
-					{/if}
-				</dl>
-			</div>
+			<PayStamp
+				currencies={exchange ? [exchange.to, client.currency] : [client.currency]}
+				currency={shownIn.currency}
+				oncurrency={(currency) => (original = currency === client.currency)}
+				periods={pace ? PERIODS : PERIODS.slice(0, 1)}
+				period={pace ? period : 'hour'}
+				onperiod={(next) => (period = next)}
+				amount={figure.format(figure.then)}
+				from={figure.format(figure.now)}
+				change="{signed(figure.format(Math.abs(figure.then - figure.now)))}{pay.change === undefined
+					? ''
+					: ` (${signed(percent.format(Math.abs(pay.change)))})`}"
+				direction={figure.direction}
+			/>
 			<!-- What a month and a year are counted from, which the figures cannot say. -->
 			<p class="text-sm text-muted-foreground tabular-nums">
 				{#if !pace}
 					Log four weeks of time for {client.name} to see a month and a year.
 				{:else if pace.days < 365}
-					About {hours.format(pace.hours)} h a year, from {pace.days} days logged
+					About {whole.format(pace.hours)} h a year, from {pace.days} days logged
 				{:else}
-					{hours.format(pace.hours)} h a year
+					{whole.format(pace.hours)} h a year
 				{/if}
 			</p>
 		</section>
@@ -348,23 +337,14 @@
 				class="min-w-0 space-y-3 @xl/panel:col-span-full @xl/panel:row-start-4"
 				aria-labelledby="{client.id}-raise-take-home"
 			>
-				<div class="flex min-h-7 items-center justify-between gap-3 pointer-coarse:min-h-10">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-3">
 					<h3 id="{client.id}-raise-take-home" class="font-medium">After deductions</h3>
+					<!-- The switch over your pay sets it, which can be scrolled out of view from here. -->
 					{#if deductions.length > 0 && takeHome}
-						<span id="{client.id}-raise-period" class="sr-only">Show your take-home for</span>
-						<ToggleGroup.Root
-							type="single"
-							variant="outline"
-							size="sm"
-							aria-labelledby="{client.id}-raise-period"
-							bind:value={
-								() => (wholeYear ? 'year' : 'month'),
-								(period) => period && (wholeYear = period === 'year')
-							}
-						>
-							<ToggleGroup.Item value="month">A month</ToggleGroup.Item>
-							<ToggleGroup.Item value="year">A year</ToggleGroup.Item>
-						</ToggleGroup.Root>
+						<!-- With other clients an hour is not one at this rate, so a raise of 10 reads as less. -->
+						<span class="text-sm text-muted-foreground">
+							{period === 'hour' && working.length > 1 ? 'An average hour' : figure.label}
+						</span>
 					{/if}
 				</div>
 				{#if deductions.length === 0}
@@ -381,12 +361,11 @@
 							currency={shownIn.currency}
 							soFar={takeHome.now}
 							projected={takeHome.then}
-							grossLabel={paces.filter(({ hours }) => hours > 0).length > 1
-								? 'All clients'
-								: 'Gross'}
+							grossLabel={working.length > 1 ? 'All clients' : 'Gross'}
 							earnedLabel="Now"
 							projectedLabel="New rate"
 							change
+							cents={period === 'hour'}
 						/>
 					</div>
 				{:else}

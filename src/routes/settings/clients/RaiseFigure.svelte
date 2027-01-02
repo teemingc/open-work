@@ -9,7 +9,6 @@
 		from,
 		note,
 		lead = false,
-		wide = lead,
 		good
 	}: {
 		label: string;
@@ -23,10 +22,8 @@
 		from: string;
 		/** What to read the figure against, under it. */
 		note?: string;
-		/** The section's main figure, on a row of its own and larger. */
+		/** The section's main figure, which is larger. */
 		lead?: boolean;
-		/** On a row of its own. */
-		wide?: boolean;
 		/**
 		 * The direction that is good news, which is green, as the other is red: up for pay, down for
 		 * what a collective spends. Without one the change has no colour.
@@ -42,15 +39,14 @@
 	carries its day's change. The change is there at every rate, "No change" included, so typing a
 	rate moves nothing.
 -->
-<div class={['min-w-0 bg-card px-3 py-2.5', wide && 'col-span-full']}>
+<div class="min-w-0 bg-card px-3 py-2.5">
 	<dt class="text-sm text-muted-foreground">{label}</dt>
 	<dd
 		class={['font-display leading-tight font-medium tabular-nums', lead ? 'text-3xl' : 'text-xl']}
 	>
 		{value}
 	</dd>
-	<!-- On one line beside the main figure, and on two in a half-width cell, where one would wrap as the figures grow. -->
-	<dd class={['mt-1 flex gap-x-2 text-sm tabular-nums', wide ? 'flex-wrap' : 'flex-col']}>
+	<dd class="mt-1 flex flex-wrap gap-x-2 text-sm tabular-nums">
 		<span
 			class={[
 				'inline-flex flex-wrap items-center gap-1 font-medium',

@@ -258,7 +258,6 @@
 				/>
 				<!-- With the income it is set against, as a net figure would repeat the same change. -->
 				<RaiseFigure
-					wide
 					good="down"
 					label="Spent a month"
 					value={money.format(runway.now.avgExpenses + monthly)}

@@ -14,6 +14,7 @@
 		projected,
 		average,
 		change = false,
+		cents = false,
 		grossLabel = 'Gross',
 		earnedLabel = projected ? 'So far' : 'Earned',
 		projectedLabel = 'Projected'
@@ -29,18 +30,23 @@
 		 * whole units so the three columns fit a phone.
 		 */
 		change?: boolean;
+		/** Keeps the cents with `change`, for amounts as small as an hour's. */
+		cents?: boolean;
 		grossLabel?: string;
 		earnedLabel?: string;
 		projectedLabel?: string;
 	} = $props();
 
 	// The table names the currency once, in its corner, so its figures fit a phone.
-	const amount = (value: number) => (change ? whole.format(value) : formatAmount(value, currency));
+	const amount = (value: number) =>
+		change && !cents ? whole.format(value) : formatAmount(value, currency);
 	const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-	const signed = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero' });
 	/** Between the amounts as shown, as a change rounded by itself can be one off from its row. */
-	const difference = (from: number, to: number) =>
-		signed.format(Math.round(to) - Math.round(from)).replace('-', '−');
+	const difference = (from: number, to: number) => {
+		const places = cents ? 100 : 1;
+		const by = (Math.round(to * places) - Math.round(from * places)) / places;
+		return `${by > 0 ? '+' : by < 0 ? '−' : ''}${amount(Math.abs(by))}`;
+	};
 </script>
 
 <!-- Where its card is taller than the table, the rows share out the extra height. -->
