@@ -43,7 +43,8 @@
 			>
 				<ol class="overflow-hidden">
 					{#each empty as day (day.date)}
-						<DayDrop date={day.date} disabled={false} priority={4} pointer>
+						<!-- Off while closed: dnd-kit loses track of a day hidden and shown again in the same place, and could not drop on it. -->
+						<DayDrop date={day.date} disabled={!open} priority={4} pointer>
 							{#snippet children(dayZone)}
 								<li
 									{@attach dayZone.attach}

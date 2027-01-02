@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { cn } from '#lib/utils.js';
-	import type { Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -16,6 +16,7 @@
 	} from '#lib/calendar.js';
 	import { dropDays, inDayOrder } from '#lib/worklog.js';
 	import { CalendarArrowUp, ChevronRight, X } from '@lucide/svelte';
+	import { DragDropManager } from '@dnd-kit/dom';
 	import { DragDropProvider } from '@dnd-kit/svelte';
 	import MoveEntriesForm from './MoveEntriesForm.svelte';
 	import DayGap from './DayGap.svelte';
@@ -190,10 +191,14 @@
 	const draggedIds = $derived(dragging ? dragGroup(dragging) : []);
 
 	const plugins = dragPlugins({
-		contained: () => bare,
-		count: () => draggedIds.length,
+		contained: untrack(() => bare),
+		count: (id) => dragGroup(id).length,
 		dropDate
 	});
+	// Made here, as the provider makes its own with dnd-kit's announcements and keeps those, so a
+	// screen reader would hear "draggable item" and an id rather than the day.
+	const manager = new DragDropManager({ plugins, sensors });
+	onDestroy(() => manager.destroy());
 
 	/**
 	 * Dropped on the night before the day it was worked on, or back on that day, an entry keeps its
@@ -215,6 +220,15 @@
 		selected.splice(0, selected.length);
 	}
 </script>
+
+<!-- Escape puts a dragged entry back, and would also close the panel the full log is in. -->
+<svelte:document
+	onkeydowncapture={(event) => {
+		if (!dragging || event.key !== 'Escape') return;
+		manager.actions.stop({ event, canceled: true });
+		event.stopPropagation();
+	}}
+/>
 
 <Card.Root
 	class={[
@@ -282,6 +296,7 @@
 	{/if}
 	{#if hasEntries || follows}
 		<DragDropProvider
+			{manager}
 			{sensors}
 			{plugins}
 			onDragStart={({ operation: { source } }) =>

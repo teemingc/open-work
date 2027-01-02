@@ -1,0 +1,141 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { WorkLogData } from '../src/lib/worklog';
+import { seed } from './seed';
+
+const AT = '2026-12-10T12:00:00';
+
+const entry = (date: string, start: string, end: string, text: string) => ({
+	id: text,
+	updatedAt: AT,
+	date,
+	clientId: 'c1',
+	start,
+	end,
+	items: [{ kind: 'task', text }]
+});
+
+const LOG = {
+	version: 1,
+	updatedAt: AT,
+	hoursPerDay: 8,
+	replaceHolidays: true,
+	deductions: [],
+	invoices: [],
+	hiddenTasks: [],
+	submitted: [],
+	deleted: [],
+	holidays: [],
+	settings: {
+		organization: '',
+		repositories: [],
+		hourlyRate: 0,
+		currency: 'USD',
+		collectiveSlug: ''
+	},
+	clients: [
+		{ id: 'c1', updatedAt: AT, name: 'Svelte', rate: 40, currency: 'USD', openCollective: false }
+	],
+	// Nothing on the 8th and 7th, so dragging opens both between the 9th and the 6th.
+	entries: [
+		entry('2026-12-10', '09:00', '10:00', 'Alpha'),
+		entry('2026-12-10', '11:00', '12:00', 'Beta'),
+		entry('2026-12-09', '09:00', '10:00', 'Gamma'),
+		entry('2026-12-06', '09:00', '10:00', 'Delta'),
+		entry('2026-12-04', '09:00', '10:00', 'Epsilon'),
+		entry('2026-12-03', '09:00', '10:00', 'Zeta'),
+		entry('2026-12-02', '09:00', '10:00', 'Eta'),
+		entry('2026-12-01', '09:00', '10:00', 'Theta')
+	]
+} as unknown as WorkLogData;
+
+test.beforeEach(async ({ page }) => {
+	await page.clock.setFixedTime(new Date(AT));
+	// Tall enough that no drag comes near an edge, where the page scrolls itself.
+	await page.setViewportSize({ width: 1280, height: 1600 });
+	await page.goto('/privacy');
+	await seed(page, LOG);
+});
+
+/** The button that drags an entry. */
+const handleOf = (list: Page | Locator, text: string) =>
+	list.locator('[data-day] > ul > li').filter({ hasText: text }).getByRole('button', {
+		name: 'Drag to another day'
+	});
+
+/** The full log, opened over the page. */
+async function openFullLog(page: Page) {
+	await page.goto('/worklog?month=2026-12');
+	await page.getByRole('link', { name: /View full work log/ }).click();
+	return page.getByRole('dialog');
+}
+
+const announced = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+
+/** Escape ends the drag and leaves the full log open, and the next one closes it. */
+async function escapePutsBack(page: Page, panel: Locator) {
+	await page.keyboard.press('Escape');
+	await expect(announced(page, 'Put back.')).toBeAttached();
+	// Long enough for the panel to have slid shut.
+	await page.waitForTimeout(700);
+	await expect(panel).toBeVisible();
+	await page.mouse.up();
+	await expect(panel.locator('[data-day="2026-12-10"]')).toContainText('Beta');
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
+}
+
+test('a keyboard drag names the days, and Escape ends it without closing the full log', async ({
+	page
+}) => {
+	const panel = await openFullLog(page);
+	await panel.getByRole('checkbox', { name: 'Select every entry on Thu, Dec 10' }).click();
+	await handleOf(panel, 'Beta').focus();
+	await page.keyboard.press('Space');
+	await expect(announced(page, 'Picked up 2 entries.')).toBeAttached();
+	const ninth = panel.locator('[data-day="2026-12-09"]');
+	await expect(async () => {
+		await page.keyboard.press('ArrowDown');
+		await expect(ninth).toHaveClass(/outline-primary/, { timeout: 50 });
+	}).toPass({ intervals: [0] });
+	await expect(announced(page, 'Over Wed, Dec 9.')).toBeAttached();
+	await escapePutsBack(page, panel);
+});
+
+test('Escape ends a mouse drag without closing the full log', async ({ page }) => {
+	const panel = await openFullLog(page);
+	await handleOf(panel, 'Beta').hover();
+	await page.mouse.down();
+	const ninth = panel.locator('[data-day="2026-12-09"]');
+	const day = (await ninth.boundingBox())!;
+	await page.mouse.move(day.x + 100, day.y + day.height / 2, { steps: 8 });
+	await expect(ninth).toHaveClass(/outline-primary/);
+	await escapePutsBack(page, panel);
+});
+
+test('an empty day takes an entry after it has closed and opened again', async ({ page }) => {
+	await page.goto('/worklog?month=2026-12');
+	const handle = await handleOf(page, 'Beta').boundingBox();
+	const ninth = page.locator('[data-day="2026-12-09"]');
+	const empty = page
+		.getByRole('listitem')
+		.filter({ has: page.getByText('Mon, Dec 7') })
+		.last();
+	const x = handle!.x + 100;
+	const moveTo = (y: number) => page.mouse.move(x, y, { steps: 8 });
+	await page.mouse.move(handle!.x + 10, handle!.y + 10);
+	await page.mouse.down();
+	for (let pass = 0; pass < 2; pass++) {
+		const day = (await ninth.boundingBox())!;
+		await moveTo(day.y + day.height / 2);
+		await expect(empty).not.toBeInViewport();
+		await moveTo(day.y + day.height);
+		await expect(empty).toBeInViewport({ ratio: 1 });
+		// As long as a hand takes: dnd-kit measures the days that moved a little late.
+		await page.waitForTimeout(300);
+	}
+	const day = (await empty.boundingBox())!;
+	await moveTo(day.y + day.height / 2);
+	await expect(empty).toHaveClass(/outline-dashed/);
+	await page.mouse.up();
+	await expect(page.locator('[data-day="2026-12-07"]')).toContainText('Beta');
+});
